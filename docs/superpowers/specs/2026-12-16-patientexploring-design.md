@@ -1,6 +1,6 @@
 # PatientExploring: design spec
 
-**Status:** Draft for review. Version 1 scope.
+**Status:** Final for handoff to development (v1 scope). Decisions from Steve's review on 2026-12-16 are folded in.
 **Date:** 2026-12-16
 **Owner:** Steve (UCSF Fresno IM Residency)
 
@@ -86,9 +86,13 @@ Every table has `Data_Source`, so the site filter applies to all of them.
 
 **Decision rule:** the step 2 spike (§10) builds a thin "load, then Table 1" prototype in the leading candidate. If it passes every acceptance check on Mac and Windows, we go with R. If it fails one, we try the Python fallback against the same checks.
 
-### Unit of analysis (my call, open to change)
+### Unit of analysis (decided by Steve)
 
-NIS counts *discharges*. Here the default is **one index admission per patient** (the first qualifying admission). That keeps observations independent and makes "patients" mean what readers expect. An "all admissions" mode with clustered standard errors could come in a later version.
+Every study has an **index admission**: the first qualifying admission per patient, which sets time zero. On screen 2, the resident chooses one of these:
+- **Index admission only** (the default): one row per patient.
+- **All qualifying admissions** (pathway A only): every qualifying admission becomes a row, the way NIS counts discharges. Table 1 reports admissions and also unique patients. Regression uses cluster-robust standard errors by patient. Baseline covariates are re-measured at each admission's own time zero.
+
+Pathway B always uses the index admission only in v1. Re-entering patients at later admissions would turn the study into a sequential trial emulation, which is a non-goal for v1.
 
 ## 6. User flow
 
@@ -102,7 +106,7 @@ NIS counts *discharges*. Here the default is **one index admission per patient**
 | # | Screen | TTE component | What the resident does | What the tool enforces |
 |---|---|---|---|---|
 | 1 | **Question type** | — | Chooses "How does a characteristic relate to an outcome?" (A) or "Does choosing treatment X over Y change outcomes?" (B). Trend questions also go through A, with year as the exposure. | A plain-language decision helper: "Could a clinician decide to give this? If not, it's an association question." |
-| 2 | **Eligibility** | 1 | Index event: an admission with a principal or any ICD-10 code from a picker (searchable codes plus a library of saved code sets). Adds age range, site, and exclusions. | Only information available at or before time zero. Shows a live count with each change. |
+| 2 | **Eligibility** | 1 | Unit of analysis (index admission only, or all qualifying admissions; see §5). Index event: an admission with a principal or any ICD-10 code from a picker (searchable codes plus a library of saved code sets). Adds age range, site, and exclusions. | Only information available at or before time zero. Shows a live count with each change. |
 | 3 | **Time zero** | 4 | Usually fixed to "admission date of the first qualifying admission." Pathway B also allows "date of decision" (e.g., the procedure order date). | Eligibility, exposure assignment, and the start of follow-up all line up at time zero. Shows a picture of the timeline, styled after Fourati Fig 2. |
 | 4 | **Exposure / strategies** | 2 | **A:** a characteristic (e.g., cirrhosis = comorbidity flag; race; insurance; admission year). **B:** strategy A vs. B, each defined by a procedure or medication within a *grace period* (default 0 to 2 days, adjustable). | **A:** comorbidity flags are POA-only for the index stay. **B:** new-user requirement (no exposure in the prior 365 days, adjustable). Anyone who gets the treatment after the grace period is in the "no treatment" arm under ITT. |
 | 5 | **Outcome** | 5 | Chooses from the outcome library: in-hospital death, LOS, 30-day readmission, death within 30/90 days, a complication (non-POA ICD-10 code set), or a custom code set. | The outcome must occur after time zero. Complications must be non-POA. |
@@ -111,13 +115,38 @@ NIS counts *discharges*. Here the default is **one index admission per patient**
 | 8 | **Results** | — | Reviews and exports the outputs. | See §7. |
 
 ### Library of pre-built variables (shipped with the app; reviewed and versioned)
-- **Comorbidities:** Elixhauser and Charlson (Quan 2005 ICD-10 algorithms), plus individual flags.
-- **Frailty:** Hospital Frailty Risk Score (Gilbert 2018, ICD-10 based).
-- **Insurance:** `Coverage_Financial_Class` grouped into Medicare / Medi-Cal-Medicaid / Commercial / Self-pay-Other, using coverage at the index encounter.
-- **Outcomes:** in-hospital death (`Discharge_Disposition = "Deceased"`, or death date within the stay), LOS, 30-day all-cause readmission, death at 30 and 90 days from time zero (with a caveat that deaths outside the health system may be missed).
-- **Saved code sets:** sepsis, PE, aortic stenosis, cirrhosis, TAVR CPT, and so on. Each one is a CSV file in the repo, and Steve or faculty can add more without coding.
 
-The exact code lists will be pinned to published sources and reviewed by Steve in the build step. This spec doesn't define them.
+Steve signs off on every code set and algorithm before it ships. Each one is a CSV or YAML file in `codesets/`, with its source citation and version, so new ones can be added without coding.
+
+**Tier 1: in v1, works for both SF and Fresno data**
+
+| Variable | Built from | Notes |
+|---|---|---|
+| Demographics: age, sex, race, ethnicity, preferred language, smoking status | PATIENTS, PATIENT_RACE | Age capped at 90. |
+| Insurance group | COVERAGE `Coverage_Financial_Class` at the index encounter | Groups: Medicare / Medi-Cal-Medicaid / Commercial / Self-pay-Other. |
+| Comorbidities: Elixhauser and Charlson (Quan 2005 ICD-10), plus individual flags | DIAGNOSES | POA rule (§4). |
+| Hospital Frailty Risk Score (Gilbert 2018) | DIAGNOSES | |
+| **Functional dependence flags** (proxy for ECOG/Karnofsky) | DIAGNOSES Z/R codes (e.g., Z74.0x reduced mobility, Z99.3 wheelchair dependence, Z91.81 history of falls, R26.x gait abnormality), prior SNF stays (`is_skilled_nursing_facility_visit`), and admission source | A proxy, labeled as one in the output. See tier 3. |
+| **Polypharmacy**: count of active outpatient medication orders at time zero, plus ≥5 and ≥10 flags | MEDICATION_ORDERS with `Order_Mode = Outpatient`, start ≤ T0, and not ended or discontinued before T0 | Counts unique generic names. Caveat in output: orders are not proof the patient was taking the drug. |
+| **High-risk medication flags**: anticoagulants, immunosuppressants, systemic glucocorticoids, opioids, insulin | MEDICATION_ORDERS `Medication_Pharmaceutical_Class` / `Subclass` / `Generic_Name` lists | Same active-at-T0 rule. |
+| **Beers Criteria medication use** (AGS 2023, ages ≥65) | MEDICATION_ORDERS generic names, from the Beers list as a code set | Only the "avoid in older adults" table (table 2) in v1. The disease- and interaction-specific tables need more logic. |
+| Outcomes: in-hospital death, LOS, 30-day readmission, death at 30/90 days, non-POA complications | ENCOUNTERS, PATIENTS, DIAGNOSES | Death outside the health system may be missed. |
+
+**Tier 2: v1.1, feasible but needs a mapping table**
+
+| Variable | Why it waits | Plan |
+|---|---|---|
+| **RxRisk-V** (Sloan 2003; updated by Pratt 2018) and **Chronic Disease Score** (Von Korff 1992; Clark 1995) | Both score medications by ATC or drug-class categories. PEDB carries Epic pharmaceutical classes and generic names, not ATC codes. | Ship a generic-name-to-ATC map (from RxNorm/RxClass) as a code set, then implement the scores. Orders stand in for dispensing. |
+
+**Tier 3: not supported by the current export, or SF only**
+
+| Variable | What's missing | Path forward |
+|---|---|---|
+| **ADI, SVI, DCI** | The PEDB dictionary has **no geographic fields** (no address, ZIP, tract, or county). All three indices link through census tract or ZIP. | Ask the PEDB team whether they can attach ADI/SVI percentiles before de-identification. In the meantime, insurance group, preferred language, and ethnicity serve as socioeconomic proxies, and the output says they're proxies. |
+| **NEWS2, qSOFA** | Need respiratory rate, SpO2, supplemental O2, temperature, heart rate, and consciousness level. The VITALS table holds only BP, BMI, height, and weight. The other vitals live in **flowsheets, which are UCSF SF only** (`FLOWSHEETROWDIM` notes say "UCSF only"). | v2, SF data only, once flowsheet rows are mapped. |
+| **SOFA** | Platelets, bilirubin, creatinine, and PaO2 are in LAB. FiO2, MAP, GCS, and urine output are flowsheets (SF only). Vasopressors are only *orders*, since there's no administration (MAR) table. | v2, SF only. A partial lab-only SOFA (coagulation, liver, renal) could serve both sites, but it has to be labeled as partial. |
+| **LAPS2** (Escobar 2008/2013) | Needs about 14 labs plus vital signs and neuro status within 72 hours before admission. The labs exist, but the vitals and neuro status are flowsheet-only. | v2, SF only. |
+| **ECOG / Karnofsky** | No structured field. These may exist as oncology flowsheet rows (SF only), and documentation is sparse outside oncology. | v2: look for ECOG/KPS rows in SF flowsheets. Until then, tier 1 functional dependence flags. |
 
 ## 7. Outputs
 
@@ -133,7 +162,7 @@ The exact code lists will be pinned to published sources and reviewed by Steve i
    - Pathway B adds a protocol table in the style of Fourati Table 4 (target trial vs. emulation), and its wording is causal but conditional ("would have been observed under the emulated trial, assuming no unmeasured confounding").
 6. **Export:** a single Word document with all tables and text, CSVs of each table, and a project file (JSON) that saves every choice so the analysis can be re-run or reviewed. The project file and exports contain **only aggregates, never patient-level rows**.
 
-**Small-cell rule:** cells under 11 are shown as "<11" in exported tables by default (configurable). This follows common CMS/NIS practice, and Steve should confirm it against the UCSF data use rules.
+**Small-cell suppression (decided: on by default):** in exported tables, any count from 1 to 10 shows as "<11", and percentages that could be used to back-calculate it are hidden too. On screen the resident sees exact numbers. A "Show exact counts in export" toggle exists, and when it's on, the export carries a warning line. This matches the HCUP/NIS and CMS rule of reporting no cells of 10 or fewer. It also keeps a rare combination (e.g., "2 Pacific Islander women over 85 with TAVR at Fresno") from pointing to an identifiable person when an abstract circulates. Steve will confirm with the UCSF PEDB / IRB guidance whether this is required or only best practice.
 
 ## 8. Worked test cases (acceptance tests for the build)
 
@@ -164,18 +193,25 @@ The tests run against a **synthetic PEDB-shaped dataset** checked into the repo 
 3. **Build v1:** loader, shared screens, then pathway A end to end (T1 to T4), then pathway B (T5).
 4. **Validate and pilot:** T4 against the cocci pipeline, then 2 or 3 residents run their own question while we watch where they get stuck.
 
-## 11. Open questions for Steve
+## 11. Decisions from Steve's review (2026-12-16)
 
-1. **Small-cell suppression:** does UCSF/PEDB require a minimum cell size in shared outputs? (The default here is <11.)
-2. **Code signing:** is the department willing to pay for an Apple Developer account ($99/yr) so the Mac app opens without warnings? Windows signing is optional, but users will see a SmartScreen "Run anyway" prompt without it.
-3. **Code sets:** who signs off on the shipped code lists (sepsis, frailty, comorbidity indices)? Steve, a faculty committee, or "published source plus Steve"?
+1. **Small-cell suppression:** on by default at "<11" in exports (§7). Steve will check whether UCSF requires it.
+2. **Code signing:** no budget for now. OS warnings on first launch are acceptable for v1, and the install guide shows users how to get past them.
+3. **Code sets:** Steve signs off on every shipped code set and algorithm.
+4. **Unit of analysis:** the resident chooses index admission only or all qualifying admissions. An index admission is always required (§5).
+5. **Variable library:** tiers 1 to 3 as in §6. Geography-based indices (ADI/SVI/DCI) and vital-sign scores (NEWS2, qSOFA, SOFA, LAPS2) are out of v1 because the export doesn't support them.
 
-## 12. Calls made in this draft (review these)
+### Still open (not blocking development)
+- Ask the PEDB team whether ADI/SVI percentiles can be added to exports.
+- Check which flowsheet rows (vitals, GCS, FiO2, ECOG) are present in a real SF export.
+- Confirm the small-cell requirement with UCSF.
 
-- One index admission per patient as the default unit of analysis (§5).
+## 12. Defaults chosen by Claude (Steve can still override)
+
+- Pathway B uses the index admission only in v1 (§5).
 - A grace period of 0 to 2 days and a new-user lookback of 365 days as the pathway B defaults (§6).
 - A 365-day covariate lookback window, plus POA for the index stay (§6).
 - log(LOS) linear regression for LOS (§7).
-- Small-cell suppression at <11 (§7).
+- Polypharmacy counts unique generic names among active outpatient orders at T0 (§6).
 - The ITT/ATE estimand only, with IPTW, for pathway B in v1 (§2, §6).
 - Cox/time-to-event models moved to v1.1 (cocci uses them, but they aren't needed for the abstract-level target).
