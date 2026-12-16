@@ -1,0 +1,16 @@
+# PHI guard: never commit real PEDB data or outputs
+*.csv
+!codesets/**/*.csv
+!tests/synthetic/**/*.csv
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.xlsx
+*.docx
+.patientexploring/
+data/
+.Rhistory
+.RData
+.Rproj.user/
+__pycache__/
+.DS_Store

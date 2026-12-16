@@ -1,0 +1,181 @@
+# PatientExploring: design spec
+
+**Status:** Draft for review. Version 1 scope.
+**Date:** 2026-12-16
+**Owner:** Steve (UCSF Fresno IM Residency)
+
+---
+
+## 1. Intent
+
+Residents without coding experience should be able to take a PatientExploreR (PEDB) export, answer a basic clinical research question, and come away with what an abstract needs: a **Table 1** and **one regression**, along with a methods paragraph that holds up under review.
+
+Right now that takes a programmer. The cocci-cohort project needed about 18 SQL scripts and several R scripts. Most residents would otherwise fall back on Excel pivot tables, which leads to common design errors: immortal time bias, covariates measured after the exposure, and complications counted as comorbidities.
+
+The tool's core idea is to **keep the statistics simple and let the software enforce the design rigor.** Every study is framed with the target trial emulation (TTE) protocol (Fourati et al., *Eur J Prev Cardiol* 2026, doi:10.1093/eurjpc/zwag267). The timing rules are applied by the software, so the resident doesn't have to know them.
+
+Exemplars for the kind of question and output: National Inpatient Sample (NIS) publications, which typically look at trends, disparities, or the effect of a comorbidity on in-hospital outcomes.
+
+## 2. Goals, non-goals, anti-goals
+
+**Goals (v1)**
+- A resident with PEDB CSVs and no coding experience gets from raw files to Table 1 plus a regression in under an hour.
+- Two pathways that share one interface:
+  - **A. Association:** the exposure is a characteristic or condition (e.g., cirrhosis, race, insurance) and the analysis is a regression.
+  - **B. Treatment decision (TTE):** the exposure is an actionable choice (e.g., TAVR vs. no TAVR, drug A vs. drug B) and the full TTE protocol applies.
+- Time-zero alignment is enforced by construction. A covariate measured after time zero can't be selected.
+- Outputs can go straight into an abstract or manuscript: Table 1, a regression table, a methods paragraph, the protocol table (pathway B), and a cohort flow diagram.
+- Handles PEDB exports of 1 to 4 GB (millions of rows) on an ordinary Mac or Windows laptop.
+- Runs fully locally, so no patient data leaves the machine.
+- Installs without administrator rights.
+
+**Non-goals (v1)**
+- g-computation, g-estimation, sequential trial emulation, clone-censor-weight, per-protocol/IPCW analyses, or competing-risks models.
+- Multiple imputation. v1 reports missingness and runs complete-case analysis.
+- Free-form SQL or scripting.
+- Building cohorts from scratch. The PatientExploreR GUI already does the first cut (ICD-10 codes and age, Fresno/SF/both). This tool starts from that export.
+- Multi-user, server, or cloud hosting.
+
+**Anti-goals (would count as failure even if the tool works)**
+- Output that reads causally when the design doesn't support it. For example, writing "cirrhosis *causes*" or reporting a "treatment effect" for race.
+- Silently producing a regression with too few events per variable, or with groups that don't overlap.
+- Any route by which PHI ends up in git, a log file, or a crash report sent off the machine.
+- A tool that only Steve can maintain. The code and docs have to be understandable to a future chief resident or analyst who comes after him.
+
+## 3. Constraints
+
+| Constraint | Source | Design consequence |
+|---|---|---|
+| Users are residents with no coding experience | Steve | A wizard with plain-language help on every screen and no syntax. |
+| Data is 1 to 4 GB of CSVs; large tables are split across several files | Steve, PEDB export limits | A native DuckDB engine and a loader that combines `labs_1of3.csv`-style splits into one table. |
+| Must run on Mac and Windows | Steve | A cross-platform runtime is needed (see §5). |
+| Prefer no admin rights | Steve | The runtime is bundled inside the app, with no system install. |
+| PHI | IRB/HIPAA | Local only, no telemetry, and the project folder lives next to the data, outside any git repository. |
+| Dates shifted 0 to 364 days per patient | PEDB dictionary (`DEID Method = DATE SHIFT`) | Day intervals within a patient are exact. Calendar years are fuzzy by up to 1 year (`*_Year` fields come from shifted dates). Trend analyses carry an automatic caveat. |
+| Ages over 89 set to 90 | PEDB dictionary (`Patient_Age`) | Age is capped at 90 in Table 1, with a footnote. |
+| Two sources: UCSF SF (through Jan 2025) and FRESNO_PEDB (patients seen Jun 2020 to May 2025, full CHS history) | Steve | A `Data_Source` filter on screen 1, and "site" is offered as a covariate when both are loaded. |
+
+## 4. Data inputs
+
+The PEDB field dictionary (Aug 2025) lists 22 tables. v1 uses these:
+
+| Table | Used for | Key fields |
+|---|---|---|
+| PATIENTS, PATIENT_RACE | Demographics, death | `Patient_ID`, `Patient_Sex`, `Patient_Ethnicity_Derived`, `Patient_Race_Derived`, `Patient_Birth_Date`, `Patient_Death_Date`, `Patient_Preferred_Language`, `Patient_Smoking_Status` |
+| ENCOUNTERS | Index admission, time zero, LOS, in-hospital death, readmission | `Encounter_ID`, `EncounterDate`, `EncounterDischargeDate`, `Encounter_Age`, `is_inpatient_admission`, `is_ed_visit`, `Encounter_LOS_in_Days`, `Encounter_Discharge_Disposition` ("Deceased"), `Encounter_DRG_Code`, `Encounter_Admission_Source` |
+| DIAGNOSES | Eligibility, comorbidities, complications | `ICD10_Code`, `Diagnosis_Start_Date`, `Diagnoses_Encounter_ID`, **`Diagnosis_Present_On_Admission`**, `Primary_Coded_Diagnosis`, `Diagnosis_Hospital_Diagnosis` |
+| BILLING, PROCEDURE_ORDERS | Procedures used as exposures (e.g., TAVR CPT 33361 to 33366) | `Billing_Procedure_Code`, `Billing_Service_Date`, `Procedure_CPT_Code`, `Procedure_Order_Date` |
+| COVERAGE | Insurance at baseline | `Coverage_Financial_Class`, `Coverage_Date`, `Coverage_Encounter_ID` |
+| MEDICATION_ORDERS | Drug exposures (pathway B), baseline medications | `Medication_Generic_Name`, `Medication_Pharmaceutical_Class`, `Medication_Order_Start_Date` |
+| LAB, VITALS | Baseline labs and vitals (optional covariates) | `LOINC_Code`, `Lab_Value`, `Lab_Collection_Date`, `Vitals_BMI`, `Vitals_Date` |
+
+Every table has `Data_Source`, so the site filter applies to all of them.
+
+**Present on admission is the main advantage over NIS.** For an admission-anchored study, a diagnosis counts as a *baseline comorbidity* only if `Present_On_Admission = Yes` or it was recorded before the admission. A diagnosis with `POA = No` during the stay is a *complication* and can only be used as an outcome. The tool applies this rule automatically.
+
+## 5. Approaches
+
+### Platform
+
+| Option | Verdict | Why |
+|---|---|---|
+| Browser-only (DuckDB-WASM + webR) | Rejected | WebAssembly caps memory at 4 GB, and browsers can set even lower limits ([DuckDB known issues](https://duckdb.org/docs/current/clients/wasm/known_issues)). That's too tight for a 1 to 4 GB export plus joins. |
+| Laravel/PHP web app | Rejected | PHP has weak statistics libraries, it would need a local server and database, and it's not portable without admin rights. |
+| **R + Shiny + native DuckDB, packaged as a desktop app** with R bundled inside (e.g., [shinyelectron](https://rdrr.io/cran/shinyelectron/f/README.md), which bundles portable R for macOS 13+ and Windows) | **Leading candidate** | Reuses Steve's existing R stack: `gtsummary`/`tableone` for Table 1, `WeightIt`/`cobalt` for IPTW and balance, `survival` for v1.1. Has the best statistics ecosystem for this work. Risk: shinyelectron is labeled experimental, and unsigned apps trigger OS warnings. |
+| Python + DuckDB + a desktop UI (e.g., Streamlit or PySide), packaged with a bundled interpreter | Fallback | Mature packaging with python-build-standalone or PyInstaller. Statistics would come from `statsmodels`, and the Table 1 and balance tables would need more hand-built code. |
+
+**Decision rule:** the step 2 spike (§10) builds a thin "load, then Table 1" prototype in the leading candidate. If it passes every acceptance check on Mac and Windows, we go with R. If it fails one, we try the Python fallback against the same checks.
+
+### Unit of analysis (my call, open to change)
+
+NIS counts *discharges*. Here the default is **one index admission per patient** (the first qualifying admission). That keeps observations independent and makes "patients" mean what readers expect. An "all admissions" mode with clustered standard errors could come in a later version.
+
+## 6. User flow
+
+### Screen 0: Load data
+- The user points the app at a folder of PEDB CSVs. The app recognizes tables by their header row (matched against the field dictionary), not by file name, and combines split files.
+- It builds a local DuckDB file in that same folder (`.patientexploring/pedb.duckdb`), with a progress bar. Later opens reuse it.
+- It shows a summary: patients, admissions, date span, and counts by `Data_Source`.
+
+### Shared screens (both pathways)
+
+| # | Screen | TTE component | What the resident does | What the tool enforces |
+|---|---|---|---|---|
+| 1 | **Question type** | — | Chooses "How does a characteristic relate to an outcome?" (A) or "Does choosing treatment X over Y change outcomes?" (B). Trend questions also go through A, with year as the exposure. | A plain-language decision helper: "Could a clinician decide to give this? If not, it's an association question." |
+| 2 | **Eligibility** | 1 | Index event: an admission with a principal or any ICD-10 code from a picker (searchable codes plus a library of saved code sets). Adds age range, site, and exclusions. | Only information available at or before time zero. Shows a live count with each change. |
+| 3 | **Time zero** | 4 | Usually fixed to "admission date of the first qualifying admission." Pathway B also allows "date of decision" (e.g., the procedure order date). | Eligibility, exposure assignment, and the start of follow-up all line up at time zero. Shows a picture of the timeline, styled after Fourati Fig 2. |
+| 4 | **Exposure / strategies** | 2 | **A:** a characteristic (e.g., cirrhosis = comorbidity flag; race; insurance; admission year). **B:** strategy A vs. B, each defined by a procedure or medication within a *grace period* (default 0 to 2 days, adjustable). | **A:** comorbidity flags are POA-only for the index stay. **B:** new-user requirement (no exposure in the prior 365 days, adjustable). Anyone who gets the treatment after the grace period is in the "no treatment" arm under ITT. |
+| 5 | **Outcome** | 5 | Chooses from the outcome library: in-hospital death, LOS, 30-day readmission, death within 30/90 days, a complication (non-POA ICD-10 code set), or a custom code set. | The outcome must occur after time zero. Complications must be non-POA. |
+| 6 | **Covariates** | 3 | Checks boxes from the covariate library: age, sex, race/ethnicity, insurance, Elixhauser or Charlson score or individual flags, Hospital Frailty Risk Score, site, admission year. Suggested sets are pre-checked. | Covariates must be measured in the 365 days before time zero (or POA for the index stay). Post-time-zero variables are greyed out with an explanation. Warns when events per variable is under 10. |
+| 7 | **Estimand and analysis** | 6, 7 | **A:** nothing to pick. **B:** confirms ITT/ATE (fixed in v1) and IPTW with stabilized weights. | Feasibility checks: at least 10 outcome events, at least 50 exposed, EPV of at least 10, SMD under 0.10 after weighting, and extreme-weight and overlap warnings (Fourati p.11). Hard failures block the analysis. Soft failures put a flag in the output. |
+| 8 | **Results** | — | Reviews and exports the outputs. | See §7. |
+
+### Library of pre-built variables (shipped with the app; reviewed and versioned)
+- **Comorbidities:** Elixhauser and Charlson (Quan 2005 ICD-10 algorithms), plus individual flags.
+- **Frailty:** Hospital Frailty Risk Score (Gilbert 2018, ICD-10 based).
+- **Insurance:** `Coverage_Financial_Class` grouped into Medicare / Medi-Cal-Medicaid / Commercial / Self-pay-Other, using coverage at the index encounter.
+- **Outcomes:** in-hospital death (`Discharge_Disposition = "Deceased"`, or death date within the stay), LOS, 30-day all-cause readmission, death at 30 and 90 days from time zero (with a caveat that deaths outside the health system may be missed).
+- **Saved code sets:** sepsis, PE, aortic stenosis, cirrhosis, TAVR CPT, and so on. Each one is a CSV file in the repo, and Steve or faculty can add more without coding.
+
+The exact code lists will be pinned to published sources and reviewed by Steve in the build step. This spec doesn't define them.
+
+## 7. Outputs
+
+1. **Cohort flow diagram:** counts at each eligibility step.
+2. **Table 1:** by exposure group, showing n (%), median [IQR], missingness, and SMD. Pathway B also gets a weighted Table 1 next to the unweighted one.
+3. **Regression table:**
+   - Binary outcome: logistic regression. Unadjusted OR and adjusted OR with 95% CI and p-value.
+   - LOS: linear regression on log(LOS), reported as a ratio of geometric means. (My call. Negative binomial is the alternative.)
+   - **Pathway B also reports:** the IPTW-weighted risk in each arm, the risk difference, and the risk ratio with robust (sandwich) CIs. Absolute risks come first, as Fourati recommends.
+4. **Diagnostics (pathway B):** a love plot of SMDs before and after weighting, the weight distribution, and propensity-score overlap.
+5. **Methods paragraph:** auto-written from the choices on each screen, with the PEDB source, dates, code sets, model, and covariates.
+   - Pathway A uses association wording ("was associated with").
+   - Pathway B adds a protocol table in the style of Fourati Table 4 (target trial vs. emulation), and its wording is causal but conditional ("would have been observed under the emulated trial, assuming no unmeasured confounding").
+6. **Export:** a single Word document with all tables and text, CSVs of each table, and a project file (JSON) that saves every choice so the analysis can be re-run or reviewed. The project file and exports contain **only aggregates, never patient-level rows**.
+
+**Small-cell rule:** cells under 11 are shown as "<11" in exported tables by default (configurable). This follows common CMS/NIS practice, and Steve should confirm it against the UCSF data use rules.
+
+## 8. Worked test cases (acceptance tests for the build)
+
+| # | Question | Pathway | Eligibility (screen 2) | Exposure | Outcome | Notes |
+|---|---|---|---|---|---|---|
+| T1 | 10-year trends in PE admissions, in-hospital mortality, and LOS | A | Admissions with principal ICD-10 I26.x | Admission year (categorical or linear) | In-hospital death, LOS | Tests the trend caveat (±1 year date shift) and that "rate" means per admission, not per population. |
+| T2 | Racial, socioeconomic, and insurance disparities in TAVR use and complications in severe AS | A | Admissions with I35.0/I35.2 | Race / insurance | TAVR during the stay (CPT 33361 to 33366); separately, in-hospital complications among TAVR patients | Tests procedure-as-outcome and non-POA complications. |
+| T3 | Effect of frailty or cirrhosis on in-hospital mortality in sepsis | A | Admissions with sepsis code set | Frailty (HFRS ≥5) or cirrhosis (POA) | In-hospital death | Tests the POA comorbidity rule and association-only wording. |
+| T4 | Cocci cohort reproduction | A | Steve's cocci cohort definition | — | — | Table 1 counts should match `cocci-cohort` `master_cohort.csv` within documented differences. |
+| T5 | Treatment-decision example: TAVR vs. no TAVR within 2 days of the index AS admission, outcome 90-day death | B | AS admissions, new users | Strategy A/B with a 2-day grace period | Death at 90 days | Tests IPTW, the SMD table, the protocol table, and the feasibility blocks. |
+
+The tests run against a **synthetic PEDB-shaped dataset** checked into the repo (generated, no PHI). T4 runs locally against real data on Steve's machine only.
+
+## 9. Repository and safety
+
+- `tringalama2/patientexploring` contains code, code-set CSVs, synthetic data generator, docs. **Never real data.**
+- `.gitignore` blocks `*.csv` outside `codesets/` and `tests/synthetic/`, `*.duckdb`, `*.parquet`, `*.xlsx`, `*.docx` outputs, and `.patientexploring/`.
+- The app writes nothing outside the user's chosen data folder except app settings, and sends no network traffic once installed.
+
+## 10. Roadmap
+
+1. **This spec.** Steve reviews and edits.
+2. **Platform spike** (throwaway code). Uses the synthetic generator to make a 4 GB PEDB-shaped export split across several files, then a minimal app (load, then Table 1 for one fixed cohort). Acceptance:
+   - Installs and runs without admin rights on macOS 13+ (Apple Silicon) and on Windows 10/11.
+   - The first load of 4 GB finishes in under 10 minutes on a 16 GB RAM laptop, and reopening takes under 30 seconds.
+   - Table 1 for a 50,000-patient cohort appears in under 30 seconds.
+   - The installer is under 500 MB. Steve can install it from a download link with at most one OS warning dialog.
+3. **Build v1:** loader, shared screens, then pathway A end to end (T1 to T4), then pathway B (T5).
+4. **Validate and pilot:** T4 against the cocci pipeline, then 2 or 3 residents run their own question while we watch where they get stuck.
+
+## 11. Open questions for Steve
+
+1. **Small-cell suppression:** does UCSF/PEDB require a minimum cell size in shared outputs? (The default here is <11.)
+2. **Code signing:** is the department willing to pay for an Apple Developer account ($99/yr) so the Mac app opens without warnings? Windows signing is optional, but users will see a SmartScreen "Run anyway" prompt without it.
+3. **Code sets:** who signs off on the shipped code lists (sepsis, frailty, comorbidity indices)? Steve, a faculty committee, or "published source plus Steve"?
+
+## 12. Calls made in this draft (review these)
+
+- One index admission per patient as the default unit of analysis (§5).
+- A grace period of 0 to 2 days and a new-user lookback of 365 days as the pathway B defaults (§6).
+- A 365-day covariate lookback window, plus POA for the index stay (§6).
+- log(LOS) linear regression for LOS (§7).
+- Small-cell suppression at <11 (§7).
+- The ITT/ATE estimand only, with IPTW, for pathway B in v1 (§2, §6).
+- Cox/time-to-event models moved to v1.1 (cocci uses them, but they aren't needed for the abstract-level target).
