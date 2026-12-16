@@ -1,6 +1,6 @@
 # PatientExploring: design spec
 
-**Status:** Final for handoff to development (v1 scope). Decisions from Steve's review on 2026-12-16 are folded in.
+**Status:** Final for handoff to development (v1 scope). Decisions from Steve's review on 2026-12-16 are folded in. **v1 is Fresno-only (FRESNO_PEDB)**, built to support local research for the San Joaquin Valley.
 **Date:** 2026-12-16
 **Owner:** Steve (UCSF Fresno IM Residency)
 
@@ -13,6 +13,8 @@ Residents without coding experience should be able to take a PatientExploreR (PE
 Right now that takes a programmer. The cocci-cohort project needed about 18 SQL scripts and several R scripts. Most residents would otherwise fall back on Excel pivot tables, which leads to common design errors: immortal time bias, covariates measured after the exposure, and complications counted as comorbidities.
 
 The tool's core idea is to **keep the statistics simple and let the software enforce the design rigor.** Every study is framed with the target trial emulation (TTE) protocol (Fourati et al., *Eur J Prev Cardiol* 2026, doi:10.1093/eurjpc/zwag267). The timing rules are applied by the software, so the resident doesn't have to know them.
+
+**v1 data scope:** UCSF Fresno data (FRESNO_PEDB, Community Health System Epic) only. Nothing in v1 may depend on a table or field that exists only in UCSF SF data. SF support is a later version.
 
 Exemplars for the kind of question and output: National Inpatient Sample (NIS) publications, which typically look at trends, disparities, or the effect of a comorbidity on in-hospital outcomes.
 
@@ -35,6 +37,7 @@ Exemplars for the kind of question and output: National Inpatient Sample (NIS) p
 - Free-form SQL or scripting.
 - Building cohorts from scratch. The PatientExploreR GUI already does the first cut (ICD-10 codes and age, Fresno/SF/both). This tool starts from that export.
 - Multi-user, server, or cloud hosting.
+- UCSF SF (Health PEDB) data and any SF-only table or field (see §4.1).
 
 **Anti-goals (would count as failure even if the tool works)**
 - Output that reads causally when the design doesn't support it. For example, writing "cirrhosis *causes*" or reporting a "treatment effect" for race.
@@ -53,7 +56,7 @@ Exemplars for the kind of question and output: National Inpatient Sample (NIS) p
 | PHI | IRB/HIPAA | Local only, no telemetry, and the project folder lives next to the data, outside any git repository. |
 | Dates shifted 0 to 364 days per patient | PEDB dictionary (`DEID Method = DATE SHIFT`) | Day intervals within a patient are exact. Calendar years are fuzzy by up to 1 year (`*_Year` fields come from shifted dates). Trend analyses carry an automatic caveat. |
 | Ages over 89 set to 90 | PEDB dictionary (`Patient_Age`) | Age is capped at 90 in Table 1, with a footnote. |
-| Two sources: UCSF SF (through Jan 2025) and FRESNO_PEDB (patients seen Jun 2020 to May 2025, full CHS history) | Steve | A `Data_Source` filter on screen 1, and "site" is offered as a covariate when both are loaded. |
+| v1 uses FRESNO_PEDB only: 713,824 patients with at least one Jun 2020 to May 2025 encounter at a CHS site involving a UCSF Fresno provider, with their full CHS history; data through May 31, 2025 | Steve, PEDB description | The loader keeps only Fresno rows (`Data_Source`) and warns if it finds SF rows. Time zero is restricted to the enrollment window (§4.1). |
 
 ## 4. Data inputs
 
@@ -69,7 +72,27 @@ The PEDB field dictionary (Aug 2025) lists 22 tables. v1 uses these:
 | MEDICATION_ORDERS | Drug exposures (pathway B), baseline medications | `Medication_Generic_Name`, `Medication_Pharmaceutical_Class`, `Medication_Order_Start_Date` |
 | LAB, VITALS | Baseline labs and vitals (optional covariates) | `LOINC_Code`, `Lab_Value`, `Lab_Collection_Date`, `Vitals_BMI`, `Vitals_Date` |
 
-Every table has `Data_Source`, so the site filter applies to all of them.
+Every table has `Data_Source`, which the loader uses to keep Fresno rows only.
+
+### 4.1 Fresno-specific data rules (v1)
+
+**Fields and tables marked "UCSF only" in the dictionary are off-limits in v1.** That rules out:
+- **Tables:** FLOWSHEETROWDIM, FLOWSHEEVALUEFACT, Imaging, Surgical_Cases, Surgical_Procedures, Dental_Findings, Dental_Procedures.
+- **Fields:** `Primary_Coded_Diagnosis`, `Billing_Transaction_Type`, `Medication_Frequency`, the medication dose/quantity unit fields, `Gender_Identity`, `Sex_Assigned_At_Birth`, `Sexual_Orientation`, `UCSF_Derived_Race_Ethnicity_X`, `Death_Date_UCSF_Internal_Use_Only`, `PatientID2`.
+
+**Fresno-only fields v1 should use:** `is_inpatient_admission`, `is_observation`, and `is_hospital_outpatient_visit` (ENCOUNTERS). "Inpatient admission" means `is_inpatient_admission = 1`, and observation stays can optionally be included.
+
+**Principal diagnosis without `Primary_Coded_Diagnosis`:** for Fresno, an admission's principal diagnosis is defined as a DIAGNOSES row on that encounter with `Diagnosis_Hospital_Diagnosis = Yes` and `Principal_Problem_Diagnosis = Yes`, with `Visit_Primary_Diagnosis = Yes` as a fallback. The resident can also pick "any position" instead. **Before building, this rule has to be checked on a real Fresno export** (the step 2 spike): what share of admissions get exactly one principal diagnosis, and whether that matches the DRG. If it fails, eligibility falls back to "any hospital diagnosis on the admission" plus a DRG filter.
+
+**The enrollment-window rule for time zero:** Fresno patients are in PEDB *because* they had an encounter between Jun 2020 and May 2025. A 2015 admission is therefore only visible if the patient survived and came back after mid-2020, which is built-in selection and immortal-time bias. So in v1:
+- **Time zero must fall in the enrollment window.** Since PEDB shifts dates *backward* by 0 to 364 days, a shifted time zero on or after **2020-06-01** guarantees the real date is too. The upper bound is **2025-05-31 minus the outcome window** (e.g., minus 30 days for a 30-day outcome), so every patient has full follow-up.
+- **History before 2020 can still be used** as the lookback for baseline covariates (comorbidities, prior medications). It just can't be time zero.
+- Trend questions cover about 5 years (mid-2020 to mid-2025, including the COVID era), and the output says so.
+
+**Other Fresno caveats that go into every methods paragraph:**
+- Deaths are only those recorded in CHS Epic (`Patient_Death_Date`), so death after discharge may be undercounted. In-hospital death from discharge disposition is the most reliable mortality outcome.
+- Readmissions are counted only within CHS facilities.
+- Whether `Diagnosis_Present_On_Admission` and BILLING CPT codes are well populated in Fresno data gets checked in the spike. If POA is sparse, the fallback rule is "diagnosis recorded before the admission date counts as baseline.
 
 **Present on admission is the main advantage over NIS.** For an admission-anchored study, a diagnosis counts as a *baseline comorbidity* only if `Present_On_Admission = Yes` or it was recorded before the admission. A diagnosis with `POA = No` during the stay is a *complication* and can only be used as an outcome. The tool applies this rule automatically.
 
@@ -99,18 +122,18 @@ Pathway B always uses the index admission only in v1. Re-entering patients at la
 ### Screen 0: Load data
 - The user points the app at a folder of PEDB CSVs. The app recognizes tables by their header row (matched against the field dictionary), not by file name, and combines split files.
 - It builds a local DuckDB file in that same folder (`.patientexploring/pedb.duckdb`), with a progress bar. Later opens reuse it.
-- It shows a summary: patients, admissions, date span, and counts by `Data_Source`.
+- It shows a summary: patients, admissions, and date span. Non-Fresno rows are dropped with a notice.
 
 ### Shared screens (both pathways)
 
 | # | Screen | TTE component | What the resident does | What the tool enforces |
 |---|---|---|---|---|
 | 1 | **Question type** | — | Chooses "How does a characteristic relate to an outcome?" (A) or "Does choosing treatment X over Y change outcomes?" (B). Trend questions also go through A, with year as the exposure. | A plain-language decision helper: "Could a clinician decide to give this? If not, it's an association question." |
-| 2 | **Eligibility** | 1 | Unit of analysis (index admission only, or all qualifying admissions; see §5). Index event: an admission with a principal or any ICD-10 code from a picker (searchable codes plus a library of saved code sets). Adds age range, site, and exclusions. | Only information available at or before time zero. Shows a live count with each change. |
+| 2 | **Eligibility** | 1 | Unit of analysis (index admission only, or all qualifying admissions; see §5). Index event: an admission with a principal or any ICD-10 code from a picker (searchable codes plus a library of saved code sets). Adds age range (time zero is automatically restricted to the enrollment window in §4.1), site, and exclusions. | Only information available at or before time zero. Shows a live count with each change. |
 | 3 | **Time zero** | 4 | Usually fixed to "admission date of the first qualifying admission." Pathway B also allows "date of decision" (e.g., the procedure order date). | Eligibility, exposure assignment, and the start of follow-up all line up at time zero. Shows a picture of the timeline, styled after Fourati Fig 2. |
 | 4 | **Exposure / strategies** | 2 | **A:** a characteristic (e.g., cirrhosis = comorbidity flag; race; insurance; admission year). **B:** strategy A vs. B, each defined by a procedure or medication within a *grace period* (default 0 to 2 days, adjustable). | **A:** comorbidity flags are POA-only for the index stay. **B:** new-user requirement (no exposure in the prior 365 days, adjustable). Anyone who gets the treatment after the grace period is in the "no treatment" arm under ITT. |
 | 5 | **Outcome** | 5 | Chooses from the outcome library: in-hospital death, LOS, 30-day readmission, death within 30/90 days, a complication (non-POA ICD-10 code set), or a custom code set. | The outcome must occur after time zero. Complications must be non-POA. |
-| 6 | **Covariates** | 3 | Checks boxes from the covariate library: age, sex, race/ethnicity, insurance, Elixhauser or Charlson score or individual flags, Hospital Frailty Risk Score, site, admission year. Suggested sets are pre-checked. | Covariates must be measured in the 365 days before time zero (or POA for the index stay). Post-time-zero variables are greyed out with an explanation. Warns when events per variable is under 10. |
+| 6 | **Covariates** | 3 | Checks boxes from the covariate library: age, sex, race/ethnicity, insurance, Elixhauser or Charlson score or individual flags, Hospital Frailty Risk Score, admission year. Suggested sets are pre-checked. | Covariates must be measured in the 365 days before time zero (or POA for the index stay). Post-time-zero variables are greyed out with an explanation. Warns when events per variable is under 10. |
 | 7 | **Estimand and analysis** | 6, 7 | **A:** nothing to pick. **B:** confirms ITT/ATE (fixed in v1) and IPTW with stabilized weights. | Feasibility checks: at least 10 outcome events, at least 50 exposed, EPV of at least 10, SMD under 0.10 after weighting, and extreme-weight and overlap warnings (Fourati p.11). Hard failures block the analysis. Soft failures put a flag in the output. |
 | 8 | **Results** | — | Reviews and exports the outputs. | See §7. |
 
@@ -118,7 +141,7 @@ Pathway B always uses the index admission only in v1. Re-entering patients at la
 
 Steve signs off on every code set and algorithm before it ships. Each one is a CSV or YAML file in `codesets/`, with its source citation and version, so new ones can be added without coding.
 
-**Tier 1: in v1, works for both SF and Fresno data**
+**Tier 1: in v1 (all from fields available in Fresno data)**
 
 | Variable | Built from | Notes |
 |---|---|---|
@@ -138,15 +161,15 @@ Steve signs off on every code set and algorithm before it ships. Each one is a C
 |---|---|---|
 | **RxRisk-V** (Sloan 2003; updated by Pratt 2018) and **Chronic Disease Score** (Von Korff 1992; Clark 1995) | Both score medications by ATC or drug-class categories. PEDB carries Epic pharmaceutical classes and generic names, not ATC codes. | Ship a generic-name-to-ATC map (from RxNorm/RxClass) as a code set, then implement the scores. Orders stand in for dispensing. |
 
-**Tier 3: not supported by the current export, or SF only**
+**Tier 3: not possible with Fresno data in v1** (missing from the export, or exists only in UCSF SF data)
 
 | Variable | What's missing | Path forward |
 |---|---|---|
 | **ADI, SVI, DCI** | The PEDB dictionary has **no geographic fields** (no address, ZIP, tract, or county). All three indices link through census tract or ZIP. | Ask the PEDB team whether they can attach ADI/SVI percentiles before de-identification. In the meantime, insurance group, preferred language, and ethnicity serve as socioeconomic proxies, and the output says they're proxies. |
-| **NEWS2, qSOFA** | Need respiratory rate, SpO2, supplemental O2, temperature, heart rate, and consciousness level. The VITALS table holds only BP, BMI, height, and weight. The other vitals live in **flowsheets, which are UCSF SF only** (`FLOWSHEETROWDIM` notes say "UCSF only"). | v2, SF data only, once flowsheet rows are mapped. |
-| **SOFA** | Platelets, bilirubin, creatinine, and PaO2 are in LAB. FiO2, MAP, GCS, and urine output are flowsheets (SF only). Vasopressors are only *orders*, since there's no administration (MAR) table. | v2, SF only. A partial lab-only SOFA (coagulation, liver, renal) could serve both sites, but it has to be labeled as partial. |
-| **LAPS2** (Escobar 2008/2013) | Needs about 14 labs plus vital signs and neuro status within 72 hours before admission. The labs exist, but the vitals and neuro status are flowsheet-only. | v2, SF only. |
-| **ECOG / Karnofsky** | No structured field. These may exist as oncology flowsheet rows (SF only), and documentation is sparse outside oncology. | v2: look for ECOG/KPS rows in SF flowsheets. Until then, tier 1 functional dependence flags. |
+| **NEWS2, qSOFA** | Need respiratory rate, SpO2, supplemental O2, temperature, heart rate, and consciousness level. The VITALS table holds only BP, BMI, height, and weight. The other vitals live in **flowsheets, which are UCSF SF only** (`FLOWSHEETROWDIM` notes say "UCSF only"). | Not for Fresno until vital-sign flowsheets are added to FRESNO_PEDB (ask the PEDB team). |
+| **SOFA** | Platelets, bilirubin, creatinine, and PaO2 are in LAB. FiO2, MAP, GCS, and urine output are flowsheets (SF only). Vasopressors are only *orders*, since there's no administration (MAR) table. | Not in v1. A partial lab-only SOFA (coagulation, liver, renal) is possible with Fresno labs, but it has to be labeled as partial. |
+| **LAPS2** (Escobar 2008/2013) | Needs about 14 labs plus vital signs and neuro status within 72 hours before admission. The labs exist, but the vitals and neuro status are flowsheet-only. | Not in v1. Ask the PEDB team about Fresno vital signs. |
+| **ECOG / Karnofsky** | No structured field. These may exist as oncology flowsheet rows (SF only), and documentation is sparse outside oncology. | Not in v1. Tier 1 functional dependence flags stand in for them. |
 
 ## 7. Outputs
 
@@ -168,7 +191,7 @@ Steve signs off on every code set and algorithm before it ships. Each one is a C
 
 | # | Question | Pathway | Eligibility (screen 2) | Exposure | Outcome | Notes |
 |---|---|---|---|---|---|---|
-| T1 | 10-year trends in PE admissions, in-hospital mortality, and LOS | A | Admissions with principal ICD-10 I26.x | Admission year (categorical or linear) | In-hospital death, LOS | Tests the trend caveat (±1 year date shift) and that "rate" means per admission, not per population. |
+| T1 | Trends in PE admissions, in-hospital mortality, and LOS (Fresno, mid-2020 to 2025) | A | Admissions with principal ICD-10 I26.x, time zero in the enrollment window | Admission year (categorical or linear) | In-hospital death, LOS | Tests the enrollment-window rule (§4.1), the trend caveat (±1 year date shift), and that "rate" means per admission, not per population. |
 | T2 | Racial, socioeconomic, and insurance disparities in TAVR use and complications in severe AS | A | Admissions with I35.0/I35.2 | Race / insurance | TAVR during the stay (CPT 33361 to 33366); separately, in-hospital complications among TAVR patients | Tests procedure-as-outcome and non-POA complications. |
 | T3 | Effect of frailty or cirrhosis on in-hospital mortality in sepsis | A | Admissions with sepsis code set | Frailty (HFRS ≥5) or cirrhosis (POA) | In-hospital death | Tests the POA comorbidity rule and association-only wording. |
 | T4 | Cocci cohort reproduction | A | Steve's cocci cohort definition | — | — | Table 1 counts should match `cocci-cohort` `master_cohort.csv` within documented differences. |
@@ -195,6 +218,7 @@ The tests run against a **synthetic PEDB-shaped dataset** checked into the repo 
 
 ## 11. Decisions from Steve's review (2026-12-16)
 
+0. **Data scope:** v1 is Fresno-only (FRESNO_PEDB), focused on San Joaquin Valley research (§4.1).
 1. **Small-cell suppression:** on by default at "<11" in exports (§7). Steve will check whether UCSF requires it.
 2. **Code signing:** no budget for now. OS warnings on first launch are acceptable for v1, and the install guide shows users how to get past them.
 3. **Code sets:** Steve signs off on every shipped code set and algorithm.
@@ -203,7 +227,8 @@ The tests run against a **synthetic PEDB-shaped dataset** checked into the repo 
 
 ### Still open (not blocking development)
 - Ask the PEDB team whether ADI/SVI percentiles can be added to exports.
-- Check which flowsheet rows (vitals, GCS, FiO2, ECOG) are present in a real SF export.
+- Ask the PEDB team whether Fresno vital-sign flowsheets or geographic indices could be added.
+- In the spike, confirm on a real Fresno export: the principal-diagnosis rule, how well POA is populated, and whether CPT codes are present in BILLING (§4.1).
 - Confirm the small-cell requirement with UCSF.
 
 ## 12. Defaults chosen by Claude (Steve can still override)
