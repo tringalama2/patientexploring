@@ -349,7 +349,7 @@ This is the order for the v1 implementation plan (written after the spike decide
 
 | # | Item | Who / when |
 |---|---|---|
-| O1 | The repo is **public**. Column names from the PEDB field dictionary are needed in `inst/dictionary/` and by the synthetic generator. Field names are not PHI, but the dictionary is UCSF documentation. Proposal: commit only the column names of the 10 v1 tables, not definitions or CDW source paths. | Steve to OK before spike Task 2 |
+| O1 | **Decided 2026-12-17:** the repo stays **public** (Steve). Only the column names of the 10 v1 tables go into `inst/dictionary/` (no definitions or CDW source paths), committed in spike Task 2. | done |
 | O2 | Exact `Data_Source` value(s) for Fresno rows | spike Task 8, on a real export |
 | O3 | Yes/No spellings for flag fields; how well `Diagnosis_Present_On_Admission` is populated | spike Task 8 |
 | O4 | Principal-diagnosis rule pass rate; CPT presence in BILLING (design §4.1) | spike Task 8 |

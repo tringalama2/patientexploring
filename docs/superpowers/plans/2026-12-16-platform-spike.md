@@ -19,7 +19,7 @@
 - Dates before `1900-01-01` become `NULL`.
 - Acceptance targets (design §10), verbatim: installs and runs without admin rights on macOS 13+ (Apple Silicon) and Windows 10/11; first load of 4 GB under 10 minutes on a 16 GB RAM laptop; reopen under 30 seconds; Table 1 for a 50,000-patient cohort under 30 seconds; installer under 500 MB; at most one OS warning dialog.
 - Shiny binds to `127.0.0.1` only. No HTTP packages in `Imports`.
-- **Precondition:** Steve has OK'd committing the v1 column-name list to the public repo (dev spec open item O1). If not, Task 2 keeps `inst/dictionary/pedb_v1_columns.csv` gitignored and reads it from `PE_DICTIONARY` instead.
+- The repo is public (Steve, 2026-12-17). Commit only the v1 column names from the PEDB field dictionary, never definitions, CDW source paths, or any data.
 
 ## Review Focus
 

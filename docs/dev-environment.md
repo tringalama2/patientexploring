@@ -85,7 +85,7 @@ The generator runs inside DuckDB (SQL over `range()`), not R loops, so the 4 GB 
 
 ## 2. CI (GitHub Actions)
 
-The repo is currently **public**. Standard GitHub-hosted runners, including macOS and Windows, are free for public repositories ([GitHub billing docs](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). For a private repo on GitHub Free, the monthly $12 allowance covers about 2,000 Linux minutes, but macOS minutes cost about 10 times as much ($0.062 vs. $0.006 per minute), so a Mac + Windows matrix would use it up quickly. That's a reason to keep the repo public, since it holds code, code sets, and synthetic data only. See dev spec open item O1 for the one file that needs your OK first.
+The repo is currently **public**. Standard GitHub-hosted runners, including macOS and Windows, are free for public repositories ([GitHub billing docs](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). For a private repo on GitHub Free, the monthly $12 allowance covers about 2,000 Linux minutes, but macOS minutes cost about 10 times as much ($0.062 vs. $0.006 per minute), so a Mac + Windows matrix would use it up quickly. Steve decided on 2026-12-17 to keep the repo public, since it holds code, code sets, and synthetic data only.
 
 | Workflow | Trigger | Runners | Does |
 |---|---|---|---|
