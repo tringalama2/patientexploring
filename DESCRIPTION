@@ -1,0 +1,38 @@
+Package: patientexploring
+Title: No-Code Research Questions from PatientExploreR Exports
+Version: 0.0.0.9000
+Authors@R: person("PatientExploring authors", role = c("aut", "cre"),
+    email = "noreply@example.invalid")
+Description: A local, no-code tool that lets residents answer basic clinical
+    research questions from PatientExploreR (PEDB) CSV exports. This version
+    holds the platform spike: safety tooling, a synthetic PEDB generator,
+    and the PEDB loader.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Depends: R (>= 4.4)
+Imports:
+    DBI,
+    duckdb (>= 2.0.0),
+    glue,
+    jsonlite,
+    parallel,
+    stats,
+    tibble,
+    utils,
+    tools
+Suggests:
+    bslib,
+    cardx,
+    gt,
+    gtsummary,
+    mirai,
+    pkgload,
+    readr,
+    shiny,
+    shinyFiles,
+    shinytest2,
+    smd,
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
