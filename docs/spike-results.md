@@ -42,8 +42,10 @@ section of this file.
 
 | OS | Installer | Size (MB) | Under 500 MB? | Notes |
 |---|---|---|---|---|
-| macOS arm64 | | | | |
-| Windows x64 | | | | |
+| macOS arm64 | `patientexploring-0.0.0-arm64.dmg` (unsigned) | 300 | yes | built by `package.yml` on GitHub Actions, 2026-12-17; bundles portable R 4.6.2 |
+| Windows x64 | `patientexploring-Setup-0.0.0-x64.exe` (unsigned) | 285 | yes | same; NSIS installer. Build took 249 s |
+
+Whether they install without admin rights and with at most one warning is Task 7.
 
 ## Acceptance on real laptops (Task 7)
 

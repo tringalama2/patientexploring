@@ -77,8 +77,8 @@ res <- shinyelectron::export(
 )
 secs <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
 
-installers <- list.files(file.path(out, "electron"),
-  pattern = "\\.(dmg|exe|zip|AppImage)$", recursive = TRUE, full.names = TRUE
+installers <- list.files(file.path(out, "electron", "electron-app", "dist"),
+  pattern = "\\.(dmg|exe|AppImage)$", full.names = TRUE
 )
 cat(sprintf("\nBuild took %.0f s. Installers:\n", secs))
 for (f in installers) cat(sprintf("  %s  (%.0f MB)\n", f, file.size(f) / 1024^2))

@@ -46,13 +46,13 @@ jobs:
       - name: Report installer sizes
         shell: bash
         run: |
-          find dist/electron -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.zip' \) -exec ls -l {} \; | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -l dist/electron/electron-app/dist/*.dmg dist/electron/electron-app/dist/*.exe 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: PatientExploring-${{ matrix.platform }}-${{ matrix.arch }}
+          # only the installer itself (not helper .exe files under node_modules)
           path: |
-            dist/electron/**/*.dmg
-            dist/electron/**/*.exe
-            dist/electron/**/*.zip
+            dist/electron/electron-app/dist/*.dmg
+            dist/electron/electron-app/dist/*.exe
           if-no-files-found: error
           retention-days: 30
