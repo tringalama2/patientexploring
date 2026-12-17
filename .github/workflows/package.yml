@@ -46,7 +46,7 @@ jobs:
       - name: Report installer sizes
         shell: bash
         run: |
-          ls -l dist/electron/electron-app/dist/*.dmg dist/electron/electron-app/dist/*.exe 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY"
+          find dist/electron/electron-app/dist -maxdepth 1 -type f \( -name '*.dmg' -o -name '*.exe' \) -exec ls -l {} \; | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: PatientExploring-${{ matrix.platform }}-${{ matrix.arch }}
