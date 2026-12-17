@@ -1,10 +1,18 @@
 # Spike Task 6: build the unsigned desktop app (shinyelectron, bundled R) on
 # macOS (Apple Silicon) and Windows, and upload the installers as artifacts.
-# Manual trigger only: Actions tab -> package -> Run workflow.
+# Runs on manual trigger (Actions tab -> package -> Run workflow), and on
+# pull requests that change the app or the packaging, so a PR shows whether
+# the desktop build still works.
 name: package
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "spike/**"
+      - "tools/package/**"
+      - ".github/workflows/package.yml"
+      - "DESCRIPTION"
 
 permissions:
   contents: read
