@@ -27,20 +27,28 @@ synth_profiles <- list(
 # Find the repo root: $PE_REPO_ROOT, else the script's own location (Rscript),
 # else the nearest folder above the working directory whose DESCRIPTION is
 # this package's (tests run from tests/testthat).
+.synth_is_root <- function(d) {
+  desc <- file.path(d, "DESCRIPTION")
+  file.exists(desc) && identical(unname(read.dcf(desc, "Package")[1, 1]), "patientexploring")
+}
 .synth_find_root <- function() {
   env <- Sys.getenv("PE_REPO_ROOT")
   if (nzchar(env)) {
     return(normalizePath(env, winslash = "/"))
   }
+  # Rscript tools/synth/generate.R: the script's own location. (Only trusted
+  # if it really is this repo: Rscript runs any file, e.g. CI's temp scripts.)
   args <- commandArgs(trailingOnly = FALSE)
   f <- sub("^--file=", "", args[grepl("^--file=", args)])
   if (length(f)) {
-    return(normalizePath(file.path(dirname(f[1]), "..", ".."), winslash = "/"))
+    d <- normalizePath(file.path(dirname(f[1]), "..", ".."), winslash = "/", mustWork = FALSE)
+    if (.synth_is_root(d)) {
+      return(d)
+    }
   }
   d <- normalizePath(getwd(), winslash = "/")
   repeat {
-    desc <- file.path(d, "DESCRIPTION")
-    if (file.exists(desc) && identical(unname(read.dcf(desc, "Package")[1, 1]), "patientexploring")) {
+    if (.synth_is_root(d)) {
       return(d)
     }
     parent <- dirname(d)

@@ -1,7 +1,10 @@
 # Synthetic data for the tests: one tiny generated export per test session,
 # in a temp folder whose name has a space and a non-ASCII character (spike
 # review focus 5: "~/OneDrive - UCSF/PEDB exports/" style paths).
-source(file.path(pe_repo_root(), "tools", "synth", "generate.R"), local = TRUE)
+withr::with_envvar(
+  c(PE_REPO_ROOT = pe_repo_root()),
+  source(file.path(pe_repo_root(), "tools", "synth", "generate.R"), local = TRUE)
+)
 
 .synth_cache <- new.env()
 
