@@ -148,15 +148,31 @@ All fixed values live here with a comment citing their source. Nothing else in t
 | `PE_DATA_END` | `2025-05-31` | design §3 |
 | `PE_FRESNO_SOURCE` | set after spike (open item O2) | real export |
 | `PE_AGE_CAP` | 90 | design §3 |
-| `PE_LOOKBACK_DAYS` | 365 | design §12 |
-| `PE_GRACE_DAYS` | 2 (range 0 to 30) | design §12 |
-| `PE_NEW_USER_DAYS` | 365 | design §12 |
+| `PE_LOOKBACK_DAYS` | 365 | design §12; rationale §4.5 |
+| `PE_GRACE_DAYS` | 2 (range 0 to 30) | design §12; rationale §4.5 |
+| `PE_NEW_USER_DAYS` | 365 | design §12; rationale §4.5 |
 | `PE_MIN_EVENTS` | 10 | Fourati, design §6 |
 | `PE_MIN_EXPOSED` | 50 | Fourati, design §6 |
 | `PE_MIN_EPV` | 10 | Fourati, design §6 |
 | `PE_MAX_SMD` | 0.10 | Fourati, design §6 |
 | `PE_MAX_STAB_WEIGHT` | 10 (warning) | Claude default, Steve to confirm |
 | `PE_SMALL_CELL_MAX` | 10 (shown as "<11") | design §7 |
+
+### 4.5 Why these timing defaults (accepted by Steve, 2026-12-17)
+
+All three are defaults a resident can change per study. The methods paragraph states whichever value was used.
+
+- **`PE_LOOKBACK_DAYS` = 365 (covariate lookback).** A covariate such as a comorbidity or a prior medication can come from the year before time zero, plus diagnoses marked present on admission on the index stay. One year is the usual window for EHR and claims comorbidity scores like Elixhauser and Charlson. Preen et al. compared lookback periods of 1, 2, 3, and 5 years in more than 600,000 admissions and found that about 1 year gave the best model fit for post-hospitalization mortality, while longer lookbacks did better for readmission. A longer window catches more history, but it also favors patients who get more of their care inside CHS, because a missing record looks the same as "no condition." *Practical note:* for a 30-day readmission outcome, a resident may reasonably choose a longer lookback, and the outcome screen's help text says so.
+  - Preen DB, Holman CDJ, Spilsbury K, Semmens JB, Brameld KJ. Length of comorbidity lookback period affected regression model performance of administrative health data. *J Clin Epidemiol.* 2006;59(9):940-946. [doi:10.1016/j.jclinepi.2005.12.013](https://doi.org/10.1016/j.jclinepi.2005.12.013) (PMID 16895817)
+  - Quan H, Sundararajan V, Halfon P, et al. Coding algorithms for defining comorbidities in ICD-9-CM and ICD-10 administrative data. *Med Care.* 2005;43(11):1130-1139. [doi:10.1097/01.mlr.0000182534.19832.83](https://doi.org/10.1097/01.mlr.0000182534.19832.83) (PMID 16224307). This is the source of the ICD-10 Elixhauser and Charlson code sets the library uses.
+- **`PE_NEW_USER_DAYS` = 365 (pathway B new-user washout).** For a treatment comparison, a patient counts only if they had no order for the treatment in the year before time zero. This is the new-user design. Prevalent users have already "survived" the early period of treatment, when risks are often highest, and their baseline covariates may already be changed by the drug. Both effects bias the comparison, usually toward making the drug look safer. One year is a common default, not a fixed rule.
+  - Ray WA. Evaluating medication effects outside of clinical trials: new-user designs. *Am J Epidemiol.* 2003;158(9):915-920. [doi:10.1093/aje/kwg231](https://doi.org/10.1093/aje/kwg231) (PMID 14585769)
+- **`PE_GRACE_DAYS` = 2 (pathway B grace period).** In a real trial, eligibility, treatment assignment, and the start of follow-up all happen at the same moment. In EHR data, a treatment decided at admission may be ordered a day or two later. The grace period lets a strategy start within 2 days of time zero and still count as "treated." Without one, you either misclassify early treaters or start their follow-up at the treatment date, which creates immortal time bias. Under intention-to-treat, anyone treated after the grace period stays in the "no treatment" arm.
+  - Hernán MA, Robins JM. Using big data to emulate a target trial when a randomized trial is not available. *Am J Epidemiol.* 2016;183(8):758-764. [doi:10.1093/aje/kwv254](https://doi.org/10.1093/aje/kwv254) (PMID 26994063)
+  - Hernán MA, Sauer BC, Hernández-Díaz S, Platt R, Shrier I. Specifying a target trial prevents immortal time bias and other self-inflicted injuries in observational analyses. *J Clin Epidemiol.* 2016;79:70-75. [doi:10.1016/j.jclinepi.2016.04.014](https://doi.org/10.1016/j.jclinepi.2016.04.014) (PMID 27237061)
+  - Fourati et al. *Eur J Prev Cardiol* 2026 ([doi:10.1093/eurjpc/zwag267](https://doi.org/10.1093/eurjpc/zwag267)), the project's TTE guide, for how these components map to the protocol table.
+
+All citations were checked against PubMed on 2026-12-17.
 
 ## 5. Study engine
 
