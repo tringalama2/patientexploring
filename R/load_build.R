@@ -253,7 +253,16 @@ pe_build_db <- function(data_dir, progress = NULL) {
     }
 
     full <- normalizePath(file.path(p$data_dir, files), winslash = "/")
-    DBI::dbExecute(con, glue::glue(.pe_sql("read_raw"), files = .sql_list(full), .open = "{{", .close = "}}"))
+    read_sql <- function(strict) {
+      glue::glue(.pe_sql("read_raw"), files = .sql_list(full), strict = strict, .open = "{{", .close = "}}")
+    }
+    non_strict <- FALSE
+    tryCatch(DBI::dbExecute(con, read_sql("true")), error = function(e) {
+      # Lenient retry; the error text is not kept (it can quote a line).
+      non_strict <<- TRUE
+      phi_log(p$log_file, "load_non_strict_csv", table = t)
+      DBI::dbExecute(con, read_sql("false"))
+    })
     present <- tolower(DBI::dbListFields(con, "_raw"))
     if (!"data_source" %in% present) {
       stop(structure(class = c("pe_no_data_source", "error", "condition"), list(
@@ -328,6 +337,12 @@ pe_build_db <- function(data_dir, progress = NULL) {
           stringsAsFactors = FALSE
         )
       }
+    }
+    if (non_strict) {
+      issues[[paste0(t, "_csv")]] <- data.frame(
+        table_name = t, column_name = "*", issue = "read_non_strict", n_failed = 1,
+        stringsAsFactors = FALSE
+      )
     }
     tab_rows[[t]] <- data.frame(
       table_name = t, n_files = length(files), n_rows_read = n_read,

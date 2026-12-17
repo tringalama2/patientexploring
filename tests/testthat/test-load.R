@@ -75,8 +75,16 @@ test_that("reopen reuses the database unless a file changed", {
   t1 <- system.time(con <- pe_build_db(dir))[["elapsed"]]
   expect_lt(t1, 2) # reused
   expect_false(attr(con, "rebuilt"))
-  write("\n", file.path(dir, "coverage.csv"), append = TRUE)
-  expect_true(attr(pe_build_db(dir), "rebuilt"))
+  # Blank CRLF lines appended (what Windows text-mode writes): the file
+  # changed, so rebuild; and the loader must still read every row.
+  cat("\r\n\r\n", file = file.path(dir, "coverage.csv"), append = TRUE)
+  con <- pe_build_db(dir)
+  expect_true(attr(con, "rebuilt"))
+  m <- pe_test_manifest()
+  expect_equal(
+    DBI::dbGetQuery(con, "SELECT count(*) n FROM std_coverage")$n,
+    m$rows$coverage - m$sf_rows$coverage
+  )
   expect_false(attr(pe_build_db(dir), "rebuilt"))
   # also when the session closed its connection first (a fresh app start)
   pe_close(pe_paths(dir)$db)
