@@ -8,3 +8,4 @@
 ^\.github$
 ^.*\.Rproj$
 ^\.Rproj\.user$
+^dist$

@@ -27,3 +27,32 @@ test_that("spike app loads a folder and shows the summary and Table 1", {
   # the background load must not leave anything outside the data folder
   expect_true(file.exists(file.path(d, ".patientexploring", "pedb.duckdb")))
 })
+
+# The packaged app adds its bundled library with an in-process .libPaths()
+# call. A mirai worker is a new Rscript that does not inherit that, so the app
+# must export the paths through the environment (bug seen on the Mac build:
+# "there is no package called 'mirai'", then a 180 s startup timeout).
+test_that("a child Rscript sees the libraries the app sees", {
+  skip_on_cran()
+  exprs <- parse(file.path(pe_repo_root(), "spike", "app.R"), keep.source = FALSE)
+  env <- new.env()
+  for (e in exprs) {
+    if (is.call(e) && identical(e[[1]], as.name("<-")) &&
+        identical(e[[2]], as.name("spike_share_libpaths"))) eval(e, env)
+  }
+  expect_true(is.function(env$spike_share_libpaths))
+
+  rscript <- file.path(R.home("bin"), "Rscript")
+  child_has_mirai <- function() {
+    out <- suppressWarnings(system2(
+      rscript, c("--vanilla", "-e", shQuote("cat(requireNamespace('mirai', quietly = TRUE))")),
+      stdout = TRUE, stderr = FALSE
+    ))
+    identical(tail(out, 1), "TRUE")
+  }
+
+  withr::local_envvar(R_LIBS = NA, R_LIBS_USER = NA, R_LIBS_SITE = NA)
+  skip_if(child_has_mirai(), "mirai is in the default library, nothing to test")
+  env$spike_share_libpaths()
+  expect_true(child_has_mirai())
+})
