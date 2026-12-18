@@ -128,7 +128,7 @@ The spike builds A first and runs the design §10 acceptance checks on a Mac and
 ### 3.5 Distribution
 
 - **Builds:** GitHub Releases on the public repo (free and versioned), or a UCSF Box folder if the department prefers residents to download from an institutional site. Both are fine because the app contains no data.
-- **Install guide:** a one-page PDF with screenshots of getting past the one unsigned-app warning on each OS (design §11 decision 2): on Mac, right-click → Open, or System Settings → Privacy & Security → "Open Anyway"; on Windows, SmartScreen "More info" → "Run anyway". The guide is written during the spike, when we see the actual dialogs.
+- **Install guide:** a one-page PDF with screenshots of getting past the one unsigned-app warning on each OS (design §11 decision 2): on Mac (macOS 15+), System Settings → Privacy & Security → "Open Anyway" (Sequoia removed the right-click → Open override, [Apple](https://developer.apple.com/news/?id=saqachfa)); on Windows, SmartScreen "More info" → "Run anyway". The guide is written during the spike, when we see the actual dialogs.
 - **Updates:** manual download of a new version. No auto-update, because that's network traffic (dev spec §9).
 
 ## 4. A resident's laptop

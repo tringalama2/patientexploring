@@ -175,8 +175,21 @@ spike_server <- function(input, output, session) {
   })
 }
 
+# The packaged app's launcher adds its bundled library with an in-process
+# `.libPaths()` call, which child processes do not inherit. A mirai worker is a
+# new Rscript, so without this it cannot find mirai, and daemons() waits for a
+# worker that never connects. Exporting the library paths through the
+# environment fixes that. R_LIBS_SITE is the one that survives the portable
+# R's Rprofile.site, which resets .libPaths() at startup.
+spike_share_libpaths <- function() {
+  lp <- paste(.libPaths(), collapse = .Platform$path.sep)
+  Sys.setenv(R_LIBS = lp, R_LIBS_USER = lp, R_LIBS_SITE = lp)
+  invisible(lp)
+}
+
 spike_app <- function() {
   if (mirai::daemons_set() == FALSE) {
+    spike_share_libpaths()
     mirai::daemons(1)
     shiny::onStop(function() mirai::daemons(0))
   }

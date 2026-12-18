@@ -52,7 +52,7 @@ Whether they install without admin rights and with at most one warning is Task 7
 | Check | Target | Mac | Windows |
 |---|---|---|---|
 | Installs and runs without admin rights | yes | | |
-| OS warning dialogs on install/first launch | at most 1 | | |
+| OS warning dialogs on install/first launch | at most 1 | 1 so far: Gatekeeper "Not Opened" on first launch (2026-12-18, screenshot in `docs/install-guide/`) | |
 | First load of the full synthetic set | < 600 s | | |
 | Reopen | < 30 s | | |
 | Table 1, 50,000 patients | < 30 s | | |
