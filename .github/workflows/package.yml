@@ -43,6 +43,36 @@ jobs:
         run: install.packages("shinyelectron")
       - name: Build the app
         run: Rscript tools/package/build_electron.R --out dist --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
+      # An Apple Silicon Mac refuses to run code whose signature does not match
+      # it ("damaged", or a crash with "Code Signature Invalid"). The build is
+      # meant to be ad-hoc signed; check the app inside the .dmg, and if its
+      # signature is broken, ad-hoc sign it again and rebuild the .dmg.
+      - name: Check (and if needed repair) the macOS signature
+        if: matrix.platform == 'mac'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist/electron/electron-app/dist
+          dmg=$(ls *.dmg | head -1)
+          mnt=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg"
+          app_name=$(basename "$(ls -d "$mnt"/*.app | head -1)")
+          codesign -dv "$mnt/$app_name" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" || true
+          if codesign --verify --deep --strict --verbose=2 "$mnt/$app_name"; then
+            echo "Signature in $dmg: valid" | tee -a "$GITHUB_STEP_SUMMARY"
+            hdiutil detach "$mnt"
+          else
+            echo "Signature in $dmg: INVALID, re-signing ad hoc" | tee -a "$GITHUB_STEP_SUMMARY"
+            work=$(mktemp -d)
+            ditto "$mnt/$app_name" "$work/$app_name"
+            hdiutil detach "$mnt"
+            codesign --force --deep --sign - "$work/$app_name"
+            codesign --verify --deep --strict --verbose=2 "$work/$app_name"
+            ln -s /Applications "$work/Applications"
+            rm "$dmg"
+            hdiutil create -volname "${app_name%.app}" -srcfolder "$work" -ov -format UDZO "$dmg"
+            echo "Rebuilt $dmg with a valid ad-hoc signature" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Report installer sizes
         shell: bash
         run: |
