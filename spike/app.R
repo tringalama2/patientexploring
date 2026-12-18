@@ -45,11 +45,21 @@ local({
   source(file.path(spike_dir, "table1.R"), local = globalenv())
 })
 
+# shinyFiles sizes its folder panes at half the window height, which pushes
+# the Cancel/Select buttons below the bottom of a laptop-sized app window.
+# Size the panes from what is left after the dialog's header and footer.
+spike_dialog_css <- "
+.sF-modal.modal-dialog { margin-top: 0.75rem; margin-bottom: 0.75rem; }
+.sF-modal .sF-dirWindow { min-height: 0; }
+.sF-modal .sF-dirInfo > div { height: max(150px, calc(100vh - 380px)); }
+"
+
 spike_ui <- function() {
   bslib::page_sidebar(
     title = "PatientExploring (platform spike)",
     sidebar = bslib::sidebar(
       width = 320,
+      shiny::tags$head(shiny::tags$style(shiny::HTML(spike_dialog_css))),
       shinyFiles::shinyDirButton("dir", "Choose data folder", "Folder with PatientExploreR CSVs"),
       shiny::uiOutput("dir_text"),
       shiny::actionButton("load", "Load data", class = "btn-primary"),
