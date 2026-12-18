@@ -1,0 +1,74 @@
+# Platform spike results
+
+Results for the [platform spike plan](superpowers/plans/2026-12-16-platform-spike.md).
+Aggregate timings and counts only: no real data, IDs, or dates ever go in this file.
+
+## Synthetic data (Task 2)
+
+| Size | Patients | Rows (all tables) | CSV size | Generate time | Machine |
+|---|---|---|---|---|---|
+| tiny (committed, "light" profile) | 2,000 | ~18,000 | 4.3 MB | 1.3 s | cloud container, 4 cores, 15 GB RAM |
+| medium | 50,000 | ~2.2 M | 288 MB | 5.9 s | same |
+| full | 714,000 | 31.4 M | 4,174 MB | 76 s | same |
+
+The full profile writes, per patient: 5 encounters (8% inpatient), 3 diagnoses per
+encounter, 5 billing rows, 2 procedure orders, 2 coverage rows, 4 medication orders,
+8 labs, 2 vitals. The tiny set uses a lighter profile (and plants PE 10x more often) so it
+stays under the 5 MB data-guard limit and still has a cohort to test against.
+
+## Loader and Table 1 timings
+
+Target from design section 10: first load < 600 s, reopen < 30 s, Table 1 for 50,000
+patients < 30 s, on a 16 GB laptop. The first row block below is a **cloud Linux
+container**, not a resident laptop, so it doesn't count toward acceptance; it shows the
+loader isn't the bottleneck.
+
+| Date | Machine | Step | Seconds | Result | Note |
+|---|---|---|---|---|---|
+| 2026-12-17 | Linux container x86_64, 4 cores, 15 GB, R 4.6.2 | first_load | 91.6 | pass | CSV 4,174 MB -> pedb.duckdb 685 MB |
+| 2026-12-17 | Linux container x86_64, 4 cores, 15 GB, R 4.6.2 | reopen | 0.1 | pass | |
+| 2026-12-17 | Linux container x86_64, 4 cores, 15 GB, R 4.6.2 | table1_50k | 3.0 | pass | 50,000 patients |
+
+Other checks done in the container:
+- `enable_external_access = false` still lets DuckDB spill to `.patientexploring/tmp`: a
+  10 M-row join + window query finished in 8 s with `memory_limit` forced down to 300 MB
+  (dev spec 4.1 asked the spike to confirm this).
+- The spike PE cohort on the full set: 1,052 patients (matches the generator's count).
+
+Rows from `tools/bench/bench.R` on real laptops (Task 7) are appended to the last
+section of this file.
+
+## Packaging (Task 6)
+
+| OS | Installer | Size (MB) | Under 500 MB? | Notes |
+|---|---|---|---|---|
+| macOS arm64 | `patientexploring-0.0.0-arm64.dmg` (unsigned) | 300 | yes | built by `package.yml` on GitHub Actions, 2026-12-17; bundles portable R 4.6.2 |
+| Windows x64 | `patientexploring-Setup-0.0.0-x64.exe` (unsigned) | 285 | yes | same; NSIS installer. Build took 249 s |
+
+Whether they install without admin rights and with at most one warning is Task 7.
+
+## Acceptance on real laptops (Task 7)
+
+| Check | Target | Mac | Windows |
+|---|---|---|---|
+| Installs and runs without admin rights | yes | | |
+| OS warning dialogs on install/first launch | at most 1 | | |
+| First load of the full synthetic set | < 600 s | | |
+| Reopen | < 30 s | | |
+| Table 1, 50,000 patients | < 30 s | | |
+| Installer size | < 500 MB | | |
+| UI stays responsive during load (progress moves, window can be dragged) | yes | | |
+| Peak RAM during first load | record | | |
+
+## Real Fresno export checks (Task 8)
+
+Paste the output of `tools/validate/fresno_checks.R` here after reviewing it (aggregates only).
+
+## Decision
+
+One line: **R/Option A**, **R/Option B**, or **Python**.
+
+## Bench runs (appended by tools/bench/bench.R; keep this section last)
+
+| Date | Machine | Step | Seconds | Result | Note |
+|---|---|---|---|---|---|

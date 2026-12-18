@@ -1,0 +1,10 @@
+^renv$
+^renv\.lock$
+^\.Rprofile$
+^CLAUDE\.md$
+^docs$
+^tools$
+^spike$
+^\.github$
+^.*\.Rproj$
+^\.Rproj\.user$

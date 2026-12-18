@@ -1,0 +1,20 @@
+#!/bin/sh
+# Pre-commit data guard. Turn it on once per clone:
+#   git config core.hooksPath tools/hooks
+# Blocks data files (csv, duckdb, parquet, docx, xlsx, ...) outside
+# inst/codesets/, inst/dictionary/ and tests/, and any file over 5 MB.
+# It fails closed: if R can't be found, the commit is blocked.
+
+if ! command -v Rscript >/dev/null 2>&1; then
+  echo "pre-commit data guard: Rscript is not on PATH, so the data check can't run."
+  echo "Add R's bin folder to PATH (Windows: e.g. C:/Program Files/R/R-4.6.2/bin)"
+  echo "and commit again. The commit was blocked."
+  exit 1
+fi
+
+repo_root=$(git rev-parse --show-toplevel) || exit 1
+cd "$repo_root" || exit 1
+
+# -z and xargs -0 keep paths with spaces intact. Deleted files are skipped.
+git diff --cached --name-only --diff-filter=ACMR -z |
+  xargs -0 Rscript tools/check_data_guard.R

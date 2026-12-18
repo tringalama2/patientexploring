@@ -1,0 +1,52 @@
+# Every fixed value lives here, with its source (dev spec section 4.4).
+# Nothing else in the package may hard-code these.
+
+#' Fixed values used across the package
+#'
+#' See dev spec section 4.4 for the source of each value.
+#' @name pe_constants
+#' @keywords internal
+NULL
+
+# Data_Source value of Fresno rows. PLACEHOLDER until spike Task 8 reads a real
+# Fresno export (dev spec open item O2). The synthetic generator writes this
+# value for Fresno rows and "UCSF_PEDB" for SF rows.
+PE_FRESNO_SOURCE <- "FRESNO_PEDB"
+
+# Enrollment window start: shifted T0 on/after this date guarantees the real
+# date is too, because PEDB shifts dates backward 0-364 days (design 4.1).
+PE_ENROLL_START <- as.Date("2020-06-01")
+
+# Last date covered by the FRESNO_PEDB export (design section 3).
+PE_DATA_END <- as.Date("2025-05-31")
+
+# Ages above this are shown as this value (design section 3).
+PE_AGE_CAP <- 90L
+
+# Dates before this are PEDB's "unknown date" sentinel (e.g. 1899-12-31,
+# seen in cocci-cohort 00_setup.sql) and become NULL at load (dev spec 4.1).
+PE_MIN_VALID_DATE <- as.Date("1900-01-01")
+
+# Spellings accepted for Yes/No flag columns, compared after trim + upper case.
+# PLACEHOLDER until spike Task 8 lists the spellings in a real export (O3).
+PE_FLAG_YES <- c("Y", "YES", "1", "TRUE", "T")
+PE_FLAG_NO <- c("N", "NO", "0", "FALSE", "F")
+
+# A CSV belongs to the dictionary table whose columns cover at least this
+# share of the file's header (dev spec 4.1 step 2).
+PE_MIN_HEADER_MATCH <- 0.8
+
+# Bump whenever the std_* layout or load rules change: a cached pedb.duckdb
+# built under another version is rebuilt on open (dev spec 4.1 step 6).
+PE_SCHEMA_VERSION <- 1L
+
+# Study defaults (dev spec 4.4/4.5). Not used by the spike yet.
+PE_LOOKBACK_DAYS <- 365L
+PE_GRACE_DAYS <- 2L
+PE_NEW_USER_DAYS <- 365L
+PE_MIN_EVENTS <- 10L
+PE_MIN_EXPOSED <- 50L
+PE_MIN_EPV <- 10
+PE_MAX_SMD <- 0.10
+PE_MAX_STAB_WEIGHT <- 10
+PE_SMALL_CELL_MAX <- 10L

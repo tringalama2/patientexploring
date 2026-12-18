@@ -1,6 +1,8 @@
-# PHI guard: never commit real PEDB data or outputs
+# PHI guard: never commit real PEDB data or outputs (design spec section 9).
+# tools/hooks/pre-commit and CI enforce the same rule; this file is only a seatbelt.
 *.csv
-!codesets/**/*.csv
+!inst/codesets/**/*.csv
+!inst/dictionary/*.csv
 !tests/synthetic/**/*.csv
 *.duckdb
 *.duckdb.wal
@@ -8,9 +10,21 @@
 *.xlsx
 *.docx
 .patientexploring/
+spike/out/
 data/
+# R / IDE
 .Rhistory
 .RData
 .Rproj.user/
+*.Rproj
+renv/library/
+renv/staging/
+renv/local/
+renv/cellar/
+renv/lock/
+renv/python/
+renv/sandbox/
 __pycache__/
 .DS_Store
+# packaging output
+dist/

@@ -1,0 +1,58 @@
+# Spike Task 6: build the unsigned desktop app (shinyelectron, bundled R) on
+# macOS (Apple Silicon) and Windows, and upload the installers as artifacts.
+# Runs on manual trigger (Actions tab -> package -> Run workflow), and on
+# pull requests that change the app or the packaging, so a PR shows whether
+# the desktop build still works.
+name: package
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "spike/**"
+      - "tools/package/**"
+      - ".github/workflows/package.yml"
+      - "DESCRIPTION"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.platform }}-${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, platform: mac, arch: arm64 }
+          - { os: windows-latest, platform: win, arch: x64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Update npm (shinyelectron needs npm >= 11.5)
+        run: npm install -g npm@11
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "4.6"
+          use-public-rspm: true
+      - name: Install shinyelectron
+        shell: Rscript {0}
+        run: install.packages("shinyelectron")
+      - name: Build the app
+        run: Rscript tools/package/build_electron.R --out dist --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
+      - name: Report installer sizes
+        shell: bash
+        run: |
+          find dist/electron/electron-app/dist -maxdepth 1 -type f \( -name '*.dmg' -o -name '*.exe' \) -exec ls -l {} \; | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PatientExploring-${{ matrix.platform }}-${{ matrix.arch }}
+          # only the installer itself (not helper .exe files under node_modules)
+          path: |
+            dist/electron/electron-app/dist/*.dmg
+            dist/electron/electron-app/dist/*.exe
+          if-no-files-found: error
+          retention-days: 30

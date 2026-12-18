@@ -1,0 +1,60 @@
+{
+  "generator_version": 1,
+  "seed": 42,
+  "n_patients": 2000,
+  "profile": "light",
+  "rates": {
+    "k_enc": 2,
+    "k_dx": 2,
+    "k_lab": 3,
+    "k_med": 2,
+    "k_proc": 1,
+    "k_cov": 1,
+    "k_vit": 1,
+    "pe_rate": 0.15
+  },
+  "sf_fraction": 0.05,
+  "fresno_source": "FRESNO_PEDB",
+  "rows": {
+    "patients": 2000,
+    "patient_race": 2000,
+    "encounters": 4000,
+    "diagnoses": 8000,
+    "billing": 4000,
+    "procedure_orders": 2000,
+    "coverage": 2000,
+    "medication_orders": 4000,
+    "lab": 6000,
+    "vitals": 2000
+  },
+  "sf_rows": {
+    "patients": 101,
+    "patient_race": 101,
+    "encounters": 202,
+    "diagnoses": 404,
+    "billing": 202,
+    "procedure_orders": 101,
+    "coverage": 101,
+    "medication_orders": 202,
+    "lab": 303,
+    "vitals": 101
+  },
+  "n_bad_encounterdate": 4,
+  "n_pe_index_admissions_in_window": 12,
+  "files": [
+    "patients.csv",
+    "patient_race.csv",
+    "encounters.csv",
+    "diagnoses1of2.csv",
+    "diagnoses2of2.csv",
+    "billing.csv",
+    "procedure_orders.csv",
+    "coverage.csv",
+    "medication_orders.csv",
+    "subset01labs.csv",
+    "subset02labs.csv",
+    "subset03labs.csv",
+    "vitals.csv",
+    "FLOWSHEETROWDIM.csv"
+  ]
+}
