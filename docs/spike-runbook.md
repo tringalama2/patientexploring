@@ -26,8 +26,14 @@ department machine where you log in as a **standard (non-admin) user**.
 2. **Install as a standard user.** Record: did anything ask for an admin password (it
    must not), and how many warning dialogs appeared (must be at most 1). Screenshot each
    warning: they go into the residents' install guide.
-   - Mac: if macOS says the app "can't be opened", right-click it → Open, or System
-     Settings → Privacy & Security → Open Anyway.
+   - Mac (macOS 15 Sequoia and later): the first launch shows "Apple could not verify
+     'PatientExploring.app' is free of malware" with only *Done* and *Move to Trash*
+     (screenshot: `docs/install-guide/mac-01-not-opened.png`). Click **Done**, then open
+     System Settings → Privacy & Security, scroll to Security, click **Open Anyway** next
+     to the PatientExploring message, and confirm with your login password. Right-click →
+     Open no longer works for this since Sequoia
+     ([Apple](https://developer.apple.com/news/?id=saqachfa)). Record whether a standard
+     (non-admin) account can do this.
    - Windows: SmartScreen → More info → Run anyway.
 3. **Make the full synthetic set** (about 4 GB, a couple of minutes). From the repo:
    ```bash
