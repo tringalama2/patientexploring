@@ -20,6 +20,8 @@
 #                                                8 files used and rows per table
 #                                                9 diagnosis type values on admissions (O4)
 #                                               10 shapes of values that failed to cast
+#                                               11 a candidate principal-diagnosis rule (O4)
+#                                               12 height after parsing (inches)
 
 .fc_small <- function(n) {
   out <- format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
@@ -231,6 +233,64 @@ fresno_checks <- function(con, data_dir = NULL) {
       table_name = character(0), column_name = character(0), shape = character(0), n = character(0)
     )), shapes))
   }
+
+  # 11. a candidate principal-diagnosis rule (O4). Among the admission's
+  # diagnoses flagged principal problem, take the most hospital-like type
+  # (Hospital Problem, then Problem List, then Encounter Diagnosis, then any
+  # other); if that leaves several, prefer one still active at discharge,
+  # then the latest start. Agreement: is the picked code also among the
+  # admission's billing diagnoses (same full code, or same 3-character
+  # category)?
+  pr2 <- .fc_q(con, sprintf("WITH %s,
+    cand AS (
+      SELECT d.diagnoses_encounter_id AS encounter_id, d.icd10_norm,
+             CASE d.diagnosis_type WHEN 'Hospital Problem' THEN 1 WHEN 'Problem List' THEN 2
+                                   WHEN 'Encounter Diagnosis' THEN 3 ELSE 4 END AS lvl,
+             (d.diagnosis_end_date IS NULL OR d.diagnosis_end_date >= e.encounterdischargedate) AS active,
+             d.diagnosis_start_date
+      FROM std_diagnoses d
+      JOIN adm a ON d.diagnoses_encounter_id = a.encounter_id
+      JOIN std_encounters e ON e.encounter_id = a.encounter_id
+      WHERE d.principal_problem_diagnosis),
+    best AS (SELECT * FROM cand QUALIFY lvl = min(lvl) OVER (PARTITION BY encounter_id)),
+    per AS (
+      SELECT encounter_id, min(lvl) AS lvl, count(*) AS n_rows, count(DISTINCT icd10_norm) AS n_codes,
+             count(*) FILTER (WHERE active) AS n_active,
+             arg_max(icd10_norm, (active::INT, coalesce(diagnosis_start_date, DATE '1900-01-01'))) AS picked
+      FROM best GROUP BY encounter_id),
+    billed AS (
+      SELECT diagnoses_encounter_id AS encounter_id, list(DISTINCT icd10_norm) AS codes,
+             list(DISTINCT left(icd10_norm, 3)) AS cats
+      FROM std_diagnoses WHERE diagnosis_type = 'Billing Diagnosis' GROUP BY 1)
+    SELECT CASE p.lvl WHEN 1 THEN '1 Hospital Problem' WHEN 2 THEN '2 Problem List'
+                      WHEN 3 THEN '3 Encounter Diagnosis' WHEN 4 THEN '4 other type'
+                      ELSE '5 no principal problem' END AS level_used,
+           CASE WHEN p.encounter_id IS NULL THEN '-'
+                WHEN p.n_codes = 1 THEN 'one code'
+                WHEN p.n_active = 1 THEN 'several codes, one active at discharge'
+                ELSE 'several codes, latest start' END AS how_picked,
+           count(*)::DOUBLE AS admissions,
+           count(*) FILTER (WHERE list_contains(b.codes, p.picked))::DOUBLE AS same_code_billed,
+           count(*) FILTER (WHERE list_contains(b.cats, left(p.picked, 3)))::DOUBLE AS same_category_billed
+    FROM adm a LEFT JOIN per p USING (encounter_id) LEFT JOIN billed b USING (encounter_id)
+    GROUP BY ALL ORDER BY 1, 2", adm_cte))
+  pr2$same_code_billed <- .fc_share(pr2$same_code_billed, pr2$admissions)
+  pr2$same_category_billed <- .fc_share(pr2$same_category_billed, pr2$admissions)
+  pr2$admissions <- .fc_small(pr2$admissions)
+  out$principal_dx_candidate <- pr2
+
+  # 12. height after parsing (inches): distribution, to confirm the units of
+  # the plain-number values.
+  h <- .fc_q(con, "SELECT count(vitals_height)::DOUBLE AS n,
+                          quantile_cont(vitals_height, 0.05) AS p5,
+                          quantile_cont(vitals_height, 0.50) AS p50,
+                          quantile_cont(vitals_height, 0.95) AS p95,
+                          count(*) FILTER (WHERE vitals_height > 96)::DOUBLE AS over_96
+                   FROM std_vitals")
+  out$height_inches <- tibble::tibble(
+    measure = c("Heights parsed", "5th percentile", "median", "95th percentile", "over 96 (likely cm)"),
+    value = c(.fc_small(h$n), sprintf("%.1f", c(h$p5, h$p50, h$p95)), .fc_small(h$over_96))
+  )
 
   out
 }
