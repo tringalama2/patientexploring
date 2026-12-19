@@ -14,12 +14,18 @@ spike_table1 <- function(df) {
       age ~ "Age, years", sex ~ "Sex", race_group ~ "Race",
       ethnicity ~ "Ethnicity", los_days ~ "Length of stay, days"
     ),
+    # LOS is a count of days with few distinct values in small cohorts, which
+    # gtsummary would otherwise summarize as categorical.
+    type = list(age ~ "continuous", los_days ~ "continuous"),
     missing_text = "Missing"
   ) |>
     gtsummary::add_overall()
   # SMDs need both groups; a tiny cohort may have no deaths at all.
   if (all(table(d$inhospital_death) > 0)) {
-    tbl <- gtsummary::add_difference(tbl, test = gtsummary::everything() ~ "smd")
+    tbl <- gtsummary::add_difference(tbl, test = gtsummary::everything() ~ "smd") |>
+      # Table 1 reports the SMD itself (balance, not inference), so drop its CI.
+      gtsummary::modify_column_hide(columns = "conf.low") |>
+      gtsummary::modify_header(estimate = "**SMD**")
   }
   tbl
 }
