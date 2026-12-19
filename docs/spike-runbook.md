@@ -44,6 +44,7 @@ department machine where you log in as a **standard (non-admin) user**.
    (Rscript is usually not on PATH there, so this finds it):
    ```powershell
    $R = (Get-ChildItem "C:\Program Files\R\R-4.6*\bin\Rscript.exe" | Select-Object -Last 1).FullName
+   & $R -e "install.packages('renv', repos = 'https://cloud.r-project.org')"   # once
    & $R -e "renv::restore(prompt = FALSE)"
    & $R tools/synth/generate.R --size full --out "$HOME\pe-synth\full"
    ```
