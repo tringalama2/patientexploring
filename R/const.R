@@ -39,7 +39,22 @@ PE_FLAG_NO <- c("N", "NO", "0", "FALSE", "F", "OUTPATIENT")
 # Spellings that mean "not known" and load as NULL without counting as a
 # failed cast. Source: same export, diagnosis_present_on_admission holds
 # "Unknown", "*Unspecified" and "*Not Applicable" besides Yes/No.
-PE_FLAG_UNKNOWN <- c("UNKNOWN", "*UNSPECIFIED", "UNSPECIFIED", "*NOT APPLICABLE", "NOT APPLICABLE")
+# The second run showed two longer POA labels too.
+PE_FLAG_UNKNOWN <- c(
+  "UNKNOWN", "*UNSPECIFIED", "UNSPECIFIED", "*NOT APPLICABLE", "NOT APPLICABLE",
+  "CLINICALLY UNDETERMINED", "EXEMPT FROM POA REPORTING"
+)
+
+# Present-on-admission labels mapped to the CMS POA indicator codes: Y, N,
+# U (documentation insufficient), W (clinically undetermined), E (exempt from
+# POA reporting; CMS writes it as "1" or blank). "*Not Applicable" and
+# "*Unspecified" carry no CMS code and load as NULL. Source: spike Task 8
+# second run (2026-12-18) and the CMS POA indicator reporting guidelines.
+PE_POA_CODES <- c(
+  "YES" = "Y", "Y" = "Y", "NO" = "N", "N" = "N", "UNKNOWN" = "U", "U" = "U",
+  "CLINICALLY UNDETERMINED" = "W", "W" = "W",
+  "EXEMPT FROM POA REPORTING" = "E", "1" = "E"
+)
 
 # A CSV belongs to the dictionary table whose columns cover at least this
 # share of the file's header (dev spec 4.1 step 2).
@@ -47,7 +62,7 @@ PE_MIN_HEADER_MATCH <- 0.8
 
 # Bump whenever the std_* layout or load rules change: a cached pedb.duckdb
 # built under another version is rebuilt on open (dev spec 4.1 step 6).
-PE_SCHEMA_VERSION <- 4L
+PE_SCHEMA_VERSION <- 5L
 
 # Study defaults (dev spec 4.4/4.5). Not used by the spike yet.
 PE_LOOKBACK_DAYS <- 365L
