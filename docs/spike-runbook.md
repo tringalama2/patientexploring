@@ -106,8 +106,8 @@ counted twice. Fresno is decided per patient from `patients.csv`, which must hav
    and code values (like DRG numbers or flag spellings), paste it into
    `docs/spike-results.md` under "Real Fresno export checks", or into the project chat.
 5. **If the first table (`data_source`) shows no row marked `is_fresno_value = TRUE`**,
-   the Fresno spelling differs from the placeholder `FRESNO_PEDB`, and every table comes
-   out empty. Run step 3 again with the value shown, for example on Windows
+   the Fresno spelling differs from `FRESNO` (the value in the first real export), and
+   every table comes out empty. Run step 3 again with the value shown, for example on Windows
    `$env:PE_FRESNO_SOURCE = "<value shown>"` (Mac: put `PE_FRESNO_SOURCE=<value> ` before
    the command). The cached database is rebuilt automatically. Then send the value to
    Claude, who will make it the default in `R/const.R`, together with any flag spelling

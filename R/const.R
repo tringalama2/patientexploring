@@ -8,12 +8,13 @@
 #' @keywords internal
 NULL
 
-# Data_Source value of Fresno rows. PLACEHOLDER until spike Task 8 reads a real
-# Fresno export (dev spec open item O2). The synthetic generator writes this
-# value for Fresno rows and "UCSF_PEDB" for SF rows.
+# Data_Source value of Fresno rows. Source: Steve's real Fresno export, spike
+# Task 8 (2026-12-18): patients.csv and coverage.csv carry "FRESNO" (open item
+# O2 resolved). The synthetic generator writes this value for Fresno rows and
+# "UCSF_PEDB" for SF rows.
 # For Task 8 the value can be tried without editing this file: set the
 # environment variable PE_FRESNO_SOURCE before loading the package.
-PE_FRESNO_SOURCE <- Sys.getenv("PE_FRESNO_SOURCE", "FRESNO_PEDB")
+PE_FRESNO_SOURCE <- Sys.getenv("PE_FRESNO_SOURCE", "FRESNO")
 
 # Enrollment window start: shifted T0 on/after this date guarantees the real
 # date is too, because PEDB shifts dates backward 0-364 days (design 4.1).
@@ -30,9 +31,15 @@ PE_AGE_CAP <- 90L
 PE_MIN_VALID_DATE <- as.Date("1900-01-01")
 
 # Spellings accepted for Yes/No flag columns, compared after trim + upper case.
-# PLACEHOLDER until spike Task 8 lists the spellings in a real export (O3).
-PE_FLAG_YES <- c("Y", "YES", "1", "TRUE", "T")
-PE_FLAG_NO <- c("N", "NO", "0", "FALSE", "F")
+# Source: spike Task 8 on a real Fresno export (2026-12-18, open item O3):
+# Yes/No, 0/1, and Inpatient/Outpatient for the *_encounter_is_inpatient
+# columns. The rest are kept for other exports.
+PE_FLAG_YES <- c("Y", "YES", "1", "TRUE", "T", "INPATIENT")
+PE_FLAG_NO <- c("N", "NO", "0", "FALSE", "F", "OUTPATIENT")
+# Spellings that mean "not known" and load as NULL without counting as a
+# failed cast. Source: same export, diagnosis_present_on_admission holds
+# "Unknown", "*Unspecified" and "*Not Applicable" besides Yes/No.
+PE_FLAG_UNKNOWN <- c("UNKNOWN", "*UNSPECIFIED", "UNSPECIFIED", "*NOT APPLICABLE", "NOT APPLICABLE")
 
 # A CSV belongs to the dictionary table whose columns cover at least this
 # share of the file's header (dev spec 4.1 step 2).
@@ -40,7 +47,7 @@ PE_MIN_HEADER_MATCH <- 0.8
 
 # Bump whenever the std_* layout or load rules change: a cached pedb.duckdb
 # built under another version is rebuilt on open (dev spec 4.1 step 6).
-PE_SCHEMA_VERSION <- 2L
+PE_SCHEMA_VERSION <- 3L
 
 # Study defaults (dev spec 4.4/4.5). Not used by the spike yet.
 PE_LOOKBACK_DAYS <- 365L

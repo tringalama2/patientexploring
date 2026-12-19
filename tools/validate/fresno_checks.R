@@ -47,8 +47,11 @@ fresno_checks <- function(con) {
 
   # 2. raw spellings of the Yes/No flag columns
   f <- .fc_q(con, "SELECT table_name, column_name, raw_value, n FROM _meta_flag_values ORDER BY table_name, column_name, n DESC")
-  f$read_as <- ifelse(toupper(trimws(f$raw_value)) %in% PE_FLAG_YES, "Yes",
-    ifelse(toupper(trimws(f$raw_value)) %in% PE_FLAG_NO, "No", "NOT RECOGNIZED")
+  rv <- toupper(trimws(f$raw_value))
+  f$read_as <- ifelse(rv %in% PE_FLAG_YES, "Yes",
+    ifelse(rv %in% PE_FLAG_NO, "No",
+      ifelse(rv %in% PE_FLAG_UNKNOWN, "Unknown (NULL)", "NOT RECOGNIZED")
+    )
   )
   f$read_as[is.na(f$raw_value)] <- "(empty)"
   f$n <- .fc_small(f$n)
