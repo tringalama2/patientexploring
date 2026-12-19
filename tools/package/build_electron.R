@@ -17,6 +17,10 @@
 #      the bundled R library);
 #   3. calls shinyelectron::export() and prints where the installer is.
 
+# The portable R download is ~85 MB, and R gives up on any download after 60 s
+# by default, which a home connection can hit. Allow 30 minutes.
+options(timeout = max(1800, getOption("timeout")))
+
 args <- commandArgs(trailingOnly = TRUE)
 get_arg <- function(flag, default = NULL) {
   i <- match(flag, args)

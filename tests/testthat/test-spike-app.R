@@ -56,3 +56,37 @@ test_that("a child Rscript sees the libraries the app sees", {
   env$spike_share_libpaths()
   expect_true(child_has_mirai())
 })
+
+# Launched from a terminal inside this repo, the app's worker started in the
+# repo and ran its .Rprofile (renv), which replaced the library paths: the
+# local Mac build failed with "there is no package called 'mirai'". The worker
+# must skip the user's startup files. This mimics renv, which sets the library
+# list directly and so also drops R_LIBS_SITE.
+test_that("a child Rscript ignores a project .Rprofile that resets the library", {
+  skip_on_cran()
+  exprs <- parse(file.path(pe_repo_root(), "spike", "app.R"), keep.source = FALSE)
+  env <- new.env()
+  for (e in exprs) {
+    if (is.call(e) && identical(e[[1]], as.name("<-")) &&
+        identical(e[[2]], as.name("spike_share_libpaths"))) eval(e, env)
+  }
+
+  proj <- withr::local_tempdir()
+  writeLines('assign(".lib.loc", .Library, envir = environment(.libPaths))', file.path(proj, ".Rprofile"))
+  rscript <- file.path(R.home("bin"), "Rscript")
+  child_has_mirai <- function() {
+    out <- withr::with_dir(proj, suppressWarnings(system2(
+      rscript, c("-e", shQuote("cat(requireNamespace('mirai', quietly = TRUE))")),
+      stdout = TRUE, stderr = FALSE
+    )))
+    identical(tail(out, 1), "TRUE")
+  }
+
+  withr::local_envvar(
+    R_LIBS = NA, R_LIBS_USER = NA, R_LIBS_SITE = NA, R_PROFILE_USER = NA, R_ENVIRON_USER = NA
+  )
+  skip_if(nzchar(system.file(package = "mirai", lib.loc = .Library)), "mirai is in R's own library")
+  expect_false(child_has_mirai())
+  env$spike_share_libpaths()
+  expect_true(child_has_mirai())
+})
