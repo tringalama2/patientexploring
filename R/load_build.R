@@ -37,7 +37,8 @@
     ),
     integer = c(cast_failed = sprintf("%s AND pe_int(%s) IS NULL", nb, q)),
     double = c(cast_failed = sprintf("%s AND TRY_CAST(trim(%s) AS DOUBLE) IS NULL", nb, q)),
-    flag = c(cast_failed = sprintf("%s AND pe_flag(%s) IS NULL", nb, q)),
+    flag = c(cast_failed = sprintf("%s AND pe_flag(%s) IS NULL AND upper(trim(%s)) NOT IN %s",
+      nb, q, q, sub("^\\[(.*)\\]$", "(\\1)", .sql_list(PE_FLAG_UNKNOWN)))),
     text = character(0)
   )
 }

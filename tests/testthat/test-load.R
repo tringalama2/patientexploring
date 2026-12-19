@@ -114,3 +114,17 @@ test_that("reopen reuses the database unless a file changed", {
   pe_close(pe_paths(dir)$db)
   expect_false(attr(pe_build_db(dir), "rebuilt"))
 })
+
+test_that("flag spellings from the real Fresno export are read as intended", {
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  .create_macros(con)
+  v <- c("Yes", "No", "0", "1", "Inpatient", "Outpatient", "Unknown", "*Unspecified", "*Not Applicable", "maybe")
+  DBI::dbWriteTable(con, "t", data.frame(x = v))
+  got <- DBI::dbGetQuery(con, sprintf(
+    "SELECT x, pe_flag(x) AS b, (%s) AS issue FROM t", .issue_conds("x", "flag")[["cast_failed"]]
+  ))
+  got <- got[match(v, got$x), ]
+  expect_equal(got$b, c(TRUE, FALSE, FALSE, TRUE, TRUE, FALSE, NA, NA, NA, NA))
+  expect_equal(got$issue, c(rep(FALSE, 9), TRUE))
+})

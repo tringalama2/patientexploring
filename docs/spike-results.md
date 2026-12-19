@@ -65,6 +65,22 @@ Whether they install without admin rights and with at most one warning is Task 7
 
 Paste the output of `tools/validate/fresno_checks.R` here after reviewing it (aggregates only).
 
+**First run, 2026-12-18** (Steve's cocci export, Mac). Findings only; counts withheld until
+the rerun with the fixes below.
+
+- Layout: patients.csv carries race and the UCSF-only patient columns; coverage.csv repeats
+  every patient column; event tables have no `data_source`; patient-ID-only files split
+  the export. The loader now handles all of these (PR 8).
+- `data_source` for Fresno rows is **`FRESNO`** (O2), now the default `PE_FRESNO_SOURCE`.
+- Flag spellings (O3): `Yes`/`No` on diagnosis flags, `0`/`1` on encounter type flags and
+  `patient_is_multiracial`, `Inpatient`/`Outpatient` on every `*_encounter_is_inpatient`.
+  All are now read. `diagnosis_present_on_admission` also holds `Unknown`, `*Unspecified`
+  and `*Not Applicable`; these load as NULL (not as failed casts). Whether v1 needs them
+  kept apart (CMS POA "U", "W" and exempt codes) is open for the build.
+- O4 and O5 (principal-diagnosis rule, CPT, LOS) are still to run: no rows were kept
+  because the Fresno value was wrong.
+
+
 ## Decision
 
 One line: **R/Option A**, **R/Option B**, or **Python**.
