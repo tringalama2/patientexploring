@@ -2,7 +2,7 @@ source(file.path(pe_repo_root(), "tools", "validate", "fresno_checks.R"), local 
 
 test_that("Fresno checks run on synthetic data and return aggregates only", {
   res <- fresno_checks(pe_test_con())
-  expect_length(res, 7 + 1) # check 4 has two tables
+  expect_length(res, 8 + 2) # check 4 and check 8 have two tables each
   for (nm in names(res)) {
     tb <- res[[nm]]
     expect_s3_class(tb, "tbl_df")
@@ -17,4 +17,12 @@ test_that("Fresno checks run on synthetic data and return aggregates only", {
 test_that("small counts are suppressed", {
   expect_equal(.fc_small(c(0, 5, 10, 11, 12345)), c("0", "<11", "<11", "11", "12,345"))
   expect_equal(.fc_share(5, 100), "hidden")
+})
+
+test_that("Fresno checks run on a real-shaped export", {
+  d <- pe_real_shaped_dir()
+  res <- fresno_checks(pe_build_db(d))
+  expect_true("id_list" %in% res$files$status)
+  expect_true(all(c("patients", "lab", "coverage") %in% res$tables$table_name))
+  pe_close(pe_paths(d)$db)
 })

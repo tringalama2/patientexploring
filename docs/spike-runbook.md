@@ -71,36 +71,50 @@ If something fails **only because of packaging** (install, warnings, size), the 
 is Option B (portable R + launcher, dev-environment 3.2). If a **timing** fails, profile
 which step is slow before deciding anything.
 
-## Task 8: checks on a real Fresno export (your Mac only)
+## Task 8: checks on a real Fresno export (Mac or Windows)
 
 These answer the open questions the build depends on: the real `Data_Source` value for
 Fresno rows (O2), how Yes/No fields are spelled and how complete POA is (O3), whether the
 principal-diagnosis rule works and CPT codes are present (O4), and how often LOS is 0 (O5).
 
-1. Keep the export **outside the repo**, for example `~/PEDB/cocci_2025-08/`.
-2. Add one line to your **user-level** `~/.Renviron` (not the repo's) and restart R:
-   ```
-   PE_REAL_DATA=~/PEDB/cocci_2025-08
-   ```
-3. From the repo:
-   ```bash
-   Rscript tools/validate/fresno_checks.R
-   ```
-   The first run builds `.patientexploring/pedb.duckdb` inside the export folder
-   (several minutes). It prints 8 small tables of counts and shares only. Counts of
-   1 to 10 show as "<11".
-4. **Read the output before sharing it.** If it holds only counts, shares, column names,
-   code values (like DRG numbers or flag spellings), paste it into
-   `docs/spike-results.md` under "Real Fresno export checks".
-5. **If the first table shows no row marked `is_fresno_value = TRUE`**, the Fresno
-   `Data_Source` spelling differs from the placeholder `FRESNO_PEDB`. Then:
-   - set `PE_FRESNO_SOURCE` in `R/const.R` to the value shown,
-   - add any flag spelling marked "NOT RECOGNIZED" (that means Yes or No) to
-     `PE_FLAG_YES` / `PE_FLAG_NO`,
-   - bump `PE_SCHEMA_VERSION` so the cached database is rebuilt,
-   - run step 3 again.
-6. Commit the `R/const.R` change and the pasted results on a branch, and open a pull
-   request (or send them to Claude in the project to do it).
+**What the loader expects of the export folder** (learned from the first real run,
+2026-12-18): any mix of files and subfolders is fine. Split files (`subset01labs.csv`,
+`billing/billing09part1.csv`) are combined. Files holding only `patient_id` (the ID lists
+used to split the export) are skipped, as are PEDB tables v1 does not use (allergies,
+departments, immunizations, providers) and non-CSV files. **Remove truncated exports**
+that a split set replaces (as with the old `labs.csv` and `meds.csv`), or their rows are
+counted twice. Fresno is decided per patient from `patients.csv`, which must have the
+`data_source` column; the other tables keep the rows of those patients.
+
+1. Keep the export **outside the repo**, for example `~/PEDB/<export>/`.
+2. Update the repo first (`git pull` on `main`), so the loader has the fixes above.
+3. Run the checks from the repo folder. The first run builds
+   `.patientexploring/pedb.duckdb` inside the export folder (a minute or two; the 4 GB
+   synthetic set took 32 s on the Windows laptop). It prints small tables of counts and
+   shares only. Counts of 1 to 10 show as "<11".
+   - Mac (Terminal):
+     ```bash
+     PE_REAL_DATA=~/PEDB/<export> Rscript tools/validate/fresno_checks.R
+     ```
+   - Windows (PowerShell):
+     ```powershell
+     $R = (Get-ChildItem "C:\Program Files\R\R-4.6*\bin\Rscript.exe" | Select-Object -Last 1).FullName
+     $env:PE_REAL_DATA = "C:\Users\<you>\PEDB\<export>"
+     & $R tools/validate/fresno_checks.R
+     ```
+4. **Read the output before sharing it.** If it holds only counts, shares, column names
+   and code values (like DRG numbers or flag spellings), paste it into
+   `docs/spike-results.md` under "Real Fresno export checks", or into the project chat.
+5. **If the first table (`data_source`) shows no row marked `is_fresno_value = TRUE`**,
+   the Fresno spelling differs from the placeholder `FRESNO_PEDB`, and every table comes
+   out empty. Run step 3 again with the value shown, for example on Windows
+   `$env:PE_FRESNO_SOURCE = "<value shown>"` (Mac: put `PE_FRESNO_SOURCE=<value> ` before
+   the command). The cached database is rebuilt automatically. Then send the value to
+   Claude, who will make it the default in `R/const.R`, together with any flag spelling
+   marked "NOT RECOGNIZED" that means Yes or No.
+6. The last two tables (`files`, `tables`) show which files were used or skipped and the
+   rows read and kept per table. If a table you exported shows 0 files, send the
+   `files` table.
 
 Nothing in Task 8 writes into the repo except what you paste. The database lives next
 to the data, and `.patientexploring/` can be deleted at any time.

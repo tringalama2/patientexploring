@@ -1,0 +1,7 @@
+table,column
+patients,death_date_ucsf_internal_use_only
+patients,gender_identity
+patients,patientid2
+patients,sex_assigned_at_birth
+patients,sexual_orientation
+patients,ucsf_derived_race_ethnicity_x

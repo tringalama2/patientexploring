@@ -14,6 +14,30 @@ test_that("a CSV that matches no table is listed as unknown and skipped", {
   expect_true(is.na(s$table))
 })
 
+test_that("scan handles the layout of a real Fresno export", {
+  s <- load_scan(pe_real_shaped_dir())
+  st <- stats::setNames(s$status, s$file)
+  tb <- stats::setNames(s$table, s$file)
+  expect_equal(unname(st[c("patient ids.csv", "id_subsets/patient_ids_01.csv")]), c("id_list", "id_list"))
+  expect_equal(unname(tb["patients.csv"]), "patients")
+  expect_true(s$has_race[s$file == "patients.csv"])
+  expect_equal(unname(tb["coverage.csv"]), "coverage")
+  expect_equal(unname(tb["labs/subset01labs.csv"]), "lab")
+  expect_equal(unname(st["allergies.csv"]), "unknown")
+})
+
+test_that("a real-shaped export loads the same Fresno rows as the tidy one", {
+  m <- pe_test_manifest()
+  con <- pe_build_db(pe_real_shaped_dir())
+  n <- function(t) DBI::dbGetQuery(con, glue::glue("SELECT count(*)::DOUBLE n FROM std_{t}"))$n
+  for (t in c("patients", "patient_race", "coverage", "lab", "encounters")) {
+    expect_equal(n(t), m$rows[[t]] - m$sf_rows[[t]], label = t)
+  }
+  src <- DBI::dbGetQuery(con, "SELECT data_source FROM _meta_sources WHERE table_name = 'lab'")$data_source
+  expect_match(src, "no column")
+  pe_close(pe_paths(pe_real_shaped_dir())$db)
+})
+
 test_that("build keeps Fresno rows only and every Fresno row", {
   con <- pe_test_con()
   m <- pe_test_manifest()

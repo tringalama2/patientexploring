@@ -11,7 +11,9 @@ NULL
 # Data_Source value of Fresno rows. PLACEHOLDER until spike Task 8 reads a real
 # Fresno export (dev spec open item O2). The synthetic generator writes this
 # value for Fresno rows and "UCSF_PEDB" for SF rows.
-PE_FRESNO_SOURCE <- "FRESNO_PEDB"
+# For Task 8 the value can be tried without editing this file: set the
+# environment variable PE_FRESNO_SOURCE before loading the package.
+PE_FRESNO_SOURCE <- Sys.getenv("PE_FRESNO_SOURCE", "FRESNO_PEDB")
 
 # Enrollment window start: shifted T0 on/after this date guarantees the real
 # date is too, because PEDB shifts dates backward 0-364 days (design 4.1).
@@ -38,7 +40,7 @@ PE_MIN_HEADER_MATCH <- 0.8
 
 # Bump whenever the std_* layout or load rules change: a cached pedb.duckdb
 # built under another version is rebuilt on open (dev spec 4.1 step 6).
-PE_SCHEMA_VERSION <- 1L
+PE_SCHEMA_VERSION <- 2L
 
 # Study defaults (dev spec 4.4/4.5). Not used by the spike yet.
 PE_LOOKBACK_DAYS <- 365L
