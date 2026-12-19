@@ -38,7 +38,7 @@ PE_MIN_HEADER_MATCH <- 0.8
 
 # Bump whenever the std_* layout or load rules change: a cached pedb.duckdb
 # built under another version is rebuilt on open (dev spec 4.1 step 6).
-PE_SCHEMA_VERSION <- 1L
+PE_SCHEMA_VERSION <- 2L
 
 # Study defaults (dev spec 4.4/4.5). Not used by the spike yet.
 PE_LOOKBACK_DAYS <- 365L

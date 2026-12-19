@@ -4,11 +4,13 @@
 
 #' The PEDB column dictionary shipped with the package
 #'
-#' @param which `"v1"` (the 10 tables v1 uses: table, column, type) or
-#'   `"excluded"` (UCSF-only tables v1 must skip: table, column)
+#' @param which `"v1"` (the 10 tables v1 uses: table, column, type),
+#'   `"excluded"` (UCSF-only tables v1 must skip: table, column), or
+#'   `"ignored"` (UCSF-only columns of v1 tables that real exports still carry,
+#'   so they count as known when matching headers: table, column)
 #' @return a data frame
 #' @export
-pe_dictionary <- function(which = c("v1", "excluded")) {
+pe_dictionary <- function(which = c("v1", "excluded", "ignored")) {
   which <- match.arg(which)
   f <- system.file("dictionary", sprintf("pedb_%s_columns.csv", which),
     package = "patientexploring", mustWork = TRUE
@@ -29,16 +31,33 @@ pe_dictionary <- function(which = c("v1", "excluded")) {
   cols[nzchar(cols)]
 }
 
+# Columns every table carries; they say nothing about which table a file is.
+.pe_shared_cols <- c("patient_id", "data_source")
+# Person-level tables. Real exports repeat their columns inside other tables'
+# files (coverage.csv carries every patient column), so a file only counts as
+# one of these when no event table matches it.
+.pe_person_tables <- c("patients", "patient_race")
+# A file must share at least this many table-specific columns with a table.
+.pe_min_specific_cols <- 2L
+
 #' Scan a data folder and match each CSV to a PEDB table by its header
 #'
-#' A file belongs to the table whose dictionary columns cover the largest share
-#' of the file's header columns, if that share is at least
-#' `PE_MIN_HEADER_MATCH` (80%).
+#' For each file, count the header columns specific to each table (all but
+#' `patient_id` and `data_source`). The file belongs to the event table with
+#' the most such columns (at least 2); if no event table matches, to the
+#' person-level table (`patients`, then `patient_race`) with the most. Files
+#' holding only `patient_id` (ID lists used to split an export) are skipped as
+#' `"id_list"`. A match also needs at least `PE_MIN_HEADER_MATCH` (80%) of the
+#' header to be known PEDB columns, because real exports repeat patient columns
+#' inside other tables.
 #'
 #' @param data_dir folder holding the export (searched recursively, skipping
 #'   `.patientexploring/`)
 #' @return a tibble: `file` (path relative to `data_dir`), `table`,
-#'   `match_share`, `status` (`"use"`, `"excluded_ucsf_only"`, `"unknown"`)
+#'   `match_share` (share of header columns that are known PEDB columns),
+#'   `status` (`"use"`, `"excluded_ucsf_only"`, `"id_list"`, `"unknown"`),
+#'   `has_race` (header carries `patient_race`, so a patients file can also
+#'   feed `patient_race`)
 #' @export
 load_scan <- function(data_dir) {
   files <- list.files(data_dir,
@@ -48,30 +67,47 @@ load_scan <- function(data_dir) {
   files <- sort(files[!grepl("(^|/)\\.patientexploring/", files)])
   v1 <- pe_dictionary("v1")
   ex <- pe_dictionary("excluded")
+  ig <- pe_dictionary("ignored")
+  known <- unique(c(v1$column, ex$column, ig$column))
+  spec <- function(cols) setdiff(cols, .pe_shared_cols)
   cand <- c(
-    split(v1$column, v1$table),
-    stats::setNames(split(ex$column, ex$table), paste0("excluded:", names(split(ex$column, ex$table))))
+    lapply(split(v1$column, v1$table), spec),
+    stats::setNames(
+      lapply(split(ex$column, ex$table), spec),
+      paste0("excluded:", names(split(ex$column, ex$table)))
+    )
   )
+  person <- names(cand) %in% .pe_person_tables
+  row <- function(f, table, share, status, race = FALSE) {
+    list(file = f, table = table, match_share = share, status = status, has_race = race)
+  }
+
   out <- lapply(files, function(f) {
     hdr <- .read_header(file.path(data_dir, f))
-    if (length(hdr) == 0L) {
-      return(list(file = f, table = NA_character_, match_share = 0, status = "unknown"))
+    if (length(hdr) == 0L) return(row(f, NA_character_, 0, "unknown"))
+    share <- mean(hdr %in% known)
+    if (length(setdiff(hdr, .pe_shared_cols)) == 0L) return(row(f, NA_character_, share, "id_list"))
+    n <- vapply(cand, function(cols) sum(hdr %in% cols), 0L)
+    pick <- function(which) {
+      m <- n[which]
+      if (length(m) == 0L || max(m) < .pe_min_specific_cols) return(NULL)
+      names(m)[which.max(m)] # ties go to the table listed first
     }
-    shares <- vapply(cand, function(cols) mean(hdr %in% cols), 0)
-    best <- names(which.max(shares)) # ties go to the v1 table (listed first)
-    share <- max(shares)
-    if (share < PE_MIN_HEADER_MATCH) {
-      list(file = f, table = NA_character_, match_share = share, status = "unknown")
+    best <- pick(!person) %||% pick(person)
+    race <- "patient_race" %in% hdr
+    if (is.null(best) || share < PE_MIN_HEADER_MATCH) {
+      row(f, NA_character_, share, "unknown")
     } else if (startsWith(best, "excluded:")) {
-      list(file = f, table = sub("^excluded:", "", best), match_share = share, status = "excluded_ucsf_only")
+      row(f, sub("^excluded:", "", best), share, "excluded_ucsf_only")
     } else {
-      list(file = f, table = best, match_share = share, status = "use")
+      row(f, best, share, "use", race)
     }
   })
   tibble::tibble(
     file = vapply(out, `[[`, "", "file"),
     table = vapply(out, `[[`, "", "table"),
     match_share = vapply(out, `[[`, 0, "match_share"),
-    status = vapply(out, `[[`, "", "status")
+    status = vapply(out, `[[`, "", "status"),
+    has_race = vapply(out, `[[`, FALSE, "has_race")
   )
 }

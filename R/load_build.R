@@ -139,6 +139,7 @@ pe_build_db <- function(data_dir, progress = NULL) {
   phi_log(p$log_file, "load_start",
     files = nrow(scan), files_used = sum(scan$status == "use"),
     files_excluded = sum(scan$status == "excluded_ucsf_only"),
+    files_id_list = sum(scan$status == "id_list"),
     files_unknown = sum(scan$status == "unknown")
   )
 
@@ -233,6 +234,11 @@ pe_build_db <- function(data_dir, progress = NULL) {
     if (!is.null(progress)) progress(i - 1L, total, t)
     cols <- dict[dict$table == t, ]
     files <- scan$file[scan$status == "use" & scan$table == t]
+    # Real exports fold race into patients.csv; use those files for
+    # patient_race when the export has no separate race file.
+    if (t == "patient_race" && length(files) == 0L) {
+      files <- scan$file[scan$status == "use" & scan$table == "patients" & scan$has_race]
+    }
     std <- paste0("std_", t)
     extras <- .load_extras[[t]]
 
@@ -264,9 +270,17 @@ pe_build_db <- function(data_dir, progress = NULL) {
       DBI::dbExecute(con, read_sql("false"))
     })
     present <- tolower(DBI::dbListFields(con, "_raw"))
-    if (!"data_source" %in% present) {
+    fresno <- as.character(DBI::dbQuoteString(con, PE_FRESNO_SOURCE))
+    # Keep Fresno rows. Patients must say their source; other tables use their
+    # own data_source column when the export has one, and otherwise keep the
+    # rows of Fresno patients (a patient's rows all come from one source).
+    if ("data_source" %in% present) {
+      keep_where <- sprintf("data_source = %s", fresno)
+    } else if (t != "patients") {
+      keep_where <- "patient_id IN (SELECT patient_id FROM std_patients)"
+    } else {
       stop(structure(class = c("pe_no_data_source", "error", "condition"), list(
-        message = paste0("Table ", t, " has no data_source column."), call = NULL
+        message = "The patients table has no data_source column.", call = NULL
       )))
     }
 
@@ -281,10 +295,12 @@ pe_build_db <- function(data_dir, progress = NULL) {
     }, "")
     if (!is.null(extras)) sel <- c(sel, extras)
 
-    fresno <- as.character(DBI::dbQuoteString(con, PE_FRESNO_SOURCE))
+    # Person-level tables: an export that repeats rows per patient (race
+    # folded into patients.csv) must still give one row per distinct value.
+    distinct <- if (t %in% .pe_person_tables) "DISTINCT" else ""
     DBI::dbExecute(con, glue::glue(.pe_sql("std_table"),
       std_name = std, select_list = paste(sel, collapse = ",\n       "),
-      fresno_source = fresno, .open = "{{", .close = "}}"
+      keep_where = keep_where, distinct = distinct, .open = "{{", .close = "}}"
     ))
 
     # Rows per file (all rows read, before the Fresno filter).
@@ -294,8 +310,13 @@ pe_build_db <- function(data_dir, progress = NULL) {
 
     # data_source values with row counts, before the Fresno filter (open
     # item O2: confirms the real Fresno value). Source labels, not patient data.
-    src <- DBI::dbGetQuery(con, "SELECT data_source, count(*)::DOUBLE AS n_rows FROM _raw
-                                 GROUP BY data_source ORDER BY n_rows DESC LIMIT 50")
+    src <- if ("data_source" %in% present) {
+      DBI::dbGetQuery(con, "SELECT data_source, count(*)::DOUBLE AS n_rows FROM _raw
+                            GROUP BY data_source ORDER BY n_rows DESC LIMIT 50")
+    } else {
+      DBI::dbGetQuery(con, "SELECT '(no column: kept rows of Fresno patients)' AS data_source,
+                                   count(*)::DOUBLE AS n_rows FROM _raw")
+    }
     if (nrow(src)) sources[[t]] <- cbind(table_name = t, src)
 
     # Raw spellings of Yes/No flag columns (open item O3), all rows. Only short
@@ -324,7 +345,7 @@ pe_build_db <- function(data_dir, progress = NULL) {
     n_kept <- DBI::dbGetQuery(con, sprintf("SELECT count(*)::DOUBLE AS n FROM %s", std))$n
     if (length(conds)) {
       agg <- paste(sprintf("count(*) FILTER (WHERE %s)::DOUBLE AS %s", conds, .qi(names(conds))), collapse = ",\n")
-      res <- DBI::dbGetQuery(con, sprintf("SELECT %s FROM _raw WHERE data_source = %s", agg, fresno))
+      res <- DBI::dbGetQuery(con, sprintf("SELECT %s FROM _raw WHERE %s", agg, keep_where))
       key <- names(res)
       n <- unlist(res[1, ], use.names = FALSE)
       keep <- n > 0
