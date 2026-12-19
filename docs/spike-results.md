@@ -80,6 +80,25 @@ the rerun with the fixes below.
 - O4 and O5 (principal-diagnosis rule, CPT, LOS) are still to run: no rows were kept
   because the Fresno value was wrong.
 
+**Second run, 2026-12-18** (same export, after PR 9). Every row of every table was kept
+(a Fresno-only export), and every split file landed in the right table.
+
+- **CPT (O4):** every inpatient admission in the window has at least one BILLING row with
+  a procedure code.
+- **LOS (O5):** LOS = 0 on 1.7% of admissions, missing on 0.5%; fractional LOS is present on
+  99.5%. Use fractional LOS where present.
+- **POA (O3):** almost every admission has at least one Yes/No POA value, but only about half
+  of diagnosis rows do. About 5% of rows hold a POA label longer than 20 characters that
+  the first check could not show (the next run shows labels up to 40 characters).
+- **Principal diagnosis (O4): the design 4.1 rule does not hold.** "Hospital diagnosis AND
+  principal problem" gives exactly one principal on only 18% of admissions, several on
+  52%, and none on 30%. Check 9 (diagnosis type values on admissions) is added to choose a
+  better rule. The DRG cross-check is consistent with the flags that do exist (DRG 871/720,
+  sepsis: chapter A first).
+- **Load issues:** pre-1900 sentinel dates on diagnosis and medication end dates (expected;
+  they load as NULL). `vitals_height` fails to cast on about a third of vitals rows; check
+  10 shows the shape of those values so the loader can parse them.
+
 
 ## Decision
 
