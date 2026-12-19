@@ -18,6 +18,8 @@
 #   3 POA completeness (O3)                      7 load issues per column
 #   4 principal-diagnosis rule and DRG agreement (O4)
 #                                                8 files used and rows per table
+#                                                9 diagnosis type values on admissions (O4)
+#                                               10 shapes of values that failed to cast
 
 .fc_small <- function(n) {
   out <- format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
@@ -33,8 +35,10 @@
 
 #' Run the Fresno export checks
 #' @param con connection from pe_build_db()
+#' @param data_dir the export folder; needed only for check 10, which re-reads
+#'   the files of columns with failed casts
 #' @return a named list of tibbles, aggregates only
-fresno_checks <- function(con) {
+fresno_checks <- function(con, data_dir = NULL) {
   start <- format(PE_ENROLL_START)
   end <- format(PE_DATA_END)
   out <- list()
@@ -172,6 +176,62 @@ fresno_checks <- function(con) {
   for (cl in c("n_rows_read", "n_rows_kept", "n_dropped_non_fresno")) tr[[cl]] <- .fc_small(tr[[cl]])
   out$tables <- tr
 
+  # 9. how diagnoses on admissions are typed, against the principal flags (O4:
+  # the hospital + principal-problem rule found 0 or several principals on
+  # most admissions). Code labels only; values over 40 characters are cut.
+  dt <- .fc_q(con, sprintf("WITH %s
+    SELECT left(coalesce(d.diagnosis_type, '(empty)'), 40) AS diagnosis_type,
+           left(coalesce(d.diagnosis_event_type, '(empty)'), 40) AS diagnosis_event_type,
+           d.diagnosis_hospital_diagnosis AS hospital_dx,
+           d.principal_problem_diagnosis AS principal_problem,
+           d.visit_primary_diagnosis AS visit_primary,
+           count(*)::DOUBLE AS diagnosis_rows,
+           count(DISTINCT d.diagnoses_encounter_id)::DOUBLE AS admissions
+    FROM std_diagnoses d JOIN adm a ON d.diagnoses_encounter_id = a.encounter_id
+    GROUP BY ALL ORDER BY diagnosis_rows DESC LIMIT 40", adm_cte))
+  dt$diagnosis_rows <- .fc_small(dt$diagnosis_rows)
+  dt$admissions <- .fc_small(dt$admissions)
+  out$diagnosis_types <- dt
+
+  # 10. shapes of values that failed to cast: digits shown as 9 and letters as
+  # a, so "5' 7\"" reads 9' 9". Shapes, not values; top 10 per column.
+  if (!is.null(data_dir)) {
+    failed <- unique(li[li$issue == "cast_failed", c("table_name", "column_name")])
+    dict <- pe_dictionary("v1")
+    files <- .fc_q(con, "SELECT file, table_name FROM _meta_load WHERE status = 'use'")
+    # The app's connection has file access switched off; re-read the CSVs
+    # with a separate in-memory connection.
+    rc <- DBI::dbConnect(duckdb::duckdb())
+    on.exit(DBI::dbDisconnect(rc, shutdown = TRUE), add = TRUE)
+    .create_macros(rc)
+    shapes <- lapply(seq_len(nrow(failed)), function(i) {
+      t <- failed$table_name[i]
+      cl <- failed$column_name[i]
+      ty <- dict$type[dict$table == t & dict$column == cl]
+      if (!length(ty) || ty == "flag") return(NULL) # flags: see check 2
+      f <- files$file[files$table_name == t]
+      if (!length(f)) return(NULL)
+      full <- normalizePath(file.path(data_dir, f), winslash = "/")
+      raw <- sprintf("read_csv(%s, all_varchar = true, union_by_name = true, strict_mode = false)", .sql_list(full))
+      ok <- switch(ty,
+        date = sprintf("pe_date(%s) IS NOT NULL", .qi(cl)),
+        integer = sprintf("pe_int(%s) IS NOT NULL", .qi(cl)),
+        double = sprintf("TRY_CAST(trim(%s) AS DOUBLE) IS NOT NULL", .qi(cl))
+      )
+      r <- .fc_q(rc, sprintf(
+        "SELECT regexp_replace(regexp_replace(left(trim(%s), 30), '[0-9]', '9', 'g'), '[A-Za-z]', 'a', 'g') AS shape,
+                count(*)::DOUBLE AS n
+         FROM %s WHERE nullif(trim(%s), '') IS NOT NULL AND NOT (%s)
+         GROUP BY 1 ORDER BY n DESC LIMIT 10", .qi(cl), raw, .qi(cl), ok
+      ))
+      if (!nrow(r)) return(NULL)
+      tibble::tibble(table_name = t, column_name = cl, shape = r$shape, n = .fc_small(r$n))
+    })
+    out$failed_value_shapes <- do.call(rbind, c(list(tibble::tibble(
+      table_name = character(0), column_name = character(0), shape = character(0), n = character(0)
+    )), shapes))
+  }
+
   out
 }
 
@@ -193,7 +253,7 @@ if (sys.nframe() == 0L) {
   }
   cat("Loading (first time can take several minutes)...\n")
   con <- pe_build_db(real)
-  res <- fresno_checks(con)
+  res <- fresno_checks(con, real)
   old <- options(width = 200, pillar.print_max = 200)
   for (nm in names(res)) {
     cat("\n## ", nm, "\n", sep = "")

@@ -321,12 +321,13 @@ pe_build_db <- function(data_dir, progress = NULL) {
     if (nrow(src)) sources[[t]] <- cbind(table_name = t, src)
 
     # Raw spellings of Yes/No flag columns (open item O3), all rows. Only short
-    # values are kept, and only the 20 most common per column.
+    # values (up to 40 characters, enough for code labels like
+    # "*Clinically Undetermined") are kept, and only the 20 most common per column.
     flag_cols <- intersect(cols$column[cols$type == "flag"], present)
     if (length(flag_cols)) {
       fv <- DBI::dbGetQuery(con, paste(sprintf(
         "SELECT '%s' AS column_name, %s AS raw_value, count(*)::DOUBLE AS n
-         FROM _raw WHERE length(coalesce(%s, '')) <= 20 GROUP BY 2",
+         FROM _raw WHERE length(coalesce(%s, '')) <= 40 GROUP BY 2",
         flag_cols, .qi(flag_cols), .qi(flag_cols)
       ), collapse = " UNION ALL "))
       fv <- fv[order(fv$column_name, -fv$n), ]
