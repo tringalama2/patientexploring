@@ -40,9 +40,23 @@ department machine where you log in as a **standard (non-admin) user**.
    Rscript tools/synth/generate.R --size full --out ~/pe-synth/full
    ```
    On the Windows laptop without R, copy the `~/pe-synth/full` folder over instead.
-4. **Time it from the command line** (Mac, from the repo):
+   On Windows with R 4.6 installed and the repo cloned, in PowerShell from the repo folder
+   (Rscript is usually not on PATH there, so this finds it):
+   ```powershell
+   $R = (Get-ChildItem "C:\Program Files\R\R-4.6*\bin\Rscript.exe" | Select-Object -Last 1).FullName
+   & $R -e "install.packages('renv', repos = 'https://cloud.r-project.org')"   # once
+   & $R -e "renv::restore(prompt = FALSE)"
+   & $R tools/synth/generate.R --size full --out "$HOME\pe-synth\full"
+   ```
+   The tiny set in `tests/synthetic/tiny` (2,000 patients) is only for tests; the timings
+   need the full set (714,000 patients, about 4 GB).
+4. **Time it from the command line** (from the repo). Mac:
    ```bash
    Rscript tools/bench/bench.R ~/pe-synth/full
+   ```
+   Windows (PowerShell, same `$R` as above):
+   ```powershell
+   & $R tools/bench/bench.R "$HOME\pe-synth\full"
    ```
    This appends three rows to `docs/spike-results.md`. Also note peak memory: open
    Activity Monitor (Mac) or Task Manager (Windows) during the first load and record the
