@@ -17,6 +17,7 @@
 #   2 Yes/No flag spellings (O3)                 6 LOS = 0 and fractional LOS (O5)
 #   3 POA completeness (O3)                      7 load issues per column
 #   4 principal-diagnosis rule and DRG agreement (O4)
+#                                                8 files used and rows per table
 
 .fc_small <- function(n) {
   out <- format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
@@ -32,7 +33,7 @@
 
 #' Run the Fresno export checks
 #' @param con connection from pe_build_db()
-#' @return a named list of 7 tibbles, aggregates only
+#' @return a named list of tibbles, aggregates only
 fresno_checks <- function(con) {
   start <- format(PE_ENROLL_START)
   end <- format(PE_DATA_END)
@@ -157,6 +158,16 @@ fresno_checks <- function(con) {
   li <- .fc_q(con, "SELECT table_name, column_name, issue, n_failed FROM _load_issues ORDER BY n_failed DESC")
   li$n_failed <- .fc_small(li$n_failed)
   out$load_issues <- li
+
+  # 8. what was loaded: files per status and rows per table (Fresno filter,
+  # de-duplication of person-level tables)
+  fl <- .fc_q(con, "SELECT status, coalesce(table_name, '-') AS table_name, count(*)::DOUBLE AS files
+                    FROM _meta_load GROUP BY 1, 2 ORDER BY 1, 2")
+  out$files <- fl
+  tr <- .fc_q(con, "SELECT table_name, n_files, n_rows_read, n_rows_kept, n_dropped_non_fresno,
+                           n_missing_columns FROM _meta_tables ORDER BY table_name")
+  for (cl in c("n_rows_read", "n_rows_kept", "n_dropped_non_fresno")) tr[[cl]] <- .fc_small(tr[[cl]])
+  out$tables <- tr
 
   out
 }
