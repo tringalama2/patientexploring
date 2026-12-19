@@ -128,3 +128,20 @@ test_that("flag spellings from the real Fresno export are read as intended", {
   expect_equal(got$b, c(TRUE, FALSE, FALSE, TRUE, TRUE, FALSE, NA, NA, NA, NA))
   expect_equal(got$issue, c(rep(FALSE, 9), TRUE))
 })
+
+test_that("POA labels map to CMS codes and heights in feet and inches parse", {
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  .create_macros(con)
+  poa <- c("Yes", "No", "Unknown", "Clinically Undetermined", "Exempt from POA reporting", "*Not Applicable", "*Unspecified")
+  DBI::dbWriteTable(con, "p", data.frame(x = poa))
+  got <- DBI::dbGetQuery(con, "SELECT x, pe_poa(x) AS code FROM p")
+  expect_equal(got$code[match(poa, got$x)], c("Y", "N", "U", "W", "E", NA, NA))
+
+  h <- c("5' 7\"", "5'7\"", "5' 10.5\"", "6' .5\"", "6'", "67", "170.2", "tall")
+  DBI::dbWriteTable(con, "h", data.frame(x = h))
+  got <- DBI::dbGetQuery(con, "SELECT x, pe_height(x) AS inches FROM h")
+  expect_equal(got$inches[match(h, got$x)], c(67, 67, 70.5, 72.5, 72, 67, 170.2, NA))
+  # the doubled quote seen in the export's failed-value shapes
+  expect_equal(DBI::dbGetQuery(con, "SELECT pe_height('5'' 7\"\"') AS v")$v, 67)
+})

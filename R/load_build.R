@@ -8,14 +8,26 @@
 
 # Extra derived columns added to a std_ table, beyond the dictionary.
 .load_extras <- list(
-  diagnoses = "upper(replace(trim(icd10_code), '.', '')) AS icd10_norm"
+  diagnoses = c(
+    "upper(replace(trim(icd10_code), '.', '')) AS icd10_norm",
+    "pe_poa(diagnosis_present_on_admission) AS poa_code"
+  )
 )
+.load_extras_empty <- list(
+  diagnoses = c("NULL::VARCHAR AS icd10_norm", "NULL::VARCHAR AS poa_code")
+)
+
+# Columns that need their own parser instead of the one for their type.
+# vitals_height: about a third of real values are feet and inches (5' 7"),
+# the rest plain numbers (Task 8, 2026-12-18). Both become inches.
+.col_parsers <- c(vitals_height = "pe_height(%s)")
 
 .qi <- function(x) paste0('"', gsub('"', '""', x), '"') # quote identifier
 
 # Typed expression for one column, from its dictionary type.
 .typed_expr <- function(col, type) {
   q <- .qi(col)
+  if (col %in% names(.col_parsers)) return(sprintf(.col_parsers[[col]], q))
   switch(type,
     date = sprintf("CASE WHEN pe_date(%s) >= DATE '%s' THEN pe_date(%s) END", q, format(PE_MIN_VALID_DATE), q),
     integer = sprintf("pe_int(%s)", q),
@@ -30,6 +42,9 @@
 .issue_conds <- function(col, type) {
   q <- .qi(col)
   nb <- sprintf("nullif(trim(%s), '') IS NOT NULL", q)
+  if (col %in% names(.col_parsers)) {
+    return(c(cast_failed = sprintf("%s AND %s IS NULL", nb, sprintf(.col_parsers[[col]], q))))
+  }
   switch(type,
     date = c(
       cast_failed = sprintf("%s AND pe_date(%s) IS NULL", nb, q),
@@ -58,6 +73,16 @@
        WHEN upper(trim(x)) IN %s THEN false END",
     sub("^\\[(.*)\\]$", "(\\1)", .sql_list(PE_FLAG_YES)),
     sub("^\\[(.*)\\]$", "(\\1)", .sql_list(PE_FLAG_NO))
+  ))
+  poa <- paste(sprintf("WHEN '%s' THEN '%s'", names(PE_POA_CODES), PE_POA_CODES), collapse = " ")
+  DBI::dbExecute(con, sprintf("CREATE OR REPLACE TEMP MACRO pe_poa(x) AS CASE upper(trim(x)) %s END", poa))
+  # Height in inches from 5' 7", 5'7.5" or a plain number.
+  DBI::dbExecute(con, paste0(
+    "CREATE OR REPLACE TEMP MACRO pe_height(x) AS CASE ",
+    "WHEN regexp_matches(trim(x), '^[0-9]+ *''') ",
+    "THEN TRY_CAST(regexp_extract(trim(x), '^([0-9]+)', 1) AS DOUBLE) * 12 + ",
+    "coalesce(TRY_CAST(nullif(regexp_extract(trim(x), ''' *([0-9]*[.]?[0-9]*)', 1), '') AS DOUBLE), 0) ",
+    "ELSE TRY_CAST(trim(x) AS DOUBLE) END"
   ))
 }
 
@@ -249,7 +274,7 @@ pe_build_db <- function(data_dir, progress = NULL) {
         ty <- c(date = "DATE", integer = "INTEGER", double = "DOUBLE", flag = "BOOLEAN", text = "VARCHAR")[[cols$type[j]]]
         sprintf("NULL::%s AS %s", ty, .qi(cols$column[j]))
       }, "")
-      if (!is.null(extras)) sel <- c(sel, "NULL::VARCHAR AS icd10_norm")
+      if (!is.null(extras)) sel <- c(sel, .load_extras_empty[[t]])
       DBI::dbExecute(con, sprintf("CREATE TABLE %s AS SELECT %s WHERE false", std, paste(sel, collapse = ", ")))
       tab_rows[[t]] <- data.frame(
         table_name = t, n_files = 0L, n_rows_read = 0, n_rows_kept = 0,

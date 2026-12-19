@@ -99,6 +99,15 @@ the rerun with the fixes below.
   they load as NULL). `vitals_height` fails to cast on about a third of vitals rows; check
   10 shows the shape of those values so the loader can parse them.
 
+**Third run, 2026-12-18.** The POA labels over 20 characters are "Exempt from POA reporting"
+and "Clinically Undetermined"; they now map to CMS codes E and W (new `poa_code` column on
+`std_diagnoses`: Y, N, U, W, E). Failed heights are all feet-and-inches (`5' 7"`) and now
+parse to inches. Diagnosis types on admissions: "Billing Diagnosis" rows cover nearly every
+admission but carry no principal flag; "principal problem" sits mostly on Hospital Problem
+and Problem List rows, often more than once per admission. Check 11 tests a candidate
+principal rule against the billed codes.
+
+
 
 ## Decision
 
