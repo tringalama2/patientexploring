@@ -181,9 +181,21 @@ spike_server <- function(input, output, session) {
 # worker that never connects. Exporting the library paths through the
 # environment fixes that. R_LIBS_SITE is the one that survives the portable
 # R's Rprofile.site, which resets .libPaths() at startup.
+#
+# The worker also starts in the app's working directory and reads the user's
+# startup files. Launched from a terminal inside this repo, that means the
+# repo's .Rprofile, which activates renv and replaces the library paths, so the
+# worker dies with "there is no package called 'mirai'". A ~/.Rprofile or
+# ~/.Renviron that sets library paths does the same. Pointing R_PROFILE_USER
+# and R_ENVIRON_USER at a file that does not exist makes the worker skip them:
+# it gets exactly the library paths of the app that started it.
 spike_share_libpaths <- function() {
   lp <- paste(.libPaths(), collapse = .Platform$path.sep)
-  Sys.setenv(R_LIBS = lp, R_LIBS_USER = lp, R_LIBS_SITE = lp)
+  no_file <- file.path(tempdir(), "no-startup-file")
+  Sys.setenv(
+    R_LIBS = lp, R_LIBS_USER = lp, R_LIBS_SITE = lp,
+    R_PROFILE_USER = no_file, R_ENVIRON_USER = no_file
+  )
   invisible(lp)
 }
 
