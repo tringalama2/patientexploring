@@ -52,7 +52,8 @@ Whether they install without admin rights and with at most one warning is Task 7
 | Check | Target | Mac | Windows |
 |---|---|---|---|
 | Installs and runs without admin rights | yes | | |
-| OS warning dialogs on install/first launch | at most 1 | 1 so far: Gatekeeper "Not Opened" on first launch (2026-12-18, screenshot in `docs/install-guide/`) | |
+| OS warning dialogs on install/first launch | at most 1 | 1: Gatekeeper "Not Opened" on first launch, cleared with Privacy & Security → Open Anyway (2026-12-18, `docs/install-guide/mac-01-not-opened.png`) | 1: SmartScreen "Windows protected your PC", cleared with More info → Run anyway (2026-12-18, `docs/install-guide/win-01-smartscreen.png`) |
+| App runs, loads the synthetic set, shows Table 1 | yes | yes (2026-12-18; after the mirai, signature and dialog fixes in PRs 3-5) | yes (2026-12-18) |
 | First load of the full synthetic set | < 600 s | | |
 | Reopen | < 30 s | | |
 | Table 1, 50,000 patients | < 30 s | | |
