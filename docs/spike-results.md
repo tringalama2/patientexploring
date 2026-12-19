@@ -54,9 +54,9 @@ Whether they install without admin rights and with at most one warning is Task 7
 | Installs and runs without admin rights | yes | | |
 | OS warning dialogs on install/first launch | at most 1 | 1: Gatekeeper "Not Opened" on first launch, cleared with Privacy & Security → Open Anyway (2026-12-18, `docs/install-guide/mac-01-not-opened.png`) | 1: SmartScreen "Windows protected your PC", cleared with More info → Run anyway (2026-12-18, `docs/install-guide/win-01-smartscreen.png`) |
 | App runs, loads the synthetic set, shows Table 1 | yes | yes (2026-12-18; after the mirai, signature and dialog fixes in PRs 3-5) | yes (2026-12-18) |
-| First load of the full synthetic set | < 600 s | | |
-| Reopen | < 30 s | | |
-| Table 1, 50,000 patients | < 30 s | | |
+| First load of the full synthetic set | < 600 s | | 32.2 s (4,174 MB CSV -> 687 MB DuckDB; `bench.R`, 2026-12-18) |
+| Reopen | < 30 s | | 0.1 s |
+| Table 1, 50,000 patients | < 30 s | | 2.3 s |
 | Installer size | < 500 MB | | |
 | UI stays responsive during load (progress moves, window can be dragged) | yes | | |
 | Peak RAM during first load | record | | |
