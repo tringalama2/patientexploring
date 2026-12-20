@@ -118,3 +118,21 @@ counted twice. Fresno is decided per patient from `patients.csv`, which must hav
 
 Nothing in Task 8 writes into the repo except what you paste. The database lives next
 to the data, and `.patientexploring/` can be deleted at any time.
+
+## v1 milestone 1: checks 13 to 17
+
+The same command (Task 8, step 3) now also prints five tables built from the new
+admissions tables. Pull `main` (or the milestone 1 branch) first. The first run rebuilds
+the cached database, because its layout changed. Paste these back:
+
+- `discharge_dispositions` (13): the real spelling of in-hospital death. If it isn't
+  "Expired" or "Deceased", Claude adds it to `PE_DEATH_DISPOSITIONS`.
+- `financial_classes` (14): the insurance labels that milestone 2 groups into Medicare,
+  Medi-Cal/Medicaid, Commercial and Self-pay/Other.
+- `rows_per_hospital_admission` (15): whether one hospital stay ever spans several
+  encounter rows.
+- `admissions_summary` (16) and `pe_cohort_sizes` (17): admission counts, and the PE
+  cohort under the default rule (coded + present on admission) and under principal-only.
+
+Labels on fewer than 11 admissions, or longer than 60 characters, are folded into one
+"other" row, so no rare free-text value is shown.
