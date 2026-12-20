@@ -20,8 +20,10 @@ synth_sizes <- c(tiny = 2000L, medium = 50000L, full = 714000L)
 # per patient, and PE planted 10x more often so a 2,000-patient set still has
 # a cohort to test against. Medium and full use "full".
 synth_profiles <- list(
-  full = list(k_enc = 5L, k_dx = 3L, k_lab = 8L, k_med = 4L, k_proc = 2L, k_cov = 2L, k_vit = 2L, pe_rate = 0.015),
-  light = list(k_enc = 2L, k_dx = 3L, k_lab = 2L, k_med = 2L, k_proc = 1L, k_cov = 1L, k_vit = 1L, pe_rate = 0.15)
+  full = list(k_enc = 5L, k_dx = 3L, k_lab = 8L, k_med = 4L, k_proc = 2L, k_cov = 2L, k_vit = 2L, pe_rate = 0.015,
+    sepsis_rate = 0.05, as_rate = 0.01),
+  light = list(k_enc = 2L, k_dx = 3L, k_lab = 2L, k_med = 2L, k_proc = 1L, k_cov = 1L, k_vit = 1L, pe_rate = 0.15,
+    sepsis_rate = 0.15, as_rate = 0.10)
 )
 
 # Find the repo root: $PE_REPO_ROOT, else the script's own location (Rscript),
@@ -88,11 +90,12 @@ synth_profiles <- list(
 #' @param split_rows if not NULL, tables other than lab and diagnoses with more
 #'   rows than this are split into `<table>_partNN.csv` files
 #' @param profile `"full"` or `"light"` rows-per-patient profile (see synth_profiles)
+#' @param overrides named list replacing profile rates (e.g. `sepsis_rate`)
 #' @return the manifest (also written to `out_dir/manifest.json`)
 synth_generate <- function(out_dir, n_patients, seed = 42L, sf_fraction = 0.05,
-                           split_rows = NULL, profile = c("full", "light")) {
+                           split_rows = NULL, profile = c("full", "light"), overrides = list()) {
   profile <- match.arg(profile)
-  prof <- synth_profiles[[profile]]
+  prof <- utils::modifyList(synth_profiles[[profile]], overrides)
   stopifnot(n_patients >= 10, sf_fraction >= 0, sf_fraction < 1)
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
   out_dir <- normalizePath(out_dir, winslash = "/")
@@ -224,7 +227,7 @@ synth_generate <- function(out_dir, n_patients, seed = 42L, sf_fraction = 0.05,
   n_pe_princ <- pe_index("enc_pe(e) AND enc_princ(e)")
 
   manifest <- list(
-    generator_version = 2L,
+    generator_version = 3L,
     seed = as.integer(seed),
     n_patients = as.integer(n_patients),
     profile = profile,

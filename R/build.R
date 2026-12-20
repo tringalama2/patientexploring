@@ -5,11 +5,15 @@
   if (all(c("label", "group") %in% names(df))) {
     return(data.frame(label = trimws(df$label), group = trimws(df$group), stringsAsFactors = FALSE))
   }
-  data.frame(
+  if (!"code" %in% names(df)) return(df) # a table (weights, measures)
+  out <- data.frame(
     code = toupper(gsub(".", "", trimws(df$code), fixed = TRUE)),
     match = tolower(trimws(df$match)),
     stringsAsFactors = FALSE
   )
+  # comorbidity code sets carry what each code maps to
+  for (cl in intersect(c("label", "condition", "weight"), names(df))) out[[cl]] <- trimws(df[[cl]])
+  out
 }
 
 # Register the study's code sets, run `steps`, clean up on exit (in the
@@ -19,7 +23,8 @@
   ids <- .study_codesets(study, lib)
   registered <- character(0)
   on.exit({
-    for (t in c("s_analytic", paste0("s_var_", .study_vars(study)), "s_flow", "s_units", "s_cand")) {
+    for (t in c("s_analytic", paste0("s_var_", .study_vars(study)), "s_hfrs", "s_charlson", "s_elix",
+                "s_dx_base", "s_flow", "s_units", "s_cand")) {
       try(DBI::dbExecute(con, sprintf("drop table if exists %s", t)), silent = TRUE)
     }
     for (r in registered) try(duckdb::duckdb_unregister(con, r), silent = TRUE)

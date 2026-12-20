@@ -38,7 +38,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
   if (length(extra_codesets)) {
     cs <- rbind(cs, tibble::tibble(
       id = extra_codesets, title = extra_codesets, kind = "codes", file = "", version = 1L,
-      source_citation = "", draft = FALSE
+      source_citation = "", draft = FALSE, methods_note = ""
     ))
   }
   err <- character(0)

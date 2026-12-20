@@ -6,7 +6,7 @@
 
 #' Code sets and mappings shipped with the app
 #' @return a tibble: `id`, `title`, `kind`, `version`, `source_citation`,
-#'   `draft` (no sign-off yet)
+#'   `draft` (no sign-off yet), `methods_note` ("" when none)
 #' @keywords internal
 lib_codesets <- function() {
   idx <- yaml::read_yaml(.lib_file("codesets", "index.yaml"))
@@ -17,7 +17,8 @@ lib_codesets <- function() {
     file = vapply(idx, `[[`, "", "file"),
     version = vapply(idx, function(e) as.integer(e$version), 0L),
     source_citation = vapply(idx, function(e) trimws(e$source_citation), ""),
-    draft = vapply(idx, function(e) is.null(e$signed_off_by), TRUE)
+    draft = vapply(idx, function(e) is.null(e$signed_off_by), TRUE),
+    methods_note = vapply(idx, function(e) trimws(e$methods_note %||% ""), "")
   )
 }
 
@@ -67,6 +68,8 @@ lib_load <- function() {
     if (!file.exists(file.path(tdir, paste0(e$template %||% "", ".sql")))) {
       probs <- c(probs, sprintf("%s: template %s not found", id, e$template %||% ""))
     }
+    if (!(e$anchor %||% "t0") %in% c("t0", "discharge")) probs <- c(probs, sprintf("%s: anchor must be t0 or discharge", id))
+    if (!is.null(e$needs) && !identical(e$needs, "comorb")) probs <- c(probs, sprintf("%s: unknown needs %s", id, e$needs))
     if (!is.null(e$params$codeset) && !e$params$codeset %in% cs$id) {
       probs <- c(probs, sprintf("%s: code set %s not found", id, e$params$codeset))
     }
@@ -83,7 +86,8 @@ lib_load <- function() {
 #' @param lib from [lib_load()]
 #' @param role `"covariate"`, `"exposure_a"` or `"outcome"`
 #' @param lookback covariate lookback in days
-#' @return a tibble: `id`, `label`, `allowed`, `reason`, `draft`
+#' @return a tibble: `id`, `label`, `group` (heading on the screen),
+#'   `allowed`, `reason`, `draft`
 #' @keywords internal
 lib_choices <- function(lib, role, lookback = PE_LOOKBACK_DAYS) {
   cs <- lib_codesets()
@@ -95,6 +99,7 @@ lib_choices <- function(lib, role, lookback = PE_LOOKBACK_DAYS) {
   tibble::tibble(
     id = unname(vapply(es, `[[`, "", "id")),
     label = unname(vapply(es, `[[`, "", "label")),
+    group = unname(vapply(es, function(e) e$group %||% "General", "")),
     allowed = unname(is.na(reason)),
     reason = unname(reason),
     draft = unname(draft)

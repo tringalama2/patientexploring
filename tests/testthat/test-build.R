@@ -1,35 +1,5 @@
 # build_analytic() and count_units() on hand-built std_* tables.
 
-pe_adm <- function(id, pid, date, poa = "Y", princ = FALSE, ...) {
-  list(
-    enc = adm(id, pid = pid, date = date, ...),
-    dx = rbind(
-      dxrow("I26.99", "Hospital Problem", princ, start = date, enc = id, pid = pid),
-      dxrow("I26.99", "Billing Diagnosis", FALSE, start = date, poa = poa, enc = id, pid = pid)
-    )
-  )
-}
-rbind_fill <- function(dfs) {
-  cols <- unique(unlist(lapply(dfs, names)))
-  do.call(rbind, lapply(dfs, function(d) {
-    for (cl in setdiff(cols, names(d))) {
-      proto <- Filter(function(x) cl %in% names(x), dfs)[[1]][[cl]]
-      d[[cl]] <- proto[rep(NA_integer_, nrow(d))]
-    }
-    d[cols]
-  }))
-}
-setup <- function(con, rows, patients = NULL, coverage = NULL) {
-  enc <- rbind_fill(lapply(rows, `[[`, "enc"))
-  dx <- do.call(rbind, lapply(rows, `[[`, "dx"))
-  if (is.null(patients)) {
-    pids <- unique(enc$patient_id)
-    patients <- data.frame(patient_id = pids, patient_birth_date = as.Date("1950-01-01"),
-      patient_sex = "Female", patient_ethnicity = "Not Hispanic or Latino")
-  }
-  fixture_std(con, enc, dx, patients, coverage)
-}
-run <- function(con, s, ...) build_analytic(con, s, lib_load(), ...)
 
 test_that("an index code set that matches nothing gives an empty cohort and a full flow", {
   con <- mem_con()

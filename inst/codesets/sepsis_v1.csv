@@ -1,0 +1,20 @@
+code,code_type,match,description
+A40,icd10,prefix,Streptococcal sepsis
+A41,icd10,prefix,Other sepsis
+R652,icd10,prefix,Severe sepsis
+A227,icd10,exact,Anthrax sepsis
+A267,icd10,exact,Erysipelothrix sepsis
+A282,icd10,exact,Extraintestinal yersiniosis
+A327,icd10,exact,Listerial sepsis
+A392,icd10,prefix,Acute meningococcemia
+A393,icd10,prefix,Chronic meningococcemia
+A394,icd10,prefix,"Meningococcemia, unspecified"
+A427,icd10,exact,Actinomycotic sepsis
+A5486,icd10,exact,Gonococcal sepsis
+B007,icd10,exact,Disseminated herpesviral disease
+B377,icd10,exact,Candidal sepsis
+A207,icd10,exact,Septicemic plague
+A217,icd10,exact,Generalized tularemia
+A241,icd10,exact,Melioidosis (acute and fulminant)
+T8144,icd10,prefix,Sepsis following a procedure
+T8112,icd10,prefix,Postprocedural septic shock

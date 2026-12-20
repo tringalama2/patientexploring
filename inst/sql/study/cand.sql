@@ -18,7 +18,7 @@ excl as (
 select a.patient_id, a.encounter_id, a.t0, a.discharge_date,
        {{rule_expr}} as rule_ok,
        ({{include_obs}} or not a.is_observation) as type_ok,
-       a.t0 between date '{{t0_min}}' and date '{{t0_max}}' as t0_ok,
+       (a.t0 between date '{{t0_min}}' and date '{{t0_max}}' and {{followup}}) as t0_ok,
        coalesce(a.age_at_t0 between {{age_min}} and {{age_max}}, false) as age_ok,
        a.encounter_id not in (select encounter_id from excl where encounter_id is not null) as excl_ok
 from d_admissions a

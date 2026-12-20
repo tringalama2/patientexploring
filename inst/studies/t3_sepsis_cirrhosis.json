@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "app_version": "0.0.0.9000",
+  "title": "Cirrhosis and in-hospital mortality in sepsis",
+  "pathway": "association",
+  "unit": "index_admission",
+  "eligibility": {
+    "index_codeset": "sepsis_v1",
+    "dx_position": "poa_any",
+    "include_observation": false,
+    "age_min": 18,
+    "age_max": null,
+    "exclusions": []
+  },
+  "time_zero": {"anchor": "admission_date"},
+  "exposure": {"variable": "cirrhosis"},
+  "outcome": {"variable": "inhospital_death"},
+  "covariates": ["age", "sex", "hfrs_score"],
+  "export": {"suppress_small_cells": true}
+}

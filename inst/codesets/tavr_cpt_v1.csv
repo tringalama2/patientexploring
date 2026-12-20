@@ -1,0 +1,7 @@
+code,code_type,match,description
+33361,cpt,exact,TAVR/TAVI; percutaneous femoral artery approach
+33362,cpt,exact,TAVR/TAVI; open femoral artery approach
+33363,cpt,exact,TAVR/TAVI; open axillary artery approach
+33364,cpt,exact,TAVR/TAVI; open iliac artery approach
+33365,cpt,exact,TAVR/TAVI; transaortic approach
+33366,cpt,exact,TAVR/TAVI; transapical exposure

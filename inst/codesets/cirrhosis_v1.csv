@@ -1,0 +1,10 @@
+code,code_type,match,description
+K703,icd10,prefix,Alcoholic cirrhosis of liver
+K746,icd10,prefix,Other and unspecified cirrhosis of liver
+I85,icd10,prefix,"Esophageal varices, primary and secondary (CM home of WHO I98.2/I98.3)"
+K766,icd10,exact,Portal hypertension
+K729,icd10,prefix,"Hepatic failure, unspecified"
+K767,icd10,exact,Hepatorenal syndrome
+K717,icd10,exact,Toxic liver disease with fibrosis and cirrhosis of liver
+K744,icd10,exact,Secondary biliary cirrhosis
+K745,icd10,exact,"Biliary cirrhosis, unspecified"

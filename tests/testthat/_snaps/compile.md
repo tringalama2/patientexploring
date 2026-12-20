@@ -23,7 +23,7 @@
       select a.patient_id, a.encounter_id, a.t0, a.discharge_date,
              coded.any_poa as rule_ok,
              (false or not a.is_observation) as type_ok,
-             a.t0 between date '2020-06-01' and date '2025-05-31' as t0_ok,
+             (a.t0 between date '2020-06-01' and date '2025-05-31' and true) as t0_ok,
              coalesce(a.age_at_t0 between 18 and 999, false) as age_ok,
              a.encounter_id not in (select encounter_id from excl where encounter_id is not null) as excl_ok
       from d_admissions a

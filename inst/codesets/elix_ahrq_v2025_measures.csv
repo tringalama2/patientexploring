@@ -1,0 +1,39 @@
+"measure","title","poa_required","rule","maps_from","excluded_by","w_mortality","w_readmission"
+"AIDS","Acquired immune deficiency syndrome",0,"standard","AIDS","",-4,5
+"ALCOHOL","Alcohol abuse",0,"standard","ALCOHOL;ALCOHOLLIVER_MLD","",-1,3
+"ANEMDEF","Anemias due to other nutritional deficiencies",1,"standard","ANEMDEF","",-3,5
+"AUTOIMMUNE","Autoimmune conditions",0,"standard","AUTOIMMUNE;VALVE_AUTOIMMUNE","",0,2
+"BLDLOSS","Chronic blood loss anemia (iron deficiency)",1,"standard","BLDLOSS","",-4,2
+"CANCER_LEUK","Leukemia",0,"standard","CANCER_LEUK","",9,10
+"CANCER_LYMPH","Lymphoma",0,"standard","CANCER_LYMPH","",5,7
+"CANCER_METS","Metastatic cancer",0,"standard","CANCER_METS","",22,11
+"CANCER_NSITU","Solid tumor without metastasis, in situ",0,"standard","CANCER_NSITU","CANCER_METS;CANCER_SOLID",0,0
+"CANCER_SOLID","Solid tumor without metastasis, malignant",0,"standard","CANCER_SOLID","CANCER_METS",10,7
+"CBVD","Cerebrovascular disease",0,"cbvd","CBVD_SQLAPARALYSIS;CBVD_POA;CBVD_SQLA","",5,0
+"HF","Heart failure",1,"standard","HF;HFHTN_CX;HFHTN_CXRENLFL_SEV","",14,7
+"COAG","Coagulopathy",1,"standard","COAG","",14,3
+"DEMENTIA","Dementia",0,"standard","DEMENTIA","",5,1
+"DEPRESS","Depression",0,"standard","DEPRESS","",-8,2
+"DIAB_CX","Diabetes with chronic complications",0,"standard","DIAB_CX","",-2,4
+"DIAB_UNCX","Diabetes without chronic complications",0,"standard","DIAB_UNCX","DIAB_CX",0,0
+"DRUG_ABUSE","Drug abuse",0,"standard","DRUG_ABUSE;DRUG_ABUSEPSYCHOSES","",-7,6
+"HTN_CX","Hypertension, complicated",0,"standard","HTN_CX;HFHTN_CX;HTN_CXRENLFL_SEV;HFHTN_CXRENLFL_SEV","",1,0
+"HTN_UNCX","Hypertension, uncomplicated",0,"standard","HTN_UNCX","HTN_CX",0,0
+"LIVER_MLD","Liver disease, mild",1,"standard","LIVER_MLD;ALCOHOLLIVER_MLD;LIVER_MLD_NEURO","LIVER_SEV",2,3
+"LIVER_SEV","Liver disease, moderate to severe",1,"standard","LIVER_SEV","",16,10
+"LUNG_CHRONIC","Chronic pulmonary disease",0,"standard","LUNG_CHRONIC","",2,4
+"NEURO_MOVT","Neurological disorders affecting movement",1,"standard","NEURO_MOVT","",-1,1
+"NEURO_OTH","Other neurological disorders",1,"standard","NEURO_OTH;LIVER_MLD_NEURO;NEURO_OTH_SEIZ","",22,2
+"NEURO_SEIZ","Seizures and epilepsy",1,"standard","NEURO_SEIZ;NEURO_OTH_SEIZ","",2,5
+"OBESE","Obesity",0,"standard","OBESE","",-7,-2
+"PARALYSIS","Paralysis",1,"standard","PARALYSIS;CBVD_SQLAPARALYSIS","",4,3
+"PERIVASC","Peripheral vascular disease",0,"standard","PERIVASC","",3,1
+"PSYCHOSES","Psychoses",1,"standard","PSYCHOSES;DRUG_ABUSEPSYCHOSES","",-9,6
+"PULMCIRC","Pulmonary circulation disease",1,"standard","PULMCIRC","",4,3
+"RENLFL_MOD","Renal failure, moderate",1,"standard","RENLFL_MOD","RENLFL_SEV",3,4
+"RENLFL_SEV","Renal failure, severe",1,"standard","RENLFL_SEV;HTN_CXRENLFL_SEV;HFHTN_CXRENLFL_SEV","",7,8
+"THYROID_HYPO","Hypothyroidism",0,"standard","THYROID_HYPO","",-3,0
+"THYROID_OTH","Other thyroid disorders",0,"standard","THYROID_OTH","",-8,0
+"ULCER_PEPTIC","Peptic ulcer disease x bleeding",1,"standard","ULCER_PEPTIC","",0,2
+"VALVE","Valvular disease",1,"standard","VALVE;VALVE_AUTOIMMUNE","",0,0
+"WGHTLOSS","Weight loss",1,"standard","WGHTLOSS","",13,6

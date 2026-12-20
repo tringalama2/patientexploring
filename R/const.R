@@ -91,3 +91,7 @@ PE_MIN_EPV <- 10
 PE_MAX_SMD <- 0.10
 PE_MAX_STAB_WEIGHT <- 10
 PE_SMALL_CELL_MAX <- 10L
+
+# Hospital Frailty Risk Score group cut points: low < 5, intermediate 5-15,
+# high > 15. Source: Gilbert T et al. Lancet 2018;391:1775-82.
+PE_HFRS_CUTS <- c(5, 15)
