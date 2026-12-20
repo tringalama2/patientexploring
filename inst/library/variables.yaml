@@ -17,6 +17,7 @@
   roles: [covariate, exposure_a]
   window: at_t0
   template: demo_age
+  per: {size: 10, label: "per 10 years"}
   caveat: "Ages over 89 are recorded as 90 in PEDB."
   version: 1
 - id: sex
