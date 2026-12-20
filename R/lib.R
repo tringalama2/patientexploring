@@ -6,7 +6,8 @@
 
 #' Code sets and mappings shipped with the app
 #' @return a tibble: `id`, `title`, `kind`, `version`, `source_citation`,
-#'   `draft` (no sign-off yet), `methods_note` ("" when none)
+#'   `draft` (no sign-off yet), `methods_note` ("" when none), `role`
+#'   ("condition" for sets offered as an index condition)
 #' @keywords internal
 lib_codesets <- function() {
   idx <- yaml::read_yaml(.lib_file("codesets", "index.yaml"))
@@ -18,7 +19,8 @@ lib_codesets <- function() {
     version = vapply(idx, function(e) as.integer(e$version), 0L),
     source_citation = vapply(idx, function(e) trimws(e$source_citation), ""),
     draft = vapply(idx, function(e) is.null(e$signed_off_by), TRUE),
-    methods_note = vapply(idx, function(e) trimws(e$methods_note %||% ""), "")
+    methods_note = vapply(idx, function(e) trimws(e$methods_note %||% ""), ""),
+    role = vapply(idx, function(e) e$role %||% "", "")
   )
 }
 

@@ -19,6 +19,7 @@
 # Register the study's code sets, run `steps`, clean up on exit (in the
 # caller's frame via withr-free on.exit chaining).
 .with_study <- function(con, study, lib, codesets, steps, collect) {
+  codesets <- c(codesets, study_custom_codesets(study))
   sql <- compile_study(study, lib, names(codesets))
   ids <- .study_codesets(study, lib)
   registered <- character(0)

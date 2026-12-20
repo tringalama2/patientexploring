@@ -51,7 +51,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
   other <- .other_rule(study)
   sens <- .analyse(con, other, lib)
   rule_text <- function(s) if (identical(s$eligibility$dx_position, "principal")) "Principal diagnosis" else "Coded and present on admission"
-  cs <- lib_codesets()
+  cs <- .codesets_for(study)
   used <- .study_codesets(study, lib)
   structure(list(
     study = study,

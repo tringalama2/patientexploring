@@ -3,7 +3,9 @@
 # and every export that uses it says so. Steve signs off by filling in
 # signed_off_by and signed_off_date in a pull request. methods_note (optional)
 # is a sentence added to the methods paragraph when a study uses the set.
+# role: condition marks the sets offered as an index condition on screen 2.
 - id: pe_i26_v1
+  role: condition
   title: Pulmonary embolism (ICD-10-CM I26)
   kind: codes
   file: pe_i26_v1.csv
@@ -81,6 +83,7 @@
   signed_off_by: Steve
   signed_off_date: 2026-12-20
 - id: aortic_stenosis_v1
+  role: condition
   title: Aortic stenosis (ICD-10-CM I35.0, I35.2, I06.0, I06.2, Q23.0)
   kind: codes
   file: aortic_stenosis_v1.csv
@@ -101,6 +104,7 @@
   signed_off_by: Steve
   signed_off_date: 2026-12-20
 - id: sepsis_v1
+  role: condition
   title: Sepsis, explicit codes (ICD-10-CM A40, A41, R65.2 and organism-specific sepsis)
   kind: codes
   file: sepsis_v1.csv
@@ -118,6 +122,7 @@
   signed_off_by: Steve
   signed_off_date: 2026-12-20
 - id: cirrhosis_v1
+  role: condition
   title: Cirrhosis (Shearer 2022 consensus set, without K74.3)
   kind: codes
   file: cirrhosis_v1.csv

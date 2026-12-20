@@ -8,3 +8,5 @@ load.folder: "Choose the folder that holds your PatientExploreR CSV files. The a
 load.button: "Read the CSV files into the app. The first time takes a few minutes for a large export; after that it opens in seconds."
 load.failed: "Loading failed. Check that the folder holds PatientExploreR CSV exports, then try again."
 load.study_files: "A study file saves every choice you make (no patient data), so you or a colleague can reopen and re-run the analysis."
+picker.search: "Search ICD-10-CM (FY2025) by code or by words. A code with \"(and all its subcodes)\" adds the whole group."
+picker.save: "Saves your list inside the study file. The methods paragraph lists its codes and says it was made in the app, not reviewed by the study team."

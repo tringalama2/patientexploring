@@ -34,14 +34,15 @@ study_new <- function(pathway = "association") {
 #'   shown to the resident as they are)
 #' @keywords internal
 study_validate <- function(study, lib, extra_codesets = character()) {
-  cs <- lib_codesets()
+  cs <- .codesets_for(study)
+  extra_codesets <- setdiff(extra_codesets, cs$id)
   if (length(extra_codesets)) {
     cs <- rbind(cs, tibble::tibble(
       id = extra_codesets, title = extra_codesets, kind = "codes", file = "", version = 1L,
-      source_citation = "", draft = FALSE, methods_note = ""
+      source_citation = "", draft = FALSE, methods_note = "", role = ""
     ))
   }
-  err <- character(0)
+  err <- .custom_problems(study)
   warn <- character(0)
   e <- study$eligibility %||% list()
   used_sets <- character(0)
