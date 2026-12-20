@@ -1,0 +1,70 @@
+# Run a compiled study and collect the analytic data and flow counts
+# (dev spec 5.3, 5.4). Only aggregate-sized results leave DuckDB.
+
+.normalize_codeset <- function(df) {
+  if (all(c("label", "group") %in% names(df))) {
+    return(data.frame(label = trimws(df$label), group = trimws(df$group), stringsAsFactors = FALSE))
+  }
+  data.frame(
+    code = toupper(gsub(".", "", trimws(df$code), fixed = TRUE)),
+    match = tolower(trimws(df$match)),
+    stringsAsFactors = FALSE
+  )
+}
+
+# Register the study's code sets, run `steps`, clean up on exit (in the
+# caller's frame via withr-free on.exit chaining).
+.with_study <- function(con, study, lib, codesets, steps, collect) {
+  sql <- compile_study(study, lib, names(codesets))
+  ids <- .study_codesets(study, lib)
+  registered <- character(0)
+  on.exit({
+    for (t in c("s_analytic", paste0("s_var_", .study_vars(study)), "s_flow", "s_units", "s_cand")) {
+      try(DBI::dbExecute(con, sprintf("drop table if exists %s", t)), silent = TRUE)
+    }
+    for (r in registered) try(duckdb::duckdb_unregister(con, r), silent = TRUE)
+  }, add = TRUE)
+  for (id in ids) {
+    df <- codesets[[id]] %||% lib_codeset(id)
+    duckdb::duckdb_register(con, .cs_table(id), .normalize_codeset(df))
+    registered <- c(registered, .cs_table(id))
+  }
+  for (s in sql[steps]) DBI::dbExecute(con, s)
+  collect(sql)
+}
+
+#' Build a study's analytic data
+#'
+#' @param con a connection from [pe_build_db()]
+#' @param study a valid `pe_study`
+#' @param lib from [lib_load()]
+#' @param codesets optional named list of extra code sets (tests)
+#' @return a list: `data` (tibble, one row per unit; column per variable),
+#'   `flow` (tibble: step_order, step, n_units, n_patients), `sql`
+#' @keywords internal
+build_analytic <- function(con, study, lib = lib_load(), codesets = list()) {
+  .with_study(con, study, lib, codesets, steps = NULL, collect = function(sql) {
+    for (s in sql) DBI::dbExecute(con, s)
+    data <- tibble::as_tibble(DBI::dbGetQuery(con, "select * from s_analytic order by patient_id, t0, unit_id"))
+    flow <- tibble::as_tibble(DBI::dbGetQuery(con, "select * from s_flow order by step_order"))
+    if ("insurance" %in% .study_vars(study)) {
+      src <- DBI::dbGetQuery(con, "select source, count(*)::double as n from s_var_insurance group by 1")
+      attr(data, "insurance_source") <- vapply(c("admission", "lookback", "none"), function(k) {
+        sum(src$n[src$source == k])
+      }, 0)
+    }
+    list(data = data, flow = flow, sql = sql)
+  })
+}
+
+#' Count a study's units (the live count on the eligibility screen)
+#'
+#' @inheritParams build_analytic
+#' @return a named numeric vector: `units`, `patients`
+#' @keywords internal
+count_units <- function(con, study, lib = lib_load(), codesets = list()) {
+  .with_study(con, study, lib, codesets, steps = c("cand", "units"), collect = function(sql) {
+    r <- DBI::dbGetQuery(con, "select count(*)::double as units, count(distinct patient_id)::double as patients from s_units")
+    c(units = r$units, patients = r$patients)
+  })
+}

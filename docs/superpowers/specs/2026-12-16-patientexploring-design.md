@@ -152,7 +152,7 @@ Steve signs off on every code set and algorithm before it ships. Each one is a C
 | Variable | Built from | Notes |
 |---|---|---|
 | Demographics: age, sex, race, ethnicity, preferred language, smoking status | PATIENTS, PATIENT_RACE | Age capped at 90. |
-| Insurance group | COVERAGE `Coverage_Financial_Class` at the index encounter | Groups: Medicare / Medi-Cal-Medicaid / Commercial / Self-pay-Other. |
+| Insurance group | COVERAGE `Coverage_Benefit_Plan_Product_Type` on the index admission, or else the patient's latest specified type in the 365 days before T0. On the real Fresno export, financial class is almost always unspecified (check 18, 2026-12-19). | Groups: Medicare / Medi-Cal-Medicaid / Commercial / HMO (Medi-Cal or commercial) / Self-pay-Other / Unknown. HMO is kept apart because it likely mixes Medi-Cal managed care with commercial plans. Unknown is kept as a category rather than dropped. The mapping is `inst/codesets/insurance_benefit_plan_v1.csv` (DRAFT until Steve signs off). |
 | Comorbidities: Elixhauser and Charlson (Quan 2005 ICD-10), plus individual flags | DIAGNOSES | POA rule (§4). |
 | Hospital Frailty Risk Score (Gilbert 2018) | DIAGNOSES | |
 | **Functional dependence flags** (proxy for ECOG/Karnofsky) | DIAGNOSES Z/R codes (e.g., Z74.0x reduced mobility, Z99.3 wheelchair dependence, Z91.81 history of falls, R26.x gait abnormality), prior SNF stays (`is_skilled_nursing_facility_visit`), and admission source | A proxy, labeled as one in the output. See tier 3. |

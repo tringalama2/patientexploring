@@ -1,78 +1,47 @@
-# Spike Task 4 (throwaway): one fixed cohort, so the platform can be timed
-# end to end before the real study engine exists.
-#
-# Cohort: Fresno patients' first inpatient admission with an I26.x
+# Spike Task 4 (throwaway), now run through the v1 study engine
+# (build_analytic): Fresno patients' first inpatient admission with an I26.x
 # (pulmonary embolism) code present on admission in any position (design 4.1
-# default cohort rule, read from d_admission_dx) whose admission date (T0)
-# falls in [PE_ENROLL_START, PE_DATA_END - 30 days], age >= 18 at T0 (capped
-# at 90). "First" means first such admission inside the window (design 4.1:
-# T0 must be in the enrollment window; earlier history is lookback only).
-# LOS and in-hospital death come from d_admissions (v1 milestone 1).
+# default cohort rule), T0 in [PE_ENROLL_START, PE_DATA_END - 30 days], age
+# >= 18 at T0 (capped at 90). The 30-day horizon comes from the study's
+# outcome (death within 30 days). LOS and in-hospital death are joined from
+# d_admissions for the spike's Table 1.
 
-spike_cohort_sql <- function(pe_only = TRUE) {
-  sql <- sprintf("
-WITH pe_poa AS (
-  SELECT DISTINCT encounter_id
-  FROM d_admission_dx
-  WHERE starts_with(icd10_norm, 'I26') AND poa_present
-), admissions AS (
-  SELECT a.patient_id, a.encounter_id, a.t0,
-         a.los_days,
-         coalesce(a.inhospital_death, false) AS inhospital_death
-  FROM d_admissions a
-  JOIN pe_poa USING (encounter_id)
-  WHERE NOT a.is_observation
-    AND a.t0 BETWEEN DATE '%s' AND DATE '%s'
-), firsts AS (
-  SELECT *, row_number() OVER (PARTITION BY patient_id ORDER BY t0, encounter_id) AS rn
-  FROM admissions
-), race AS (
-  SELECT patient_id,
-         CASE WHEN count(DISTINCT patient_race_derived) > 1
-                OR bool_or(contains(patient_race_derived, ',')) THEN 'Multiracial'
-              ELSE any_value(patient_race_derived) END AS race_raw
-  FROM std_patient_race
-  GROUP BY patient_id
-), joined AS (
-  SELECT f.patient_id, f.t0,
-         floor(date_diff('day', p.patient_birth_date, f.t0) / 365.25)::INTEGER AS age_raw,
-         p.patient_sex AS sex,
-         r.race_raw,
-         p.patient_ethnicity AS ethnicity,
-         f.los_days, f.inhospital_death
-  FROM firsts f
-  JOIN std_patients p USING (patient_id)
-  LEFT JOIN race r USING (patient_id)
-  WHERE f.rn = 1
-)
-SELECT patient_id, t0,
-       least(age_raw, %d) AS age,
-       sex,
-       CASE
-         WHEN race_raw = 'Multiracial' THEN 'Multiracial'
-         WHEN race_raw = 'White' THEN 'White'
-         WHEN race_raw = 'Black or African American' THEN 'Black'
-         WHEN race_raw = 'Asian' THEN 'Asian'
-         WHEN race_raw = 'American Indian or Alaska Native' THEN 'American Indian or Alaska Native'
-         WHEN race_raw = 'Native Hawaiian or Other Pacific Islander' THEN 'Native Hawaiian or Pacific Islander'
-         WHEN race_raw IS NULL OR race_raw ILIKE '%%unknown%%' OR race_raw ILIKE '%%declined%%' THEN 'Unknown'
-         ELSE 'Other'
-       END AS race_group,
-       ethnicity, los_days, inhospital_death
-FROM joined
-WHERE age_raw >= 18
-ORDER BY patient_id
-", format(PE_ENROLL_START), format(PE_DATA_END - 30), PE_AGE_CAP)
-  # pe_only = FALSE drops the PE restriction (any inpatient admission); used
-  # by tools/bench/ to get a 50,000-patient cohort for timing.
-  if (!pe_only) sql <- sub("JOIN pe_poa USING (encounter_id)", "", sql, fixed = TRUE)
-  sql
+# The engine functions are internal to the package; the spike app loads the
+# package with export_all = FALSE, so reach them through its namespace.
+.pe_ns <- function() asNamespace("patientexploring")
+
+spike_study <- function(index_codeset = "pe_i26_v1") {
+  s <- .pe_ns()$study_new()
+  s$title <- "Spike: PE admissions"
+  s$eligibility$index_codeset <- index_codeset
+  s$exposure$variable <- "admission_year"
+  s$outcome$variable <- "death_30d"
+  s$covariates <- list("age", "sex", "race", "ethnicity")
+  s
 }
 
 #' Fixed spike cohort: one row per patient
 #' @param con connection from pe_build_db()
-spike_cohort <- function(con) {
-  df <- DBI::dbGetQuery(con, spike_cohort_sql())
-  df$t0 <- as.Date(df$t0)
-  tibble::as_tibble(df)
+#' @param study a study; the default is the PE spike study
+#' @param codesets extra code sets (the bench passes an "any diagnosis" set)
+spike_cohort <- function(con, study = spike_study(), codesets = list()) {
+  ns <- .pe_ns()
+  r <- ns$build_analytic(con, study, ns$lib_load(), codesets = codesets)
+  df <- r$data
+  if (nrow(df) == 0L) {
+    return(tibble::tibble(patient_id = character(0), t0 = as.Date(character(0)), age = numeric(0),
+      sex = character(0), race_group = character(0), ethnicity = character(0),
+      los_days = numeric(0), inhospital_death = logical(0)))
+  }
+  duckdb::duckdb_register(con, "_spike_units", data.frame(unit_id = df$unit_id))
+  on.exit(duckdb::duckdb_unregister(con, "_spike_units"), add = TRUE)
+  adm <- DBI::dbGetQuery(con, "select a.encounter_id as unit_id, a.los_days,
+                                      coalesce(a.inhospital_death, false) as inhospital_death
+                               from d_admissions a join _spike_units u on u.unit_id = a.encounter_id")
+  df <- merge(df, adm, by = "unit_id")
+  tibble::tibble(
+    patient_id = df$patient_id, t0 = df$t0, age = df$age, sex = df$sex,
+    race_group = df$race, ethnicity = df$ethnicity, los_days = df$los_days,
+    inhospital_death = df$inhospital_death
+  )[order(df$patient_id), ]
 }

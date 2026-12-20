@@ -20,7 +20,8 @@ Imports:
     stats,
     tibble,
     utils,
-    tools
+    tools,
+    yaml
 Suggests:
     bslib,
     cardx,

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "app_version": "0.0.0.9000",
+  "title": "Trends in PE admissions",
+  "pathway": "association",
+  "unit": "index_admission",
+  "eligibility": {
+    "index_codeset": "pe_i26_v1",
+    "dx_position": "poa_any",
+    "include_observation": false,
+    "age_min": 18,
+    "age_max": null,
+    "exclusions": []
+  },
+  "time_zero": {
+    "anchor": "admission_date"
+  },
+  "exposure": {
+    "variable": "admission_year"
+  },
+  "outcome": {
+    "variable": "inhospital_death"
+  },
+  "covariates": [
+    "age",
+    "sex",
+    "race",
+    "insurance"
+  ],
+  "export": {
+    "suppress_small_cells": true
+  }
+}

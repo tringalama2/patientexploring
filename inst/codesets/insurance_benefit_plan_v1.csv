@@ -1,0 +1,9 @@
+label,group
+Medicare,Medicare
+MCR MA,Medicare
+Medi-Cal,Medi-Cal/Medicaid
+Medicaid,Medi-Cal/Medicaid
+PPO,Commercial
+HMO,HMO (Medi-Cal or commercial)
+Self-Pay,Self-pay/Other
+Funded,Self-pay/Other
