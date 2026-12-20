@@ -107,6 +107,19 @@ admission but carry no principal flag; "principal problem" sits mostly on Hospit
 and Problem List rows, often more than once per admission. Check 11 tests a candidate
 principal rule against the billed codes.
 
+**Fourth run, 2026-12-19.** Heights parse on all but a handful of rows (median 66 in, 5th to
+95th percentile 60 to 73 in). Check 11: every admission with a principal-problem flag has one
+on a Hospital Problem row, so lower levels were never used; that covers about 70% of
+admissions, and about 30% have no flag at all. The picked code appears among the admission's
+billed diagnosis codes about 76% of the time (89% at the 3-character category); billing rows
+carry no sequence, so this is only a loose check.
+
+**Decisions (Steve, 2026-12-19).** Default cohort = condition coded in any position and
+present on admission (POA Y, W or E); "principal diagnosis only" is the narrower option, and
+each is run as the other's sensitivity analysis. Principal diagnosis = the Hospital Problem
+row flagged principal problem (latest start if several); admissions with no flag are not in
+the principal-only cohort, and the app reports how many there are. See design spec §4.1.
+
 
 
 ## Decision
