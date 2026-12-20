@@ -181,7 +181,7 @@ All citations were checked against PubMed on 2026-12-17.
 
 ### 5.1 The study spec
 
-One JSON file per study, validated against `inst/schema/study.schema.json` (using the `jsonvalidate` package). Example for test case T3:
+One JSON file per study. `study_validate()` checks it in plain R. *Why not a JSON Schema with `jsonvalidate`:* that package needs the V8 JavaScript engine, which would have to ship inside the desktop app (milestone 2 ruling). The shipped example is `inst/studies/t1_pe_trends.json`. Example for test case T3:
 
 ```json
 {
@@ -234,7 +234,7 @@ If POA turns out sparse in Fresno data (design §4.1, open item O3), `PE_POA_MOD
 
 `compile_study(study, library) -> pe_sql` returns an ordered list of named SQL statements (`units`, `flow`, `exposure`, `outcome`, `cov_<id>`, `analytic`). It doesn't run them. *Why compile and run separately:* the SQL can be snapshot-tested as text, shown in a "show me the SQL" panel for Steve or reviewers, and saved with the export so a statistician can audit exactly what ran.
 
-Templates are SQL files in `inst/sql/derive/` with `{placeholder}` slots, filled by `glue::glue_sql()` so values are quoted safely. Code sets are passed as DuckDB tables (`codeset_<id>`, registered with `duckdb::duckdb_register()`), never pasted into the SQL as long `IN (...)` lists. Prefix matching uses `starts_with(icd10_norm, code)` joins.
+Cohort templates are in `inst/sql/study/` (`cand`, `units`, `flow`), and one template per variable is in `inst/sql/var/`. Slots are `{{placeholder}}`, filled by `glue`. Only validated values go in: code set ids must match `^[a-z][a-z0-9_]*$`, dates come from `timing_t0_bounds()`, and numbers are cast to integers. Code sets are passed as DuckDB tables (`codeset_<id>`, registered with `duckdb::duckdb_register()`), never pasted into the SQL as long `IN (...)` lists. Prefix matching uses `starts_with(icd10_norm, code)` joins.
 
 `build_analytic(con, sql) -> list(data = <tibble>, flow = <tibble step, n_units, n_patients>)` runs the statements in order and collects `s_analytic`. The flow table feeds the cohort flow diagram and the live counts on the eligibility screen.
 

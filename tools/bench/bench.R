@@ -20,10 +20,11 @@ bench_machine <- function() {
 
 # A 50,000-patient cohort for the Table 1 timing: first inpatient admission in
 # the enrollment window per patient (any diagnosis), adults, first 50,000 by
-# patient_id. Same shape as the spike cohort, just larger.
+# patient_id. Runs through the v1 study engine with an "any code" set.
 bench_cohort_50k <- function(con, n = 50000L) {
-  df <- DBI::dbGetQuery(con, paste0(spike_cohort_sql(pe_only = FALSE), sprintf(" LIMIT %d", n)))
-  tibble::as_tibble(df)
+  any_dx <- list(any_dx = data.frame(code = "", match = "prefix"))
+  df <- spike_cohort(con, spike_study("any_dx"), codesets = any_dx)
+  utils::head(df, n)
 }
 
 bench_run <- function(data_dir) {
