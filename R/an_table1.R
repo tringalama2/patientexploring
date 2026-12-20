@@ -10,12 +10,16 @@
   }
   if (kind == "continuous") {
     q <- if (all(is.na(x))) rep(NA_real_, 3) else stats::quantile(x, c(0.5, 0.25, 0.75), na.rm = TRUE, names = FALSE)
-    return(base("", sum(!is.na(x)), NA_real_, q[1], q[2], q[3]))
+    out <- base("", sum(!is.na(x)), NA_real_, q[1], q[2], q[3])
+    out$denom <- NA_real_
+    return(out)
   }
   if (kind == "binary") {
     n <- sum(x %in% TRUE)
     d <- sum(!is.na(x))
-    return(base("Yes", n, if (d) 100 * n / d else NA_real_))
+    out <- base("Yes", n, if (d) 100 * n / d else NA_real_)
+    out$denom <- as.numeric(d)
+    return(out)
   }
   NULL # categorical handled by caller (needs the overall level set)
 }
@@ -36,7 +40,7 @@
 #' @return a `pe_table1` list: `data` (variable, label, level, group, n,
 #'   pct, median, q1, q3, missing, smd), `gt` (gtsummary; NULL for an
 #'   empty cohort), `groups`,
-#'   `smd_max`
+#'   `n_by_group` (named: Overall and each group), `smd_max`
 #' @keywords internal
 an_table1 <- function(df, study, lib) {
   p <- an_prepare(df, study, lib)
@@ -57,7 +61,7 @@ an_table1 <- function(df, study, lib) {
         n <- vapply(lv, function(l) sum(xs == l), 0)
         tibble::tibble(level = lv, group = gn, n = as.numeric(n),
           pct = if (length(xs)) 100 * n / length(xs) else NA_real_,
-          median = NA_real_, q1 = NA_real_, q3 = NA_real_, missing = 0)
+          median = NA_real_, q1 = NA_real_, q3 = NA_real_, missing = 0, denom = NA_real_)
       }))
     } else {
       do.call(rbind, lapply(groups, function(gn) .t1_rows(x[idx[[gn]]], kind, gn)))
@@ -69,6 +73,7 @@ an_table1 <- function(df, study, lib) {
   data <- do.call(rbind, rows)
   structure(list(
     data = data, gt = .t1_gt(p, vars, data), groups = p$groups,
+    n_by_group = vapply(idx, sum, 0),
     smd_max = if (all(is.na(data$smd))) NA_real_ else max(data$smd, na.rm = TRUE)
   ), class = "pe_table1")
 }

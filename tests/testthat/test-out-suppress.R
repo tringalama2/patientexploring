@@ -6,7 +6,7 @@ t1d <- function(n, group = "Yes", level = LETTERS[seq_along(n)], variable = "rac
 }
 
 test_that("1 to 10 become <11 with no percentage; 0 and 11 stay", {
-  s <- out_suppress(t1d(c(0, 10, 9, 11, 50)))
+  s <- out_suppress(t1d(c(0, 10, 9, 11, 50)))  # two primary cells: no secondary needed
   expect_equal(s$n, c("0", "<11", "<11", "11", "50"))
   expect_true(is.na(s$pct[2]))
   expect_false(is.na(s$pct[1]))
@@ -14,7 +14,7 @@ test_that("1 to 10 become <11 with no percentage; 0 and 11 stay", {
 
 test_that("one suppressed cell in a column suppresses the next smallest too", {
   s <- out_suppress(t1d(c(5, 30, 40, 50)))
-  expect_equal(s$n, c("<11", "<11", "40", "50"))
+  expect_equal(s$n, c("<11", "*", "40", "50"))
   expect_true(all(is.na(s$pct[1:2])))
 })
 
@@ -37,7 +37,7 @@ test_that("a suppressed group cell can't be recovered from the Overall column", 
   s <- out_suppress(d)
   a <- s[s$level == "A", ]
   expect_equal(a$n[a$group == "No"], "<11")
-  expect_equal(a$n[a$group == "Yes"], "<11") # row secondary
+  expect_equal(a$n[a$group == "Yes"], "*") # row secondary
   expect_equal(a$n[a$group == "Overall"], "15")
 })
 

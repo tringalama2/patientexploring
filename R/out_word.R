@@ -28,8 +28,9 @@ out_word <- function(results, path, exact_counts = FALSE) {
   doc <- officer::body_add_gg(doc, out_flow(fl), width = 6.5, height = 0.8 + 0.9 * nrow(fl))
   doc <- par(doc, "Table 1. Characteristics by exposure group", "heading 2")
   doc <- flextable::body_add_flextable(doc, .ft(out_table1(results$table1, exact_counts)))
+  if (!exact_counts) doc <- par(doc, PE_SECONDARY_NOTE)
   doc <- par(doc, "Table 2. Association with the outcome", "heading 2")
-  doc <- flextable::body_add_flextable(doc, .ft(out_regression(results$model)))
+  doc <- flextable::body_add_flextable(doc, .ft(out_regression(results$model, exact_counts)))
   if (!is.null(results$model$p_trend) && !is.na(results$model$p_trend)) {
     doc <- par(doc, sprintf("p for linear trend across admission years: %s", .fmt_p(results$model$p_trend)))
   }
@@ -39,6 +40,9 @@ out_word <- function(results, path, exact_counts = FALSE) {
   notes <- results$feasibility[results$feasibility$status != "pass", ]
   doc <- par(doc, "Checks and cautions", "heading 2")
   if (nrow(notes)) for (m in notes$message) doc <- par(doc, paste("-", m)) else doc <- par(doc, "All feasibility checks passed.")
+  if (length(results$warnings)) {
+    doc <- par(doc, "- The model reported a fitting problem, so estimates may be unstable. Consider fewer covariates.")
+  }
   draft <- results$codesets$title[results$codesets$draft]
   if (length(draft)) doc <- par(doc, paste("Uses unreviewed code sets (DRAFT):", paste(draft, collapse = "; ")))
   print(doc, target = path)
@@ -65,7 +69,7 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   tabs <- list(
     table1 = out_table1(results$table1, exact_counts),
-    regression = out_regression(results$model),
+    regression = out_regression(results$model, exact_counts),
     flow = out_flow_table(results$flow, exact_counts),
     sensitivity = out_sensitivity(results$sensitivity, exact_counts),
     feasibility = results$feasibility[c("check", "status", "message")]

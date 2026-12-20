@@ -23,7 +23,7 @@ test_that("a hard feasibility failure keeps flow and Table 1 but drops the model
   expect_false(pe_feasible(r$feasibility))
   expect_null(r$model$table)
   expect_s3_class(r$table1, "pe_table1")
-  expect_equal(nrow(r$flow), 7)
+  expect_equal(nrow(r$flow), 8) # 7 eligibility steps + analysed
 })
 
 test_that("an empty cohort runs through every output without an error", {

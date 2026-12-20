@@ -2,7 +2,7 @@
 # 8). Association wording only: test-out-methods.R scans the text for a
 # banned list of causal words.
 
-.fmt_date <- function(d) format(d, "%B %-d, %Y")
+.fmt_date <- function(d) sprintf("%s %d, %s", month.name[as.integer(format(d, "%m"))], as.integer(format(d, "%d")), format(d, "%Y"))
 .fmt_list <- function(x) {
   x <- as.character(x)
   if (length(x) <= 1) return(paste(x, collapse = ""))
@@ -71,8 +71,10 @@ out_methods <- function(study, lib, results = list()) {
     covariate_sentence = if (length(covs)) sprintf("Adjusted models included %s. ", .fmt_list(cov_labels)) else
       "No adjustment variables were chosen, so adjusted and unadjusted estimates are the same. ",
     comorbidity_sentence = if (length(comorb)) {
-      sprintf("Comorbidities were identified with %s, using diagnoses present on admission to the index stay and diagnoses recorded in the %d days before admission.",
-        .fmt_list(comorb), PE_LOOKBACK_DAYS)
+      paste0(sprintf("Comorbidities were identified with %s, using secondary diagnoses on the index stay (not its principal diagnosis) and diagnoses recorded in the %d days before admission.",
+        .fmt_list(comorb), PE_LOOKBACK_DAYS),
+        if (uses("elix_")) " Elixhauser measures followed AHRQ's present-on-admission rules, which require some conditions to be present on admission and count chronic conditions regardless." else "",
+        if (uses("charlson_") || uses("hfrs_")) " For the other scores, index-stay diagnoses counted only when present on admission." else "")
     } else "",
     model_text = model_text, measure_text = measure_text,
     se_text = if (identical(study$unit, "all_admissions")) ", with standard errors clustered by patient" else "",

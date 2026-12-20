@@ -94,6 +94,7 @@
   adj <- .an_fit(f_adj, d, family, cl)
   res$table <- .an_cbind(tibble::tibble(term = p$exposure, label = ex$labels),
     .an_rows(un, ex$term, "unadj"), .an_rows(adj, ex$term, "adj"))
+  res$table$min_cell <- .an_min_cells(d, p, y, binary = !is.null(family))
   res$df_adjusted <- length(stats::coef(adj$fit)) - 1L
   res$warnings <- unique(c(un$warnings, adj$warnings))
   if (p$exposure == "admission_year") {
@@ -102,6 +103,19 @@
     res$p_trend <- unname(tr$ct["as.numeric(admission_year)", 4])
   }
   structure(res, class = "pe_model")
+}
+
+# Smallest cell behind each exposure estimate (final review, finding 1): for
+# a binary outcome the events and non-events in the level and in the
+# reference group; for LOS the size of the level and the reference group.
+# Estimates resting on a cell of 1 to 10 can be inverted to recover it, so
+# the export hides them; a 0 cell means the estimate is not finite.
+.an_min_cells <- function(d, p, y, binary) {
+  cells <- function(idx) if (binary) c(sum(d[[y]][idx]), sum(!d[[y]][idx])) else sum(idx)
+  if (p$exposure_kind == "continuous") return(min(cells(rep(TRUE, nrow(d)))))
+  lv <- levels(d$.group)
+  ref <- cells(d$.group == lv[1])
+  unname(vapply(lv[-1], function(l) min(c(ref, cells(d$.group == l))), 0))
 }
 
 .an_cbind <- function(...) tibble::as_tibble(do.call(cbind, list(...)))

@@ -22,17 +22,22 @@
 #' @param data `pe_table1$data`-shaped tibble (variable, level, group, n,
 #'   pct, median, q1, q3, missing, ...)
 #' @param max largest count to hide
-#' @return the same tibble with `n` and `missing` as character
+#' @return the same tibble with `n` and `missing` as character; "<11" marks
+#'   a small count and `PE_SECONDARY_MARK` a cell hidden to protect one
 #' @keywords internal
 out_suppress <- function(data, max = PE_SMALL_CELL_MAX) {
   n <- data$n
-  hide <- .sup_small(n, max)
+  primary <- .sup_small(n, max)
+  hide <- primary
+  # a binary row's complement (non-missing minus Yes) of 1 to 10 could be
+  # recovered by subtraction (final review, finding 3)
+  if ("denom" %in% names(data)) hide <- hide | (data$level == "Yes" & .sup_small(data$denom - n, max))
   col_block <- paste(data$variable, data$group, sep = "\r")
   # continuous rows (level "") count non-missing values: no secondary pass,
   # their small groups just lose the median
   in_groups <- data$group != "Overall" & data$level != ""
   row_block <- ifelse(in_groups, paste(data$variable, data$level, sep = "\r"), NA)
-  for (i in 1:5) {
+  repeat {
     before <- hide
     cb <- which(data$level != "")
     hide[cb] <- .sup_secondary(hide[cb], n[cb], col_block[cb])
@@ -40,7 +45,10 @@ out_suppress <- function(data, max = PE_SMALL_CELL_MAX) {
     hide[rb] <- .sup_secondary(hide[rb], n[rb], row_block[rb])
     if (identical(before, hide)) break
   }
-  data$n <- ifelse(hide, sprintf("<%d", max + 1L), format(n, trim = TRUE, scientific = FALSE))
+  # "<11" for a small count; "*" for a cell hidden only so that a small
+  # count elsewhere can't be worked out (final review, finding 2)
+  data$n <- ifelse(primary, sprintf("<%d", max + 1L), ifelse(hide, PE_SECONDARY_MARK,
+    format(n, trim = TRUE, scientific = FALSE)))
   data$pct[hide] <- NA_real_
   # a median of fewer than max + 1 patients describes too few people
   small_group <- hide & !is.na(data$median)
@@ -79,3 +87,8 @@ out_suppress_flow <- function(flow, max = PE_SMALL_CELL_MAX) {
   for (cl in c("n_units", "n_patients")) f[[cl]][.sup_small(f[[cl]], max)] <- NA
   f
 }
+
+#' Marker for a cell hidden by secondary suppression
+#' @keywords internal
+PE_SECONDARY_MARK <- "*"
+PE_SECONDARY_NOTE <- "* Hidden so that a count under 11 elsewhere in the table cannot be worked out."
