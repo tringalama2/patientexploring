@@ -29,11 +29,18 @@ study_new <- function(pathway = "association") {
 #' Check a study against the library and the timing rules
 #' @param study a `pe_study`
 #' @param lib from [lib_load()]
+#' @param extra_codesets ids of code sets supplied at run time (tests)
 #' @return a `pe_validation` list: `ok`, `errors`, `warnings` (plain language,
 #'   shown to the resident as they are)
 #' @keywords internal
-study_validate <- function(study, lib) {
+study_validate <- function(study, lib, extra_codesets = character()) {
   cs <- lib_codesets()
+  if (length(extra_codesets)) {
+    cs <- rbind(cs, tibble::tibble(
+      id = extra_codesets, title = extra_codesets, kind = "codes", file = "", version = 1L,
+      source_citation = "", draft = FALSE
+    ))
+  }
   err <- character(0)
   warn <- character(0)
   e <- study$eligibility %||% list()
