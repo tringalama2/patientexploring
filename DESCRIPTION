@@ -15,6 +15,7 @@ Imports:
     cardx,
     DBI,
     duckdb (>= 2.0.0),
+    ggplot2,
     glue,
     gtsummary,
     jsonlite,

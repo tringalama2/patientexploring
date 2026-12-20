@@ -1,0 +1,93 @@
+# Auto-written methods paragraph for pathway A (design spec 7.5; dev spec
+# 8). Association wording only: test-out-methods.R scans the text for a
+# banned list of causal words.
+
+.fmt_date <- function(d) format(d, "%B %-d, %Y")
+.fmt_list <- function(x) {
+  x <- as.character(x)
+  if (length(x) <= 1) return(paste(x, collapse = ""))
+  if (length(x) == 2) return(paste(x, collapse = " and "))
+  paste0(paste(x[-length(x)], collapse = ", "), ", and ", x[length(x)])
+}
+# A library label for use mid-sentence: units dropped, first letter lower
+# case unless the first word is a name or an acronym.
+.text_label <- function(x) {
+  x <- trimws(sub("\\s*\\([^)]*\\)\\s*$", "", x))
+  first <- sub("\\s.*", "", x)
+  keep <- first %in% c("Charlson", "Elixhauser", "Hospital", "Medicare", "Medi-Cal") || grepl("^[A-Z0-9-]{2,}$", first)
+  if (keep) x else paste0(tolower(substr(x, 1, 1)), substring(x, 2))
+}
+
+#' Write the methods paragraph for a pathway A study
+#' @param study a `pe_study`
+#' @param lib from [lib_load()]
+#' @param results optional list with `model` (a `pe_model`)
+#' @return character(1), Markdown
+#' @keywords internal
+out_methods <- function(study, lib, results = list()) {
+  cs <- lib_codesets()
+  e <- study$eligibility
+  ov <- lib[[study$outcome$variable]]
+  disch <- identical(ov$anchor %||% "t0", "discharge")
+  bounds <- timing_t0_bounds(if (disch) 0L else timing_horizon(ov))
+  h <- timing_horizon(ov)
+  idx <- cs[cs$id == e$index_codeset, ]
+  rule_main <- if (identical(e$dx_position, "principal")) "as the principal diagnosis" else "coded and present on admission"
+  rule_other <- if (identical(e$dx_position, "principal")) "coded and present on admission in any position" else "as the principal diagnosis"
+  covs <- setdiff(as.character(unlist(study$covariates)), c(study$exposure$variable, study$outcome$variable))
+  cov_labels <- vapply(covs, function(v) .text_label(lib[[v]]$label), "")
+  vars <- .study_vars(study)
+  used_cs <- intersect(.study_codesets(study, lib), cs$id)
+  drafts <- cs$title[cs$id %in% used_cs & cs$draft & cs$kind != "table"]
+  uses <- function(prefix) any(startsWith(vars, prefix))
+  comorb <- c(
+    if (uses("elix_")) "the AHRQ Elixhauser Comorbidity Software Refined for ICD-10-CM (version 2025.1)",
+    if (uses("charlson_")) "the Quan 2005 ICD-10 coding of the Charlson comorbidities",
+    if (uses("hfrs_")) "the Hospital Frailty Risk Score (Gilbert 2018)"
+  )
+  m <- results$model
+  model_text <- if (identical(ov$kind, "binary")) "logistic regression" else "linear regression of log-transformed length of stay"
+  measure_text <- if (identical(ov$kind, "binary")) "odds ratios" else "ratios of geometric means"
+  vals <- list(
+    unit_sentence = if (identical(study$unit, "all_admissions")) {
+      "The unit of analysis was the hospital admission; patients could contribute more than one admission."
+    } else {
+      "The unit of analysis was each patient's first qualifying hospital admission in the study period."
+    },
+    cohort_sentence = sprintf("We included %s with an ICD-10-CM code from the %s code set (%s, version %d) %s.",
+      if (isTRUE(e$include_observation)) "inpatient admissions and observation stays" else "inpatient admissions",
+      idx$title, idx$id, idx$version, rule_main),
+    age_sentence = sprintf("Patients were aged %d%s at admission. ", as.integer(e$age_min %||% 0L),
+      if (is.null(e$age_max)) " years or older" else sprintf(" to %d years", as.integer(e$age_max))),
+    t0_min = .fmt_date(bounds[1]), t0_max = .fmt_date(bounds[2]),
+    followup_text = if (h == 0) "follow-up through the end of the hospital stay" else
+      sprintf("at least %d days of follow-up after %s", h, if (disch) "discharge" else "admission"),
+    exclusion_sentence = if (length(unlist(e$exclusions))) {
+      sprintf(" Admissions with a present-on-admission code from %s were excluded.",
+        .fmt_list(cs$title[cs$id %in% unlist(e$exclusions)]))
+    } else "",
+    exposure_text = .text_label(lib[[study$exposure$variable]]$label),
+    outcome_text = .text_label(ov$label),
+    covariate_sentence = if (length(covs)) sprintf("Adjusted models included %s. ", .fmt_list(cov_labels)) else
+      "No adjustment variables were chosen, so adjusted and unadjusted estimates are the same. ",
+    comorbidity_sentence = if (length(comorb)) {
+      sprintf("Comorbidities were identified with %s, using diagnoses present on admission to the index stay and diagnoses recorded in the %d days before admission.",
+        .fmt_list(comorb), PE_LOOKBACK_DAYS)
+    } else "",
+    model_text = model_text, measure_text = measure_text,
+    se_text = if (identical(study$unit, "all_admissions")) ", with standard errors clustered by patient" else "",
+    missing_sentence = if (!identical(ov$kind, "binary")) "Stays with a recorded length of zero or no recorded length were left out of the model. " else
+      "Admissions with an unknown outcome were left out of the models. ",
+    trend_sentence = if (identical(study$exposure$variable, "admission_year")) "A test for linear trend entered admission year as a continuous term. " else "",
+    sensitivity_rule = rule_other,
+    draft_sentence = if (length(drafts)) sprintf("Code sets not yet reviewed by the study team: %s. ", paste(drafts, collapse = "; ")) else "",
+    r_version = paste(R.version$major, R.version$minor, sep = "."),
+    app_version = .pe_version()
+  )
+  txt <- paste(readLines(.lib_file("text", "methods", "association.md"), warn = FALSE), collapse = "\n")
+  .fill(txt, vals)
+}
+
+#' Words pathway A text must never use (dev spec 8)
+#' @keywords internal
+PE_BANNED_CAUSAL <- c("effect", "effects", "caused", "causes", "impact", "led to", "reduced", "increased the risk")

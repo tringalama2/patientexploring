@@ -23,7 +23,7 @@
   signed_off_by: null
   signed_off_date: null
 - id: elix_ahrq_v2025
-  title: Elixhauser comorbidities (AHRQ Refined for ICD-10-CM v2025.1), codes
+  title: Elixhauser comorbidities (AHRQ Refined for ICD-10-CM v2025.1)
   kind: codes
   file: elix_ahrq_v2025.csv
   version: 1
@@ -47,7 +47,7 @@
   signed_off_by: null
   signed_off_date: null
 - id: charlson_quan2005
-  title: Charlson comorbidities (Quan 2005 ICD-10), codes
+  title: Charlson comorbidities (Quan 2005 ICD-10)
   kind: codes
   file: charlson_quan2005.csv
   version: 1
@@ -68,7 +68,7 @@
   signed_off_by: null
   signed_off_date: null
 - id: hfrs_gilbert2018
-  title: Hospital Frailty Risk Score (Gilbert 2018), codes and weights
+  title: Hospital Frailty Risk Score (Gilbert 2018)
   kind: codes
   file: hfrs_gilbert2018.csv
   version: 1
