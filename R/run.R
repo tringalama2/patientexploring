@@ -35,7 +35,7 @@
 #' @param lib from [lib_load()]
 #' @return a `pe_results` list: `study`, `flow`, `table1`, `model`,
 #'   `feasibility`, `methods`, `sensitivity`, `codesets` (id, title, version,
-#'   draft), `warnings`
+#'   draft), `sql` (the compiled study, no data), `warnings`
 #' @keywords internal
 pe_run_study <- function(con, study, lib = lib_load()) {
   main <- .analyse(con, study, lib)
@@ -53,6 +53,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
     methods = out_methods(study, lib, list(model = main$model)),
     sensitivity = rbind(.sens_rows(main, "Main", rule_text(study)), .sens_rows(sens, "Sensitivity", rule_text(other))),
     codesets = cs[cs$id %in% used, c("id", "title", "version", "draft")],
+    sql = main$build$sql,
     warnings = unique(c(main$model$warnings, character(0)))
   ), class = "pe_results")
 }
