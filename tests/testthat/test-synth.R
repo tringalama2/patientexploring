@@ -42,7 +42,7 @@ test_that("every v1 column is written, and planted quirks are present", {
   expect_setequal(hdr("encounters.csv"), dict$column[dict$table == "encounters"])
   expect_setequal(hdr("patients.csv"), dict$column[dict$table == "patients"])
   expect_gt(m$n_bad_encounterdate, 0)
-  expect_gt(m$n_pe_index_admissions_in_window, 0)
+  expect_gt(m$n_pe_index_poa_in_window, 0)
   expect_gt(m$sf_rows$patients, 0)
   race <- readr::read_csv(file.path(d, "patient_race.csv"), col_types = readr::cols(.default = "c"))
   expect_true(any(grepl(",", race$patient_race_derived)))
@@ -57,4 +57,21 @@ test_that("the committed tiny dataset matches the generator", {
   expect_equal(m$n_patients, 2000)
   sizes <- file.size(list.files(tiny, full.names = TRUE))
   expect_lt(sum(sizes), 5 * 1024^2)
+})
+
+test_that("synthetic diagnoses use the real Fresno spellings and types", {
+  d <- pe_test_dir()
+  dx <- utils::read.csv(file.path(d, "diagnoses1of2.csv"), colClasses = "character")
+  expect_true(all(dx$diagnosis_hospital_diagnosis %in% c("Yes", "No")))
+  expect_setequal(
+    unique(dx$diagnosis_type[dx$diagnoses_encounter_is_inpatient == "Inpatient"]),
+    c("Hospital Problem", "Billing Diagnosis")
+  )
+  expect_true("Exempt from POA reporting" %in% dx$diagnosis_present_on_admission)
+  enc <- utils::read.csv(file.path(d, "encounters.csv"), colClasses = "character")
+  expect_true(all(enc$is_inpatient_admission %in% c("0", "1")))
+  m <- pe_test_manifest()
+  expect_equal(m$generator_version, 2L)
+  expect_gt(m$n_pe_index_poa_in_window, m$n_pe_index_principal_in_window)
+  expect_lt(m$n_admissions_with_principal, m$n_admissions_fresno)
 })

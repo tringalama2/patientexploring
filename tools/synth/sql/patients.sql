@@ -19,7 +19,7 @@ SELECT
   pick(p, 'smk', ['Never', 'Former', 'Current Every Day', 'Unknown'])
     AS patient_smoking_status,
   CASE WHEN u(p, 'dead') < 0.03 THEN 'Deceased' ELSE 'Alive' END AS patient_status,
-  yn(u(p, 'race_multi') < 0.03) AS patient_is_multiracial,
+  b01(u(p, 'race_multi') < 0.03) AS patient_is_multiracial,
   'PCP' || (hash(p, {{seed}}, 'pcp') % 500)::VARCHAR AS patient_primary_care_providerkey,
   pat_source(p) AS data_source
 FROM range({{n_patients}}) t(p)

@@ -1,38 +1,64 @@
--- DIAGNOSES: {{k_dx}} per encounter. Slot 0 is the visit primary diagnosis; on an
--- inpatient admission it is also the hospital principal problem.
--- Planted PE cohort: slot 0 of a PE admission is I26.x, flagged hospital
--- diagnosis + principal problem + present on admission.
--- Quirk: ~1% of diagnosis_start_date values are the 1899-12-31 sentinel.
+-- DIAGNOSES: {{k_dx}} per encounter, shaped like the real Fresno export (spike
+-- Task 8, runs 1-4).
+-- Inpatient admission: slot 0 is a Hospital Problem row (no POA), flagged
+-- principal problem on ~70% of admissions (enc_princ); the other slots are
+-- Billing Diagnosis rows carrying the POA labels the real export uses.
+-- Outpatient encounters: Encounter Diagnosis or Problem List rows, no POA.
+-- Planted PE admission: slot 0 and slot 1 both I26.x; slot 1 billed with
+-- POA Yes, or No on hospital-acquired PE (enc_pe_hac, never principal).
+-- Secondary PE (enc_pe2): slot 2 billed I26.99 POA Yes.
+-- Repeated principal (enc_princ2): slot 2 is a second flagged Hospital
+-- Problem starting one day later.
+-- Quirk: ~1% of Billing/outpatient diagnosis_start_date values are the
+-- 1899-12-31 sentinel.
+WITH d AS (
+  SELECT r, r // {{k_dx}} AS e, r % {{k_dx}} AS s FROM range({{n_patients}} * {{k_enc}} * {{k_dx}}) t(r)
+), x AS (
+  SELECT r, e, s, enc_inpt(e) AS inpt,
+    CASE
+      WHEN NOT enc_inpt(e) THEN pick(r, 'otype', ['Encounter Diagnosis', 'Problem List'])
+      WHEN s = 0 OR (s = 2 AND enc_princ2(e)) THEN 'Hospital Problem'
+      ELSE 'Billing Diagnosis'
+    END AS dtype,
+    CASE
+      WHEN enc_pe(e) AND s IN (0, 1) THEN pick(e, 'pe', ['I26.99', 'I26.09', 'I26.92', 'I26.99'])
+      WHEN enc_pe2(e) AND s = 2 THEN 'I26.99'
+      ELSE pick(r, 'dx', ['I10', 'E11.9', 'J18.9', 'N17.9', 'I50.9', 'J44.1',
+                          'A41.9', 'K70.30', 'N39.0', 'E78.5', 'F17.210',
+                          'I48.91', 'Z79.01', 'K74.60', 'D64.9', 'R07.9'])
+    END AS code,
+    enc_inpt(e) AND ((s = 0 AND enc_princ(e)) OR (s = 2 AND enc_princ2(e))) AS princ
+  FROM d
+)
 SELECT
   r AS rid,
   'D' || r::VARCHAR AS diagnosis_id,
   'DK' || r::VARCHAR AS diagnosis_key,
   'DE' || r::VARCHAR AS diagnosis_event_key,
-  pat_id(enc_pat(r // {{k_dx}})) AS patient_id,
-  enc_id(r // {{k_dx}}) AS diagnoses_encounter_id,
-  yn(enc_inpt(r // {{k_dx}})) AS diagnoses_encounter_is_inpatient,
-  CASE WHEN enc_inpt(r // {{k_dx}}) THEN 'Hospital Encounter' ELSE 'Office Visit' END
-    AS diagnoses_encounter_type,
+  pat_id(enc_pat(e)) AS patient_id,
+  enc_id(e) AS diagnoses_encounter_id,
+  in_out(inpt) AS diagnoses_encounter_is_inpatient,
+  CASE WHEN inpt THEN 'Hospital Encounter' ELSE 'Office Visit' END AS diagnoses_encounter_type,
   'Encounter Diagnosis' AS diagnosis_event_type,
-  age_at(enc_pat(r // {{k_dx}}), enc_date(r // {{k_dx}}))::VARCHAR AS diagnosis_age,
-  CASE WHEN u(r, 'sentinel') < 0.01 THEN '1899-12-31'
-       ELSE iso(enc_date(r // {{k_dx}})) END AS diagnosis_start_date,
-  year(enc_date(r // {{k_dx}}))::VARCHAR AS diagnosis_year,
-  CASE WHEN r % {{k_dx}} = 0 AND enc_pe(r // {{k_dx}})
-       THEN pick(r, 'pe', ['I26.99', 'I26.09', 'I26.92', 'I26.99'])
-       ELSE pick(r, 'dx', ['I10', 'E11.9', 'J18.9', 'N17.9', 'I50.9', 'J44.1',
-                           'A41.9', 'K70.30', 'N39.0', 'E78.5', 'F17.210',
-                           'I48.91', 'Z79.01', 'K74.60', 'D64.9', 'R07.9'])
-  END AS icd10_code,
-  yn(enc_inpt(r // {{k_dx}})) AS diagnosis_hospital_diagnosis,
-  yn(enc_inpt(r // {{k_dx}}) AND r % {{k_dx}} = 0) AS principal_problem_diagnosis,
-  yn(r % {{k_dx}} = 0) AS visit_primary_diagnosis,
-  CASE WHEN enc_inpt(r // {{k_dx}}) THEN
-    CASE WHEN r % {{k_dx}} = 0 THEN 'Y' ELSE pick(r, 'poa', ['Y', 'Y', 'N', 'U']) END
+  age_at(enc_pat(e), enc_date(e))::VARCHAR AS diagnosis_age,
+  CASE WHEN dtype = 'Hospital Problem' AND s = 2 THEN iso(enc_date(e) + 1)
+       WHEN dtype = 'Hospital Problem' THEN iso(enc_date(e))
+       WHEN u(r, 'sentinel') < 0.01 THEN '1899-12-31'
+       ELSE iso(enc_date(e)) END AS diagnosis_start_date,
+  year(enc_date(e))::VARCHAR AS diagnosis_year,
+  code AS icd10_code,
+  yesno(inpt) AS diagnosis_hospital_diagnosis,
+  yesno(princ) AS principal_problem_diagnosis,
+  yesno(s = 0) AS visit_primary_diagnosis,
+  CASE WHEN dtype <> 'Billing Diagnosis' THEN NULL
+       WHEN enc_pe(e) AND s = 1 THEN CASE WHEN enc_pe_hac(e) THEN 'No' ELSE 'Yes' END
+       WHEN enc_pe2(e) AND s = 2 THEN 'Yes'
+       ELSE pick(r, 'poa', ['Yes', 'Yes', 'Yes', 'No', 'Unknown', 'Clinically Undetermined',
+                            'Exempt from POA reporting', '*Not Applicable'])
   END AS diagnosis_present_on_admission,
-  yn(u(r, 'chronic') < 0.3) AS diagnosis_chronic,
-  yn(u(r, 'eddx') < 0.05) AS diagnosis_emergency_department_diagnosis,
+  yesno(u(r, 'chronic') < 0.3) AS diagnosis_chronic,
+  yesno(u(r, 'eddx') < 0.05) AS diagnosis_emergency_department_diagnosis,
   'Active' AS diagnosis_status,
-  pick(r, 'dtype', ['Encounter', 'Problem List', 'Billing']) AS diagnosis_type,
-  pat_source(enc_pat(r // {{k_dx}})) AS data_source
-FROM range({{n_patients}} * {{k_enc}} * {{k_dx}}) t(r)
+  dtype AS diagnosis_type,
+  pat_source(enc_pat(e)) AS data_source
+FROM x

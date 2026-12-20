@@ -21,7 +21,7 @@ synth_sizes <- c(tiny = 2000L, medium = 50000L, full = 714000L)
 # a cohort to test against. Medium and full use "full".
 synth_profiles <- list(
   full = list(k_enc = 5L, k_dx = 3L, k_lab = 8L, k_med = 4L, k_proc = 2L, k_cov = 2L, k_vit = 2L, pe_rate = 0.015),
-  light = list(k_enc = 2L, k_dx = 2L, k_lab = 3L, k_med = 2L, k_proc = 1L, k_cov = 1L, k_vit = 1L, pe_rate = 0.15)
+  light = list(k_enc = 2L, k_dx = 3L, k_lab = 2L, k_med = 2L, k_proc = 1L, k_cov = 1L, k_vit = 1L, pe_rate = 0.15)
 )
 
 # Find the repo root: $PE_REPO_ROOT, else the script's own location (Rscript),
@@ -199,22 +199,32 @@ synth_generate <- function(out_dir, n_patients, seed = 42L, sf_fraction = 0.05,
      WHERE enc_bad_date(e) AND NOT pat_is_sf(enc_pat(e))",
     n_patients, prof$k_enc
   ))
-  # Spike cohort rule (spike plan Task 4), computed straight from the
-  # generating macros: Fresno patients, first PE admission with a valid date
-  # whose T0 is in [PE_ENROLL_START, PE_DATA_END - 30], age >= 18 at T0.
-  n_pe <- q1(sprintf(
-    "WITH q AS (
-       SELECT enc_pat(e) AS p, enc_date(e) AS d
-       FROM range(%d * %d) t(e)
-       WHERE enc_pe(e) AND NOT enc_bad_date(e) AND NOT pat_is_sf(enc_pat(e))
-         AND enc_date(e) BETWEEN DATE '%s' AND DATE '%s'
-     ), firsts AS (SELECT p, min(d) AS d FROM q GROUP BY p)
-     SELECT count(*) FROM firsts WHERE age_at(p, d) >= 18",
-    n_patients, prof$k_enc, format(k$PE_ENROLL_START), format(k$PE_DATA_END - 30)
-  ))
+  # Admission and PE cohort counts, computed straight from the generating
+  # macros (never by running the loader). Admissions: Fresno inpatient
+  # encounters with a valid date. PE cohorts (design 4.1): first admission per
+  # patient with T0 in [PE_ENROLL_START, PE_DATA_END - 30] and I26 present on
+  # admission in any position ("poa") or as the principal diagnosis
+  # ("principal"), age >= 18 at T0.
+  adm <- sprintf(
+    "FROM range(%d * %d) t(e) WHERE enc_inpt(e) AND NOT enc_bad_date(e) AND NOT pat_is_sf(enc_pat(e))",
+    n_patients, prof$k_enc
+  )
+  n_adm <- q1(paste("SELECT count(*)", adm))
+  n_adm_princ <- q1(paste("SELECT count(*)", adm, "AND enc_princ(e)"))
+  pe_index <- function(cond) {
+    q1(sprintf(
+      "WITH q AS (SELECT enc_pat(e) AS p, enc_date(e) AS d %s AND (%s)
+                    AND enc_date(e) BETWEEN DATE '%s' AND DATE '%s'),
+            firsts AS (SELECT p, min(d) AS d FROM q GROUP BY p)
+       SELECT count(*) FROM firsts WHERE age_at(p, d) >= 18",
+      adm, cond, format(k$PE_ENROLL_START), format(k$PE_DATA_END - 30)
+    ))
+  }
+  n_pe_poa <- pe_index("(enc_pe(e) AND NOT enc_pe_hac(e)) OR enc_pe2(e)")
+  n_pe_princ <- pe_index("enc_pe(e) AND enc_princ(e)")
 
   manifest <- list(
-    generator_version = 1L,
+    generator_version = 2L,
     seed = as.integer(seed),
     n_patients = as.integer(n_patients),
     profile = profile,
@@ -224,7 +234,10 @@ synth_generate <- function(out_dir, n_patients, seed = 42L, sf_fraction = 0.05,
     rows = rows,
     sf_rows = sf_rows,
     n_bad_encounterdate = n_bad,
-    n_pe_index_admissions_in_window = n_pe,
+    n_admissions_fresno = n_adm,
+    n_admissions_with_principal = n_adm_princ,
+    n_pe_index_poa_in_window = n_pe_poa,
+    n_pe_index_principal_in_window = n_pe_princ,
     files = as.list(files)
   )
   jsonlite::write_json(manifest, file.path(out_dir, "manifest.json"),
