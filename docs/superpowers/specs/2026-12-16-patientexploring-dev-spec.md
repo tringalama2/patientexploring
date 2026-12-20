@@ -129,14 +129,17 @@ DuckDB session settings at connect (`db_connect()`): `memory_limit` = 60% of phy
 |---|---|---|
 | `std_patients`, `std_patient_race`, `std_encounters`, `std_diagnoses`, `std_billing`, `std_procedure_orders`, `std_coverage`, `std_medication_orders`, `std_lab`, `std_vitals` | as exported, Fresno rows only | loader, once |
 | `_meta_load`, `_load_issues` | one row per file / per column issue | loader |
-| `d_admissions` | one row per inpatient admission (`is_inpatient_admission`, plus observation if chosen), with `t0 = encounterdate`, discharge date, LOS, in-hospital death, principal-diagnosis codes | loader, once (derived but study-independent) |
+| `d_admissions` | one row per inpatient admission (`is_inpatient_admission`) or observation stay (`is_observation`, flagged), with `t0 = encounterdate`, discharge date, age at T0, admission year, LOS (fractional days where present), discharge disposition, in-hospital death, DRG, and the principal diagnosis (section 4.3) | loader, once (derived but study-independent): `inst/sql/derive/admissions.sql` |
+| `d_admission_dx` | one row per admission and ICD-10 code, with `poa_present` (any row of the code has POA Y, W or E), `poa_no` (any row has N or U) and `is_principal` | loader, once: `inst/sql/derive/admission_dx.sql` |
 | `s_*` (temporary) | per study: `s_units`, `s_flow`, `s_exposure`, `s_outcome`, `s_cov_<id>`, `s_analytic` | study engine, each run |
 
 `s_*` tables are `TEMP` tables, so they vanish when the connection closes. Nothing study-specific persists in the database file.
 
 ### 4.3 Principal diagnosis (design §4.1)
 
-`d_admissions.principal_dx` uses the Fresno rule as SQL in `inst/sql/derive/principal_dx.sql`: rows on the encounter with `diagnosis_hospital_diagnosis AND principal_problem_diagnosis`; if none, rows with `visit_primary_diagnosis`. The table also stores `principal_dx_rule_used` (`principal_problem`, `visit_primary`, or `none`) and `n_principal` per admission. The spike's real-data check (spike plan Task 8) reports how often each branch fires. If the rule fails that check, only this one SQL file changes.
+The rule signed off by Steve on 2026-12-19 after spike Task 8 (design §4.1): `d_admissions.principal_dx` is the admission's `std_diagnoses` row with `diagnosis_type = 'Hospital Problem'` and `principal_problem_diagnosis`; if there are several, the one with the latest `diagnosis_start_date`, ties broken by the smallest code. `n_principal_rows` counts the flagged Hospital Problem rows. Admissions with no such row (about 30% on the real export) have no principal diagnosis and are left out of "principal only" cohorts, which report how many were left out. The original rule (hospital diagnosis + principal problem, fallback visit primary) failed on the real export and is retired. The rule lives in one SQL file, `inst/sql/derive/admissions.sql`.
+
+The default cohort rule ("coded and present on admission in any position") reads `d_admission_dx.poa_present`, where POA codes Y, W and E count (`PE_POA_PRESENT`).
 
 ### 4.4 Constants (`R/const.R`)
 

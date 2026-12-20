@@ -56,13 +56,27 @@ PE_POA_CODES <- c(
   "EXEMPT FROM POA REPORTING" = "E", "1" = "E"
 )
 
+# POA codes that count as present on admission: Y (yes), W (clinically
+# undetermined) and E (exempt from POA reporting). N (no) and U
+# (documentation insufficient) do not. Source: design spec 4.1 (Steve,
+# 2026-12-19); ICD-10-CM Official Guidelines for Coding and Reporting,
+# Appendix I (POA reporting guidelines).
+PE_POA_PRESENT <- c("Y", "W", "E")
+PE_POA_NOT_PRESENT <- c("N", "U")
+
+# Discharge dispositions that mean in-hospital death, compared after trim +
+# upper case. Source: synthetic export ("Expired") and design spec 4
+# ("Deceased"); the real Fresno spelling is confirmed by fresno_checks
+# check 13 (v1 milestone 1).
+PE_DEATH_DISPOSITIONS <- c("EXPIRED", "DECEASED")
+
 # A CSV belongs to the dictionary table whose columns cover at least this
 # share of the file's header (dev spec 4.1 step 2).
 PE_MIN_HEADER_MATCH <- 0.8
 
 # Bump whenever the std_* layout or load rules change: a cached pedb.duckdb
 # built under another version is rebuilt on open (dev spec 4.1 step 6).
-PE_SCHEMA_VERSION <- 5L
+PE_SCHEMA_VERSION <- 6L
 
 # Study defaults (dev spec 4.4/4.5). Not used by the spike yet.
 PE_LOOKBACK_DAYS <- 365L
