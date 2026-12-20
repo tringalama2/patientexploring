@@ -1,0 +1,99 @@
+# Variable library (dev spec 6.1). Each entry is data: adding a variable means
+# adding an entry here and, if needed, a template in inst/sql/var/ and a code
+# set in inst/codesets/. lib_load() checks every entry against the timing
+# rules (R/timing.R) when the app starts.
+#
+# window: at_t0 (known at admission), index_stay (admission to discharge),
+# or {start, end} in days relative to T0.
+#
+# Comorbidity flags (dx_flag_baseline), Elixhauser, Charlson and the
+# Hospital Frailty Risk Score come in milestone 3 with their code sets.
+
+- id: age
+  label: Age (years)
+  kind: continuous
+  roles: [covariate, exposure_a]
+  window: at_t0
+  template: demo_age
+  caveat: "Ages over 89 are recorded as 90 in PEDB."
+  version: 1
+- id: sex
+  label: Sex
+  kind: categorical
+  roles: [covariate, exposure_a]
+  window: at_t0
+  template: demo_sex
+  version: 1
+- id: race
+  label: Race
+  kind: categorical
+  roles: [covariate, exposure_a]
+  window: at_t0
+  template: demo_race
+  caveat: "Patients with more than one race are grouped as Multiracial."
+  version: 1
+- id: ethnicity
+  label: Ethnicity
+  kind: categorical
+  roles: [covariate, exposure_a]
+  window: at_t0
+  template: demo_ethnicity
+  version: 1
+- id: insurance
+  label: Insurance
+  kind: categorical
+  roles: [covariate, exposure_a]
+  window: at_t0
+  template: insurance_group
+  params: {codeset: insurance_benefit_plan_v1}
+  caveat: "From the benefit plan type on the admission, or the latest one in the year before. HMO mixes Medi-Cal managed care and commercial plans."
+  version: 1
+- id: admission_year
+  label: Admission year
+  kind: categorical
+  roles: [covariate, exposure_a]
+  window: at_t0
+  template: admission_year
+  caveat: "PEDB shifts dates by up to a year, so admission year can be off by one."
+  version: 1
+- id: inhospital_death
+  label: In-hospital death
+  kind: binary
+  roles: [outcome]
+  window: index_stay
+  template: inhospital_death
+  version: 1
+- id: los
+  label: Length of stay (days)
+  kind: continuous
+  roles: [outcome]
+  window: index_stay
+  template: los
+  version: 1
+- id: death_30d
+  label: Death within 30 days
+  kind: binary
+  roles: [outcome]
+  window: {start: 1, end: 30}
+  template: death_within
+  params: {days: 30}
+  caveat: "Deaths are those recorded in CHS Epic; deaths after discharge may be missed."
+  version: 1
+- id: death_90d
+  label: Death within 90 days
+  kind: binary
+  roles: [outcome]
+  window: {start: 1, end: 90}
+  template: death_within
+  params: {days: 90}
+  caveat: "Deaths are those recorded in CHS Epic; deaths after discharge may be missed."
+  version: 1
+- id: readmit_30d
+  label: Readmission within 30 days of discharge
+  kind: binary
+  roles: [outcome]
+  window: {start: 1, end: 30}
+  template: readmit_within
+  params: {days: 30}
+  caveat: "Only readmissions to CHS hospitals are counted."
+  version: 1

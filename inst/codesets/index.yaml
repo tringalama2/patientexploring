@@ -1,0 +1,24 @@
+# Code sets and label mappings shipped with the app (dev spec 6.2).
+# A set with no signed_off_by is DRAFT: it loads, the app labels it DRAFT,
+# and every export that uses it says so. Steve signs off by filling in
+# signed_off_by and signed_off_date in a pull request.
+- id: pe_i26_v1
+  title: Pulmonary embolism (ICD-10-CM I26)
+  kind: codes
+  file: pe_i26_v1.csv
+  version: 1
+  source_citation: "ICD-10-CM FY2025, category I26 (Pulmonary embolism)"
+  signed_off_by: null
+  signed_off_date: null
+- id: insurance_benefit_plan_v1
+  title: Insurance groups from benefit plan product type
+  kind: mapping
+  file: insurance_benefit_plan_v1.csv
+  version: 1
+  source_citation: >-
+    Fresno export check 18 (2026-12-19): financial class is almost always
+    unspecified, benefit plan product type is not. Groups from design spec 6.
+    HMO is its own group because it likely mixes Medi-Cal managed care
+    (CalViva, Anthem Medi-Cal) with commercial HMOs (Steve, 2026-12-19).
+  signed_off_by: null
+  signed_off_date: null

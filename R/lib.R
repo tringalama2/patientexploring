@@ -1,0 +1,102 @@
+# Variable library and code sets (dev spec 6). Both are data files under
+# inst/; this file loads and checks them.
+
+.lib_file <- function(...) system.file(..., package = "patientexploring", mustWork = TRUE)
+.lib_id_ok <- function(x) is.character(x) && length(x) == 1L && grepl("^[a-z][a-z0-9_]*$", x)
+
+#' Code sets and mappings shipped with the app
+#' @return a tibble: `id`, `title`, `kind`, `version`, `source_citation`,
+#'   `draft` (no sign-off yet)
+#' @keywords internal
+lib_codesets <- function() {
+  idx <- yaml::read_yaml(.lib_file("codesets", "index.yaml"))
+  tibble::tibble(
+    id = vapply(idx, `[[`, "", "id"),
+    title = vapply(idx, `[[`, "", "title"),
+    kind = vapply(idx, `[[`, "", "kind"),
+    file = vapply(idx, `[[`, "", "file"),
+    version = vapply(idx, function(e) as.integer(e$version), 0L),
+    source_citation = vapply(idx, function(e) trimws(e$source_citation), ""),
+    draft = vapply(idx, function(e) is.null(e$signed_off_by), TRUE)
+  )
+}
+
+#' Read one code set or mapping
+#' @param id code set id
+#' @return a data.frame (codes: `code, code_type, match, description`;
+#'   mappings: `label, group`)
+#' @keywords internal
+lib_codeset <- function(id) {
+  cs <- lib_codesets()
+  i <- match(id, cs$id)
+  if (is.na(i)) stop("unknown code set: ", id)
+  utils::read.csv(.lib_file("codesets", cs$file[i]), colClasses = "character", strip.white = TRUE)
+}
+
+#' Load and check the variable library
+#' @return a named list of library entries (class `pe_library`)
+#' @keywords internal
+lib_load <- function() {
+  raw <- yaml::read_yaml(.lib_file("library", "variables.yaml"))
+  lib <- lapply(raw, function(e) {
+    e$roles <- as.character(unlist(e$roles))
+    e$params <- e$params %||% list()
+    if (!is.null(e$params$days)) e$params$days <- as.integer(e$params$days)
+    if (is.list(e$window)) e$window <- lapply(e$window, as.integer)
+    e$version <- as.integer(e$version)
+    e
+  })
+  names(lib) <- vapply(lib, function(e) e$id %||% "", "")
+  .lib_validate(structure(lib, class = "pe_library"))
+}
+
+# Every problem is collected, then reported together (dev spec 6.1: a bad
+# entry stops the app in development and fails CI).
+.lib_validate <- function(lib) {
+  cs <- lib_codesets()
+  tdir <- system.file("sql", "var", package = "patientexploring")
+  probs <- character(0)
+  ids <- names(lib)
+  if (anyDuplicated(ids)) probs <- c(probs, paste("duplicate ids:", toString(ids[duplicated(ids)])))
+  for (e in lib) {
+    id <- e$id %||% "(no id)"
+    if (!.lib_id_ok(id)) probs <- c(probs, sprintf("%s: id must be lower case letters, digits, _", id))
+    if (!(e$kind %||% "") %in% c("binary", "continuous", "categorical")) {
+      probs <- c(probs, sprintf("%s: unknown kind", id))
+    }
+    if (!file.exists(file.path(tdir, paste0(e$template %||% "", ".sql")))) {
+      probs <- c(probs, sprintf("%s: template %s not found", id, e$template %||% ""))
+    }
+    if (!is.null(e$params$codeset) && !e$params$codeset %in% cs$id) {
+      probs <- c(probs, sprintf("%s: code set %s not found", id, e$params$codeset))
+    }
+    for (r in e$roles) {
+      why <- tryCatch(timing_check(e, r), error = function(err) "unknown role or window")
+      if (!is.null(why)) probs <- c(probs, sprintf("%s (%s): %s", id, r, why))
+    }
+  }
+  if (length(probs)) stop("variable library problems:\n", paste("-", probs, collapse = "\n"), call. = FALSE)
+  lib
+}
+
+#' Library variables offered for a role, with why any is not allowed
+#' @param lib from [lib_load()]
+#' @param role `"covariate"`, `"exposure_a"` or `"outcome"`
+#' @param lookback covariate lookback in days
+#' @return a tibble: `id`, `label`, `allowed`, `reason`, `draft`
+#' @keywords internal
+lib_choices <- function(lib, role, lookback = PE_LOOKBACK_DAYS) {
+  cs <- lib_codesets()
+  es <- Filter(function(e) role %in% e$roles, lib)
+  reason <- vapply(es, function(e) timing_check(e, role, lookback) %||% NA_character_, "")
+  draft <- vapply(es, function(e) {
+    !is.null(e$params$codeset) && isTRUE(cs$draft[cs$id == e$params$codeset])
+  }, TRUE)
+  tibble::tibble(
+    id = unname(vapply(es, `[[`, "", "id")),
+    label = unname(vapply(es, `[[`, "", "label")),
+    allowed = unname(is.na(reason)),
+    reason = unname(reason),
+    draft = unname(draft)
+  )
+}
