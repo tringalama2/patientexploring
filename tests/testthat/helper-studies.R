@@ -56,3 +56,17 @@ local_draft_codesets <- function(ids = c("pe_i26_v1", "insurance_benefit_plan_v1
     .env = env
   )
 }
+
+# shiny::testServer, quieting one environment-only warning: a shiny built from
+# source here keeps srcrefs, and shiny's stack-trace pruning then re-reads its
+# own UTF-8 source comments in the C locale it assumes for them.
+pe_test_server <- function(app, expr, ...) {
+  call <- substitute(shiny::testServer(app, expr, ...))
+  env <- parent.frame()
+  withCallingHandlers(
+    eval(call, env),
+    warning = function(w) {
+      if (grepl("cannot be translated from 'ANSI_X3.4-1968'", conditionMessage(w), fixed = TRUE)) invokeRestart("muffleWarning")
+    }
+  )
+}

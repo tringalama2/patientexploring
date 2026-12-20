@@ -1,0 +1,7 @@
+# One-line help for every input in the app (dev spec 10). Steve reviews this
+# wording; changing it needs no R code. Keep each entry to plain language.
+app.title: "PatientExploring"
+app.next: "Go to the next step."
+app.back: "Go back a step. Nothing you chose is lost."
+app.locked: "This step opens once the steps before it are done."
+load.folder: "Choose the folder that holds your PatientExploreR CSV files. The app keeps its own working files in a hidden .patientexploring folder inside it and never changes your CSVs."
