@@ -85,11 +85,39 @@ app_ui <- function() {
   )
 }
 
+.app_log <- function(state) {
+  d <- shiny::isolate(state$data_dir)
+  if (is.null(d) || !dir.exists(d)) return(NULL)
+  file.path(pe_paths(d)$logs, "app.log")
+}
+
+# Use the package source when the app runs from the repo (development), the
+# installed package otherwise (packaged app). Workers need to know which.
+.app_pkg_root <- function() {
+  if (requireNamespace("pkgload", quietly = TRUE) && pkgload::is_dev_package("patientexploring")) {
+    return(pkgload::pkg_path(system.file(package = "patientexploring")))
+  }
+  ""
+}
+
+# The packaged app's launcher adds its bundled library with an in-process
+# .libPaths() call, which a mirai worker (a new Rscript) does not inherit, and
+# a worker started inside the repo would run the repo's .Rprofile (renv) and
+# lose the library paths. Exporting the paths and pointing the user startup
+# files at a file that doesn't exist gives the worker exactly the app's
+# library paths (spike PRs 3 and 5).
+.app_share_libpaths <- function() {
+  lp <- paste(.libPaths(), collapse = .Platform$path.sep)
+  no_file <- file.path(tempdir(), "no-startup-file")
+  Sys.setenv(R_LIBS = lp, R_LIBS_USER = lp, R_LIBS_SITE = lp, R_PROFILE_USER = no_file, R_ENVIRON_USER = no_file)
+  invisible(lp)
+}
+
 #' The app's shared state
 #' @keywords internal
 app_state <- function(data_dir = NULL) {
   shiny::reactiveValues(
-    data_dir = data_dir, summary = NULL, study = study_new(), count = NULL,
+    data_dir = data_dir, summary = NULL, con = NULL, study = study_new(), count = NULL,
     results = NULL, notes = character(0), step = "load"
   )
 }
@@ -154,6 +182,11 @@ app_server <- function(data_dir = NULL) {
 pe_app <- function(data_dir = NULL, launch.browser = TRUE) {
   old <- options(.app_options())
   on.exit(options(old), add = TRUE)
+  if (!mirai::daemons_set()) {
+    .app_share_libpaths()
+    mirai::daemons(1)
+    on.exit(mirai::daemons(0), add = TRUE)
+  }
   app <- shiny::shinyApp(app_ui(), app_server(data_dir))
   shiny::runApp(app, host = "127.0.0.1", launch.browser = launch.browser)
 }
