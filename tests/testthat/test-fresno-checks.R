@@ -2,7 +2,7 @@ source(file.path(pe_repo_root(), "tools", "validate", "fresno_checks.R"), local 
 
 test_that("Fresno checks run on synthetic data and return aggregates only", {
   res <- fresno_checks(pe_test_con(), pe_test_dir())
-  expect_length(res, 17 + 2) # check 4 and check 8 have two tables each
+  expect_length(res, 18 + 2 + 2) # check 18 has three tables # check 4 and check 8 have two tables each
   expect_true(nrow(res$principal_dx_candidate) > 0)
   # the synthetic set has unparseable encounter dates; their shapes are listed
   expect_true("encounterdate" %in% res$failed_value_shapes$column_name)
@@ -51,4 +51,14 @@ test_that("rare or long labels are folded", {
   out <- .fc_labels(df)
   expect_equal(out$label, c("Home", "Expired", "(empty)", "(other labels, each rare or long)"))
   expect_equal(out$admissions, c("500", "50", "20", "43"))
+})
+
+test_that("check 18 shows where a specified insurance class can be found", {
+  res <- fresno_checks(pe_test_con(), pe_test_dir())
+  ins <- res$insurance_sources
+  expect_equal(nrow(ins), 4)
+  expect_equal(ins$value[1], .fc_small(80))
+  expect_s3_class(res$financial_classes_lookback, "tbl_df")
+  expect_s3_class(res$benefit_plan_types, "tbl_df")
+  expect_false("*Unspecified" %in% res$financial_classes_lookback$label)
 })

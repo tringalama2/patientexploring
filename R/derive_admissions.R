@@ -12,6 +12,7 @@
 derive_admissions <- function(con) {
   vals <- list(
     death = .sql_in(PE_DEATH_DISPOSITIONS),
+    death_unknown = .sql_in(PE_DISPOSITION_UNKNOWN),
     poa_present = .sql_in(PE_POA_PRESENT),
     poa_not_present = .sql_in(PE_POA_NOT_PRESENT)
   )

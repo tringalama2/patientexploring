@@ -28,6 +28,8 @@
 #  15 encounter rows per hospital admission id
 #  16 admissions summary (principal, LOS source, death)
 #  17 PE (I26) cohort sizes under both cohort rules
+#  18 where a specified insurance class can be found (check 14 showed almost
+#     every admission's own coverage row is "*Unspecified")
 
 .fc_small <- function(n) {
   out <- format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
@@ -397,6 +399,50 @@ fresno_checks <- function(con, data_dir = NULL) {
     ),
     value = .fc_small(c(pe$n_poa, pe$n_princ, pe$n_noflag))
   )
+
+  # 18. Insurance: check 14 on the real export (2026-12-19) found almost every
+  # admission's own coverage row "*Unspecified". Where else is a specified
+  # financial class? Decides how milestone 2 builds the insurance variable:
+  # the admission's own row, or the patient's latest specified row in the
+  # 365 days up to T0 (the covariate lookback, dev spec 4.5).
+  unspec <- "upper(trim(coalesce(c.coverage_financial_class, ''))) IN ('', '*UNSPECIFIED', 'UNSPECIFIED')"
+  cov_cte <- sprintf("cov AS (
+    SELECT a.encounter_id, c.coverage_financial_class AS fc,
+           c.coverage_encounter_id = a.encounter_id AS on_adm,
+           c.coverage_date BETWEEN a.t0 - INTERVAL 365 DAY AND a.t0 AS in_lookback,
+           c.coverage_date IS NULL AS undated,
+           NOT (%s) AS specified
+    FROM dadm a JOIN std_coverage c ON c.patient_id = a.patient_id)", unspec)
+  ins <- .fc_q(con, sprintf(
+    "WITH %s, %s SELECT
+       (SELECT count(*) FROM dadm)::DOUBLE AS n,
+       count(DISTINCT encounter_id) FILTER (WHERE on_adm AND specified)::DOUBLE AS on_adm,
+       count(DISTINCT encounter_id) FILTER (WHERE in_lookback AND specified)::DOUBLE AS lookback,
+       count(DISTINCT encounter_id) FILTER (WHERE specified)::DOUBLE AS ever,
+       count(*) FILTER (WHERE undated)::DOUBLE AS undated_rows,
+       count(*)::DOUBLE AS rows
+     FROM cov", dadm, cov_cte
+  ))
+  out$insurance_sources <- tibble::tibble(
+    measure = c(
+      "Admissions in window",
+      "Specified class on the admission's own coverage row",
+      "Specified class on any of the patient's rows dated T0-365 to T0",
+      "Specified class on any of the patient's rows, any date"
+    ),
+    value = c(
+      .fc_small(ins$n), .fc_share(ins$on_adm, ins$n), .fc_share(ins$lookback, ins$n),
+      .fc_share(ins$ever, ins$n)
+    )
+  )
+  out$financial_classes_lookback <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s, %s SELECT fc AS label, count(DISTINCT encounter_id)::DOUBLE AS n
+     FROM cov WHERE in_lookback AND specified GROUP BY 1", dadm, cov_cte
+  )))
+  out$benefit_plan_types <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s SELECT c.coverage_benefit_plan_product_type AS label, count(DISTINCT a.encounter_id)::DOUBLE AS n
+     FROM dadm a JOIN std_coverage c ON c.coverage_encounter_id = a.encounter_id GROUP BY 1", dadm
+  )))
 
   out
 }

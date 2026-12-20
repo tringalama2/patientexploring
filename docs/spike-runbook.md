@@ -134,5 +134,9 @@ the cached database, because its layout changed. Paste these back:
 - `admissions_summary` (16) and `pe_cohort_sizes` (17): admission counts, and the PE
   cohort under the default rule (coded + present on admission) and under principal-only.
 
+- (Added after the first run) `insurance_sources`, `financial_classes_lookback` and
+  `benefit_plan_types` (18): where a usable insurance class can be found, because the
+  admission's own coverage row is almost always "*Unspecified".
+
 Labels on fewer than 11 admissions, or longer than 60 characters, are folded into one
 "other" row, so no rare free-text value is shown.
