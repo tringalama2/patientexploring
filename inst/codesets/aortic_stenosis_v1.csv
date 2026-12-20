@@ -1,3 +1,6 @@
 code,code_type,match,description
 I350,icd10,exact,Nonrheumatic aortic (valve) stenosis
 I352,icd10,exact,Nonrheumatic aortic (valve) stenosis with insufficiency
+I060,icd10,exact,Rheumatic aortic stenosis
+I062,icd10,exact,Rheumatic aortic stenosis with insufficiency
+Q230,icd10,exact,Congenital stenosis of aortic valve

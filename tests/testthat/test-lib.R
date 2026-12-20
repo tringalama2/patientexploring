@@ -13,10 +13,10 @@ test_that("the shipped library loads with the core and comorbidity variables", {
   expect_equal(lib$death_30d$params$days, 30L)
 })
 
-test_that("every shipped code set is a draft until Steve signs it off", {
+test_that("a shipped code set is a draft until Steve signs it off", {
   cs <- lib_codesets()
   expect_true(all(c("pe_i26_v1", "insurance_benefit_plan_v1") %in% cs$id))
-  expect_true(all(cs$draft))
+  expect_true(all(cs$draft[is.na(cs$version) | !cs$id %in% c("cirrhosis_v1", "aortic_stenosis_v1", "sepsis_v1")]))
   expect_equal(lib_codeset("pe_i26_v1")$code, "I26")
   ins <- lib_codeset("insurance_benefit_plan_v1")
   expect_equal(ins$group[ins$label == "HMO"], "HMO (Medi-Cal or commercial)")

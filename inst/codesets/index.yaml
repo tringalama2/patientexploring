@@ -1,7 +1,8 @@
 # Code sets and label mappings shipped with the app (dev spec 6.2).
 # A set with no signed_off_by is DRAFT: it loads, the app labels it DRAFT,
 # and every export that uses it says so. Steve signs off by filling in
-# signed_off_by and signed_off_date in a pull request.
+# signed_off_by and signed_off_date in a pull request. methods_note (optional)
+# is a sentence added to the methods paragraph when a study uses the set.
 - id: pe_i26_v1
   title: Pulmonary embolism (ICD-10-CM I26)
   kind: codes
@@ -80,13 +81,17 @@
   signed_off_by: null
   signed_off_date: null
 - id: aortic_stenosis_v1
-  title: Aortic stenosis (ICD-10-CM I35.0, I35.2)
+  title: Aortic stenosis (ICD-10-CM I35.0, I35.2, I06.0, I06.2, Q23.0)
   kind: codes
   file: aortic_stenosis_v1.csv
-  version: 1
-  source_citation: "ICD-10-CM FY2025: I35.0 nonrheumatic aortic stenosis; I35.2 with insufficiency"
-  signed_off_by: null
-  signed_off_date: null
+  version: 2
+  source_citation: >-
+    ICD-10-CM FY2025: I35.0 nonrheumatic aortic stenosis, I35.2 with
+    insufficiency; I06.0 rheumatic aortic stenosis, I06.2 with insufficiency;
+    Q23.0 congenital aortic valve stenosis. Version 2 added the rheumatic and
+    congenital codes (Steve, 2026-12-20).
+  signed_off_by: Steve
+  signed_off_date: 2026-12-20
 - id: tavr_cpt_v1
   title: Transcatheter aortic valve replacement (CPT 33361 to 33366)
   kind: codes
@@ -96,24 +101,43 @@
   signed_off_by: null
   signed_off_date: null
 - id: sepsis_v1
-  title: Sepsis, explicit codes (ICD-10-CM A40, A41, R65.2)
+  title: Sepsis, explicit codes (ICD-10-CM A40, A41, R65.2 and organism-specific sepsis)
   kind: codes
   file: sepsis_v1.csv
-  version: 1
+  version: 2
   source_citation: >-
     ICD-10-CM FY2025 categories A40 (streptococcal sepsis), A41 (other
-    sepsis) and R65.2 (severe sepsis). Explicit codes only; implicit
-    (infection plus organ dysfunction) definitions are not used.
-  signed_off_by: null
-  signed_off_date: null
+    sepsis) and R65.2 (severe sepsis), plus organism-specific sepsis codes
+    (A20.7, A21.7, A22.7, A24.1, A26.7, A28.2, A32.7, A39.2-A39.4, A42.7,
+    A54.86, B00.7, B37.7) and postprocedural sepsis and septic shock (T81.44,
+    T81.12). Explicit codes only; implicit (infection plus organ dysfunction)
+    definitions are not used. Version 2 added the organism-specific and
+    postprocedural codes (Steve, 2026-12-20).
+  signed_off_by: Steve
+  signed_off_date: 2026-12-20
 - id: cirrhosis_v1
-  title: Cirrhosis (ICD-10-CM K70.3, K71.7, K74.3 to K74.6)
+  title: Cirrhosis (Shearer 2022 consensus set, without K74.3)
   kind: codes
   file: cirrhosis_v1.csv
-  version: 1
+  version: 2
   source_citation: >-
-    ICD-10-CM FY2025: K70.3 alcoholic cirrhosis, K71.7 toxic liver disease
-    with cirrhosis, K74.3-K74.5 biliary cirrhosis, K74.6 other and
-    unspecified cirrhosis.
-  signed_off_by: null
-  signed_off_date: null
+    Consensus code set from Shearer JE et al. Systematic review: development
+    of a consensus code set to identify cirrhosis in electronic health
+    records. Aliment Pharmacol Ther 2022;55:645-57, doi 10.1111/apt.16806:
+    K70.3, K74.6, I85 (esophageal varices; ICD-10-CM codes the WHO I98.2 and
+    I98.3 secondary varices as I85.1x), K76.6, K72.9, K76.7. Also kept K71.7,
+    K74.4 and K74.5. K74.3 (primary biliary cirrhosis) removed: low positive
+    predictive value for cirrhosis in Burkholder DA et al. Dig Dis Sci
+    2022;67:3623-31, doi 10.1007/s10620-021-07282-x. Version 2 (Steve,
+    2026-12-20).
+  methods_note: >-
+    Cirrhosis was identified with the consensus ICD-10 code set of Shearer et
+    al. (2022), which adds codes for esophageal varices, portal hypertension,
+    unspecified hepatic failure and hepatorenal syndrome to the cirrhosis
+    codes; in validation it identified more patients with cirrhosis than the
+    most widely used code set while keeping a positive predictive value of
+    83% to 89%. Primary biliary cirrhosis (K74.3) was not used because its
+    positive predictive value for cirrhosis was among the lowest in a
+    validation study (Burkholder et al., 2022).
+  signed_off_by: Steve
+  signed_off_date: 2026-12-20

@@ -39,6 +39,7 @@ out_methods <- function(study, lib, results = list()) {
   vars <- .study_vars(study)
   used_cs <- intersect(.study_codesets(study, lib), cs$id)
   drafts <- cs$title[cs$id %in% used_cs & cs$draft & cs$kind != "table"]
+  notes <- cs$methods_note[cs$id %in% used_cs & nzchar(cs$methods_note)]
   uses <- function(prefix) any(startsWith(vars, prefix))
   comorb <- c(
     if (uses("elix_")) "the AHRQ Elixhauser Comorbidity Software Refined for ICD-10-CM (version 2025.1)",
@@ -76,6 +77,7 @@ out_methods <- function(study, lib, results = list()) {
         if (uses("elix_")) " Elixhauser measures followed AHRQ's present-on-admission rules, which require some conditions to be present on admission and count chronic conditions regardless." else "",
         if (uses("charlson_") || uses("hfrs_")) " For the other scores, index-stay diagnoses counted only when present on admission." else "")
     } else "",
+    codeset_sentence = if (length(notes)) paste0(" ", paste(notes, collapse = " ")) else "",
     model_text = model_text, measure_text = measure_text,
     se_text = if (identical(study$unit, "all_admissions")) ", with standard errors clustered by patient" else "",
     missing_sentence = if (!identical(ov$kind, "binary")) "Stays with a recorded length of zero or no recorded length were left out of the model. " else
