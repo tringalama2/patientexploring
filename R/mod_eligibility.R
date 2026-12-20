@@ -1,0 +1,131 @@
+# Screen 2: who is in the study (design spec 6, Fourati component 1). Every
+# change re-counts the cohort, debounced by 500 ms (dev spec 5.4). The count is
+# exact on screen; only exports suppress small cells.
+
+# A study the engine can count before an exposure or outcome is chosen. The
+# units step doesn't depend on them; in-hospital death has no follow-up
+# window, so the count covers the whole enrollment window until the resident
+# picks an outcome that shortens it.
+.count_study <- function(study) {
+  study$exposure$variable <- study$exposure$variable %||% "admission_year"
+  study$outcome$variable <- study$outcome$variable %||% "inhospital_death"
+  study$covariates <- list()
+  study
+}
+
+.index_choices <- function(study) {
+  cs <- .codesets_for(study)
+  cs <- cs[cs$role %in% c("condition", "custom"), ]
+  stats::setNames(cs$id, ifelse(cs$role == "custom", paste0(cs$title, " (your list)"), cs$title))
+}
+
+mod_eligibility_ui <- function(id) {
+  ns <- shiny::NS(id)
+  shiny::tagList(
+    shiny::radioButtons(ns("unit"), "Which admissions count?",
+      choiceNames = c("Each patient's first qualifying admission (one row per patient)",
+        "Every qualifying admission (like the National Inpatient Sample)"),
+      choiceValues = c("index_admission", "all_admissions"), width = "100%"),
+    shiny::p(class = "small text-muted", help_text("elig.unit")),
+    shiny::selectInput(ns("index_set"), "Index condition", choices = c("Choose a condition" = ""), width = "100%"),
+    shiny::p(class = "small text-muted", help_text("elig.index")),
+    bslib::accordion(open = FALSE,
+      bslib::accordion_panel("Make your own list of codes", mod_codepicker_ui(ns("pick_index")))),
+    shiny::radioButtons(ns("dx_position"), "The condition must be",
+      choiceNames = c("Coded and present on admission (any position)", "The principal diagnosis"),
+      choiceValues = c("poa_any", "principal"), width = "100%"),
+    shiny::p(class = "small text-muted", help_text("elig.dx_position")),
+    shiny::checkboxInput(ns("include_observation"), "Include observation stays", FALSE),
+    shiny::div(class = "d-flex gap-3",
+      shiny::numericInput(ns("age_min"), "Youngest age", 18, min = 0, max = PE_AGE_CAP, step = 1, width = "150px"),
+      shiny::numericInput(ns("age_max"), "Oldest age (blank = no limit)", NA, min = 0, max = PE_AGE_CAP, step = 1, width = "220px")),
+    shiny::selectizeInput(ns("exclusions"), "Leave out admissions with (present on admission)", choices = NULL,
+      multiple = TRUE, width = "100%", options = list(placeholder = "No exclusions")),
+    bslib::accordion(open = FALSE,
+      bslib::accordion_panel("Make your own exclusion list", mod_codepicker_ui(ns("pick_excl")))),
+    shiny::p(class = "small text-muted mt-2", help_text("elig.window")),
+    shiny::uiOutput(ns("count"))
+  )
+}
+
+mod_eligibility_server <- function(id, state) {
+  shiny::moduleServer(id, function(input, output, session) {
+    lib <- lib_load()
+    mod_codepicker_server("pick_index", state, "index")
+    mod_codepicker_server("pick_excl", state, "exclusion")
+    # Only a real change touches the study (and clears old results).
+    edit <- function(f) {
+      s <- state$study
+      s2 <- f(s)
+      if (identical(s2, s)) return(invisible(FALSE))
+      state$study <- s2
+      state$results <- NULL
+      invisible(TRUE)
+    }
+
+    # study -> inputs (new study opened, custom list added)
+    choices <- shiny::reactive(.index_choices(state$study))
+    shiny::observe({
+      e <- shiny::isolate(state$study$eligibility)
+      shiny::updateSelectInput(session, "index_set", choices = c("Choose a condition" = "", choices()), selected = e$index_codeset %||% "")
+      shiny::updateSelectizeInput(session, "exclusions", choices = choices(), selected = as.character(unlist(e$exclusions)))
+    })
+    shiny::observeEvent(state$study_rev, {
+      s <- state$study
+      e <- s$eligibility
+      shiny::updateRadioButtons(session, "unit", selected = s$unit)
+      shiny::updateRadioButtons(session, "dx_position", selected = e$dx_position)
+      shiny::updateCheckboxInput(session, "include_observation", value = isTRUE(e$include_observation))
+      shiny::updateNumericInput(session, "age_min", value = e$age_min %||% NA)
+      shiny::updateNumericInput(session, "age_max", value = e$age_max %||% NA)
+    }, ignoreInit = TRUE)
+
+    # inputs -> study
+    shiny::observeEvent(input$unit, edit(function(s) { s$unit <- input$unit; s }))
+    shiny::observeEvent(input$index_set, {
+      v <- input$index_set
+      edit(function(s) { s$eligibility$index_codeset <- if (nzchar(v)) v else NULL; s })
+    })
+    shiny::observeEvent(input$dx_position, edit(function(s) { s$eligibility$dx_position <- input$dx_position; s }))
+    shiny::observeEvent(input$include_observation, edit(function(s) { s$eligibility$include_observation <- isTRUE(input$include_observation); s }))
+    age <- function(x) if (is.null(x) || is.na(x)) NULL else x
+    shiny::observeEvent(input$age_min, edit(function(s) { s$eligibility$age_min <- age(input$age_min); s }))
+    shiny::observeEvent(input$age_max, edit(function(s) { s$eligibility$age_max <- age(input$age_max); s }))
+    shiny::observeEvent(input$exclusions, edit(function(s) { s$eligibility$exclusions <- as.list(input$exclusions %||% character(0)); s }),
+      ignoreNULL = FALSE)
+
+    # live count
+    count_message <- shiny::reactiveVal(NULL)
+    elig <- shiny::debounce(shiny::reactive(list(state$study$eligibility, state$study$unit, state$study$outcome$variable,
+      state$study$custom_codesets)), 500)
+    shiny::observe({
+      elig()
+      s <- shiny::isolate(state$study)
+      con <- shiny::isolate(state$con)
+      if (is.null(con) || is.null(s$eligibility$index_codeset)) {
+        state$count <- NULL
+        count_message(NULL)
+        return()
+      }
+      cs <- .count_study(s)
+      v <- study_validate(cs, lib)
+      if (!v$ok) {
+        state$count <- NULL
+        count_message(paste(v$errors, collapse = " "))
+        return()
+      }
+      r <- phi_handle_error(count_units(con, cs, lib), "eligibility", .app_log(state))
+      state$count <- if (r$ok) r$value else NULL
+      count_message(if (r$ok) NULL else r$message)
+    })
+    output$count <- shiny::renderUI({
+      if (!is.null(count_message())) return(shiny::div(class = "alert alert-warning", count_message()))
+      n <- state$count
+      if (is.null(n)) return(NULL)
+      shiny::div(class = "alert alert-primary",
+        shiny::strong(sprintf("%s admissions (%s patients)", format(n[["units"]], big.mark = ","), format(n[["patients"]], big.mark = ","))),
+        " meet these rules.",
+        if (n[["units"]] == 0) shiny::p(class = "mb-0", help_text("elig.empty")))
+    })
+  })
+}

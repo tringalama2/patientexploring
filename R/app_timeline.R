@@ -1,0 +1,37 @@
+# The time-zero picture (design spec 6, screen 3), styled after Fourati et al.
+# 2026 Fig 2: when covariates are measured, time zero, the index stay and the
+# outcome window, on one line. Schematic, not to scale.
+
+#' Draw the study timeline
+#' @param study a `pe_study`
+#' @param lib from [lib_load()]
+#' @return a ggplot
+#' @keywords internal
+timeline_plot <- function(study, lib) {
+  ov <- if (is.null(study$outcome$variable)) NULL else lib[[study$outcome$variable]]
+  stay_end <- 60 # schematic discharge position
+  bars <- data.frame(
+    row = c(3, 2), start = c(-120, 0), end = c(0, stay_end),
+    label = c(sprintf("Adjustment variables: %d days before admission, plus conditions present on admission", PE_LOOKBACK_DAYS),
+      "Index admission (time zero to discharge)"),
+    fill = c("#8DA0CB", "#66C2A5")
+  )
+  if (!is.null(ov)) {
+    h <- timing_horizon(ov)
+    disch <- identical(ov$anchor %||% "t0", "discharge")
+    out <- if (h == 0) c(0, stay_end) else if (disch) c(stay_end, stay_end + 80) else c(0, 140)
+    lab <- if (h == 0) sprintf("Outcome: %s (during the stay)", ov$label) else
+      sprintf("Outcome: %s (%d days from %s)", ov$label, h, if (disch) "discharge" else "admission")
+    bars <- rbind(bars, data.frame(row = 1, start = out[1], end = out[2], label = lab, fill = "#FC8D62"))
+  }
+  ggplot2::ggplot(bars) +
+    ggplot2::geom_rect(ggplot2::aes(xmin = .data$start, xmax = .data$end, ymin = .data$row - 0.3, ymax = .data$row + 0.3, fill = .data$fill)) +
+    ggplot2::geom_text(ggplot2::aes(x = .data$start, y = .data$row + 0.45, label = .data$label), hjust = 0, size = 3.5) +
+    ggplot2::geom_vline(xintercept = 0, linewidth = 1) +
+    ggplot2::annotate("text", x = 0, y = 0.35, label = "Time zero: admission date", fontface = "bold", size = 3.5) +
+    ggplot2::annotate("text", x = stay_end, y = 0.35, label = "Discharge", size = 3.2) +
+    ggplot2::scale_fill_identity() +
+    ggplot2::scale_y_continuous(limits = c(0.2, 3.8)) +
+    ggplot2::scale_x_continuous(limits = c(-130, 230)) +
+    ggplot2::theme_void()
+}

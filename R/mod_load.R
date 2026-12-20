@@ -172,6 +172,7 @@ mod_load_server <- function(id, state) {
       if (r$ok) {
         state$study <- r$study
         state$results <- NULL
+        state$study_rev <- state$study_rev + 1L
         study_msg(sprintf("Opened \u201c%s\u201d.", basename(f$datapath[1])))
       } else {
         study_msg(r$message)
