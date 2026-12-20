@@ -109,6 +109,7 @@ test_that("readmission needs 30 days of follow-up after discharge", {
 })
 
 test_that("comorbidity choices carry a group for the covariate screen", {
+  local_draft_codesets()
   ch <- lib_choices(lib_load(), "covariate")
   expect_equal(ch$group[ch$id == "elix_hf"], "Comorbidities (Elixhauser, AHRQ)")
   expect_equal(sum(startsWith(ch$id, "elix_")), 41L)  # 38 flags + count + 2 indexes

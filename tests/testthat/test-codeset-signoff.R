@@ -24,10 +24,9 @@ test_that("sepsis adds organism-specific and postprocedural codes", {
   expect_true(all(x$match[x$code %in% c("A392", "A393", "A394", "T8144", "T8112")] == "prefix"))
 })
 
-test_that("the three reviewed sets are signed off and the rest stay DRAFT", {
+test_that("every shipped code set is signed off (Steve, 2026-12-20)", {
   cs <- lib_codesets()
-  expect_false(any(cs$draft[cs$id %in% signed]))
-  expect_true(all(cs$draft[!cs$id %in% signed]))
+  expect_false(any(cs$draft))
   expect_true(all(cs$version[cs$id %in% signed] == 2L))
 })
 

@@ -1,6 +1,7 @@
 # pe_run_study(): every pathway A output from one call (plan M3 task 9).
 
 test_that("T1 on tiny synthetic data returns every output and a two-row sensitivity table", {
+  local_draft_codesets()
   con <- pe_test_con()
   r <- pe_run_study(con, t1_study("los"), lib_load())
   expect_s3_class(r, "pe_results")

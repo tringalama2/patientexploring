@@ -51,7 +51,7 @@ test_that("HFRS Gilbert 2018 codes and weights", {
   expect_true(all(nchar(h$code) == 3L))
 })
 
-test_that("comorbidity code sets are upper case without dots and DRAFT", {
+test_that("comorbidity code sets are upper case without dots and signed off", {
   for (id in c("elix_ahrq_v2025", "charlson_quan2005", "hfrs_gilbert2018")) {
     x <- lib_codeset(id)
     expect_true(all(grepl("^[A-Z0-9]+$", x$code)), info = id)
@@ -59,5 +59,5 @@ test_that("comorbidity code sets are upper case without dots and DRAFT", {
   cs <- lib_codesets()
   ids <- c("elix_ahrq_v2025", "elix_ahrq_v2025_measures", "charlson_quan2005", "charlson_weights", "hfrs_gilbert2018")
   expect_true(all(ids %in% cs$id))
-  expect_true(all(cs$draft[cs$id %in% ids]))
+  expect_false(any(cs$draft[cs$id %in% ids]))
 })

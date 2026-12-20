@@ -9,8 +9,8 @@
   file: pe_i26_v1.csv
   version: 1
   source_citation: "ICD-10-CM FY2025, category I26 (Pulmonary embolism)"
-  signed_off_by: null
-  signed_off_date: null
+  signed_off_by: Steve
+  signed_off_date: 2026-12-20
 - id: insurance_benefit_plan_v1
   title: Insurance groups from benefit plan product type
   kind: mapping
@@ -21,8 +21,8 @@
     unspecified, benefit plan product type is not. Groups from design spec 6.
     HMO is its own group because it likely mixes Medi-Cal managed care
     (CalViva, Anthem Medi-Cal) with commercial HMOs (Steve, 2026-12-19).
-  signed_off_by: null
-  signed_off_date: null
+  signed_off_by: Steve
+  signed_off_date: 2026-12-20
 - id: elix_ahrq_v2025
   title: Elixhauser comorbidities (AHRQ Refined for ICD-10-CM v2025.1)
   kind: codes
@@ -33,8 +33,8 @@
     (ICD-10-CM codes Oct 2015 to Sep 2025). Format program from AHRQ's
     AHRQ-Quality-Indicators repository; matches medicalcoder 0.10.0
     elixhauser_ahrq2025. Built by tools/codesets/build_comorbidity.R.
-  signed_off_by: null
-  signed_off_date: null
+  signed_off_by: Steve
+  signed_off_date: 2026-12-20
 - id: elix_ahrq_v2025_measures
   title: Elixhauser comorbidities (AHRQ Refined v2025.1), measures and index weights
   kind: table
@@ -45,8 +45,8 @@
     (POA rules, combined labels, hierarchy); in-hospital mortality and 30-day
     readmission index weights from AHRQ CMR index program v2023.1 (equal to
     medicalcoder 0.10.0 2025 weights).
-  signed_off_by: null
-  signed_off_date: null
+  signed_off_by: Steve
+  signed_off_date: 2026-12-20
 - id: charlson_quan2005
   title: Charlson comorbidities (Quan 2005 ICD-10)
   kind: codes
@@ -56,8 +56,8 @@
     Quan H et al. Coding algorithms for defining comorbidities in ICD-9-CM
     and ICD-10 administrative data. Med Care 2005;43:1130-9. Codes from the
     R package comorbidity 1.1.0; cross-checked against medicalcoder 0.10.0.
-  signed_off_by: null
-  signed_off_date: null
+  signed_off_by: Steve
+  signed_off_date: 2026-12-20
 - id: charlson_weights
   title: Charlson weights (Charlson 1987; Quan 2011) and hierarchy
   kind: table
@@ -66,8 +66,8 @@
   source_citation: >-
     Charlson ME et al. J Chronic Dis 1987;40:373-83 (original weights).
     Quan H et al. Am J Epidemiol 2011;173:676-82 (updated weights).
-  signed_off_by: null
-  signed_off_date: null
+  signed_off_by: Steve
+  signed_off_date: 2026-12-20
 - id: hfrs_gilbert2018
   title: Hospital Frailty Risk Score (Gilbert 2018)
   kind: codes
@@ -78,8 +78,8 @@
     Score focusing on older people in acute care settings using electronic
     hospital records. Lancet 2018;391:1775-82. Weights from comorbidipy
     0.8.0. Developed on UK ICD-10 data in patients aged 75 and over.
-  signed_off_by: null
-  signed_off_date: null
+  signed_off_by: Steve
+  signed_off_date: 2026-12-20
 - id: aortic_stenosis_v1
   title: Aortic stenosis (ICD-10-CM I35.0, I35.2, I06.0, I06.2, Q23.0)
   kind: codes
@@ -98,8 +98,8 @@
   file: tavr_cpt_v1.csv
   version: 1
   source_citation: "AMA CPT 2025, codes 33361-33366 (transcatheter aortic valve replacement, by access)"
-  signed_off_by: null
-  signed_off_date: null
+  signed_off_by: Steve
+  signed_off_date: 2026-12-20
 - id: sepsis_v1
   title: Sepsis, explicit codes (ICD-10-CM A40, A41, R65.2 and organism-specific sepsis)
   kind: codes

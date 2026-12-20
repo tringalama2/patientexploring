@@ -20,6 +20,7 @@ test_that("pathway A methods text never uses causal words", {
 })
 
 test_that("methods text names code sets, rules, model and sources", {
+  local_draft_codesets()
   st <- methods_studies()
   a <- out_methods(st$a, lib_load())
   expect_match(a, "pe_i26_v1")

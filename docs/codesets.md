@@ -16,12 +16,7 @@ How much review each kind of set needs:
 
 ## Status
 
-| Set | Version | Status |
-|---|---|---|
-| `cirrhosis_v1` | 2 | Signed off, Steve, 2026-12-20 |
-| `aortic_stenosis_v1` | 2 | Signed off, Steve, 2026-12-20 |
-| `sepsis_v1` | 2 | Signed off, Steve, 2026-12-20 |
-| All others | 1 | DRAFT |
+Every shipped set was signed off by Steve on 2026-12-20. Cirrhosis, aortic stenosis and sepsis are at version 2 after his revisions; all others are at version 1.
 
 ## Notes on individual sets
 
