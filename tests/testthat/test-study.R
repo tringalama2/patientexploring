@@ -22,6 +22,7 @@ test_that("a new study has the documented defaults", {
 })
 
 test_that("the T1 study is valid and warns about draft code sets", {
+  local_draft_codesets()
   v <- study_validate(t1(), lib_load())
   expect_true(v$ok)
   expect_length(v$errors, 0)

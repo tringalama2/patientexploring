@@ -41,3 +41,18 @@ setup <- function(con, rows, patients = NULL, coverage = NULL) {
   fixture_std(con, enc, dx, patients, coverage)
 }
 run <- function(con, s, ...) build_analytic(con, s, lib_load(), ...)
+
+# Every shipped code set is signed off, so tests of the DRAFT labelling mark
+# some sets as drafts for the duration of one test.
+local_draft_codesets <- function(ids = c("pe_i26_v1", "insurance_benefit_plan_v1", "elix_ahrq_v2025"),
+                                 env = parent.frame()) {
+  orig <- lib_codesets
+  testthat::local_mocked_bindings(
+    lib_codesets = function() {
+      x <- orig()
+      x$draft[x$id %in% ids] <- TRUE
+      x
+    },
+    .env = env
+  )
+}

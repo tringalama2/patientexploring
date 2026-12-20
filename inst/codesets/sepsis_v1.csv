@@ -2,6 +2,7 @@ code,code_type,match,description
 A40,icd10,prefix,Streptococcal sepsis
 A41,icd10,prefix,Other sepsis
 R652,icd10,prefix,Severe sepsis
+A021,icd10,exact,Salmonella sepsis
 A227,icd10,exact,Anthrax sepsis
 A267,icd10,exact,Erysipelothrix sepsis
 A282,icd10,exact,Extraintestinal yersiniosis

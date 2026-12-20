@@ -28,12 +28,14 @@ test_that("a table with patient-level columns is refused", {
 })
 
 test_that("versions.json lists every code set with its DRAFT status", {
+  r <- .bundle_results()
+  r$codesets$draft[r$codesets$id == "pe_i26_v1"] <- TRUE
   dir <- withr::local_tempdir()
-  out_bundle(.bundle_results(), dir)
+  out_bundle(r, dir)
   v <- jsonlite::read_json(file.path(dir, "versions.json"))
   ids <- vapply(v$codesets, `[[`, "", "id")
   expect_true("pe_i26_v1" %in% ids)
-  expect_true(all(vapply(v$codesets, `[[`, TRUE, "draft")))
+  expect_true(vapply(v$codesets, `[[`, TRUE, "draft")[ids == "pe_i26_v1"])
 })
 
 test_that("the docx opens, shows <11 when cells are suppressed, and warns when exact", {

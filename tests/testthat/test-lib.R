@@ -13,10 +13,10 @@ test_that("the shipped library loads with the core and comorbidity variables", {
   expect_equal(lib$death_30d$params$days, 30L)
 })
 
-test_that("a shipped code set is a draft until Steve signs it off", {
+test_that("shipped code sets load with their sign-off", {
   cs <- lib_codesets()
   expect_true(all(c("pe_i26_v1", "insurance_benefit_plan_v1") %in% cs$id))
-  expect_true(all(cs$draft[is.na(cs$version) | !cs$id %in% c("cirrhosis_v1", "aortic_stenosis_v1", "sepsis_v1")]))
+  expect_false(any(cs$draft))
   expect_equal(lib_codeset("pe_i26_v1")$code, "I26")
   ins <- lib_codeset("insurance_benefit_plan_v1")
   expect_equal(ins$group[ins$label == "HMO"], "HMO (Medi-Cal or commercial)")
@@ -44,6 +44,7 @@ test_that("choices per role say what is allowed and why not", {
   out <- lib_choices(lib, "outcome")
   expect_setequal(out$id, c("inhospital_death", "los", "death_30d", "death_90d", "readmit_30d", "tavr_during_stay"))
   expect_true(all(out$allowed))
+  local_draft_codesets()
   cov <- lib_choices(lib, "covariate")
   expect_true("insurance" %in% cov$id)
   expect_true(cov$draft[cov$id == "insurance"])
