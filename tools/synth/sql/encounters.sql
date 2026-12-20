@@ -35,21 +35,21 @@ SELECT
   CASE WHEN enc_inpt(e) THEN 'MS-DRG' END AS encounter_drg_type,
   CASE WHEN enc_inpt(e) THEN pick(e, 'svc', ['Medicine', 'Medicine', 'Cardiology', 'Surgery', 'ICU']) END
     AS encounter_hospitalservice,
-  yn(enc_inpt(e)) AS encounter_is_inpatient,
-  yn(u(e, 'walkin') < 0.02) AS encounter_is_walk_in,
+  b01(enc_inpt(e)) AS encounter_is_inpatient,
+  b01(u(e, 'walkin') < 0.02) AS encounter_is_walk_in,
   enc_los(e)::VARCHAR AS encounter_los_in_days,
-  CASE WHEN enc_inpt(e) THEN round(enc_los(e) + u(e, 'losf'), 2)::VARCHAR END
+  CASE WHEN enc_inpt(e) THEN CASE WHEN NOT enc_los_fract_na(e) THEN enc_los_fract(e)::VARCHAR END END
     AS encounter_los_in_fract_days,
   CASE WHEN NOT enc_inpt(e) THEN (10 + floor(u(e, 'vlen') * 50)::INTEGER)::VARCHAR END
     AS visit_length_in_minutes,
   pick(e, 'vtype', ['Follow Up', 'New Patient', 'Annual', 'Acute']) AS visit_type,
-  yn(u(e, 'bill') < 0.05) AS is_derived_from_billing,
-  yn(enc_inpt(e) OR u(e, 'ed') < 0.06) AS is_ed_visit,
-  yn(enc_inpt(e)) AS is_hospital_admission,
-  yn(NOT enc_inpt(e) AND u(e, 'hov') < 0.05) AS is_hospital_outpatient_visit,
-  yn(enc_inpt(e)) AS is_inpatient_admission,
-  yn(NOT enc_inpt(e) AND u(e, 'obs') < 0.01) AS is_observation,
-  yn(NOT enc_inpt(e) AND u(e, 'f2f') < 0.6) AS is_outpatient_face_to_face_visit,
-  yn(NOT enc_inpt(e) AND u(e, 'snf') < 0.005) AS is_skilled_nursing_facility_visit,
+  b01(u(e, 'bill') < 0.05) AS is_derived_from_billing,
+  b01(enc_inpt(e) OR u(e, 'ed') < 0.06) AS is_ed_visit,
+  b01(enc_inpt(e)) AS is_hospital_admission,
+  b01(NOT enc_inpt(e) AND u(e, 'hov') < 0.05) AS is_hospital_outpatient_visit,
+  b01(enc_inpt(e)) AS is_inpatient_admission,
+  b01(NOT enc_inpt(e) AND u(e, 'obs') < 0.01) AS is_observation,
+  b01(NOT enc_inpt(e) AND u(e, 'f2f') < 0.6) AS is_outpatient_face_to_face_visit,
+  b01(NOT enc_inpt(e) AND u(e, 'snf') < 0.005) AS is_skilled_nursing_facility_visit,
   pat_source(enc_pat(e)) AS data_source
 FROM range({{n_patients}} * {{k_enc}}) t(e)

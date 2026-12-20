@@ -1,8 +1,8 @@
 # Loader steps 3-6 (dev spec 4.1): build data_dir/.patientexploring/pedb.duckdb
 # from the CSV folder, or reuse it if nothing changed.
 
-.pe_sql <- function(name) {
-  f <- system.file("sql", "load", paste0(name, ".sql"), package = "patientexploring", mustWork = TRUE)
+.pe_sql <- function(name, dir = "load") {
+  f <- system.file("sql", dir, paste0(name, ".sql"), package = "patientexploring", mustWork = TRUE)
   paste(readLines(f, warn = FALSE), collapse = "\n")
 }
 
@@ -180,7 +180,11 @@ pe_build_db <- function(data_dir, progress = NULL) {
   )
 
   result <- tryCatch(
-    .build_tables(con, p, scan, progress),
+    {
+      res <- .build_tables(con, p, scan, progress)
+      derive_admissions(con)
+      res
+    },
     error = function(e) {
       phi_log(p$log_file, "load_failed", error_class = class(e)[1])
       stop(structure(
@@ -220,6 +224,8 @@ pe_build_db <- function(data_dir, progress = NULL) {
     stringsAsFactors = FALSE
   )
   DBI::dbWriteTable(con, "_meta_info", info, overwrite = TRUE)
+  n_adm <- DBI::dbGetQuery(con, "SELECT count(*)::DOUBLE AS n FROM d_admissions")$n
+  phi_log(p$log_file, "derive_done", admissions = n_adm)
   DBI::dbExecute(con, "CHECKPOINT")
   DBI::dbDisconnect(con, shutdown = TRUE)
 
@@ -424,17 +430,26 @@ pe_build_db <- function(data_dir, progress = NULL) {
 #' Summary numbers for the load screen
 #'
 #' @param con connection from [pe_build_db()]
-#' @return a list: `patients`, `admissions`, `date_min`, `date_max`,
+#' @return a list: `patients`, `admissions` (inpatient admissions, no
+#'   observation stays), `admissions_in_window` (T0 in the enrollment window,
+#'   design 4.1), `admissions_with_principal`, `date_min`, `date_max`,
 #'   `dropped_non_fresno`, `load_issues` (aggregates only)
 #' @export
 pe_db_summary <- function(con) {
   q <- function(sql) DBI::dbGetQuery(con, sql)
-  enc <- q("SELECT count(*) FILTER (WHERE is_inpatient_admission)::DOUBLE AS adm,
-                   min(encounterdate) AS dmin, max(encounterdate) AS dmax
-            FROM std_encounters")
+  enc <- q("SELECT min(encounterdate) AS dmin, max(encounterdate) AS dmax FROM std_encounters")
+  adm <- q(sprintf(
+    "SELECT count(*)::DOUBLE AS adm,
+            count(*) FILTER (WHERE t0 BETWEEN DATE '%s' AND DATE '%s')::DOUBLE AS in_window,
+            count(principal_dx)::DOUBLE AS with_principal
+     FROM d_admissions WHERE NOT is_observation",
+    format(PE_ENROLL_START), format(PE_DATA_END)
+  ))
   list(
     patients = q("SELECT count(DISTINCT patient_id)::DOUBLE AS n FROM std_patients")$n,
-    admissions = enc$adm,
+    admissions = adm$adm,
+    admissions_in_window = adm$in_window,
+    admissions_with_principal = adm$with_principal,
     date_min = as.Date(enc$dmin),
     date_max = as.Date(enc$dmax),
     dropped_non_fresno = q("SELECT coalesce(sum(n_dropped_non_fresno), 0)::DOUBLE AS n FROM _meta_tables")$n,

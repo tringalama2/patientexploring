@@ -5,7 +5,7 @@ SELECT
   'BPK' || e::VARCHAR AS billingprocedurekey,
   pat_id(enc_pat(e)) AS patient_id,
   enc_id(e) AS billing_encounter_id,
-  yn(enc_inpt(e)) AS billing_encounter_is_inpatient,
+  in_out(enc_inpt(e)) AS billing_encounter_is_inpatient,
   iso(enc_date(e)) AS billing_service_date,
   year(enc_date(e))::VARCHAR AS billing_year,
   age_at(enc_pat(e), enc_date(e))::VARCHAR AS billing_age,

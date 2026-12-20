@@ -5,7 +5,7 @@ SELECT
   'L' || r::VARCHAR AS lab_id,
   pat_id(r // {{k_lab}}) AS patient_id,
   enc_id((r // {{k_lab}}) * {{k_enc}} + r % {{k_enc}}) AS lab_encounter_id,
-  yn(enc_inpt((r // {{k_lab}}) * {{k_enc}} + r % {{k_enc}})) AS lab_encounter_is_inpatient,
+  in_out(enc_inpt((r // {{k_lab}}) * {{k_enc}} + r % {{k_enc}})) AS lab_encounter_is_inpatient,
   iso(enc_date((r // {{k_lab}}) * {{k_enc}} + r % {{k_enc}})) AS lab_collection_date,
   iso(enc_date((r // {{k_lab}}) * {{k_enc}} + r % {{k_enc}})) AS lab_result_date,
   year(enc_date((r // {{k_lab}}) * {{k_enc}} + r % {{k_enc}}))::VARCHAR AS lab_collection_year,

@@ -1,34 +1,28 @@
 # Spike Task 4 (throwaway): one fixed cohort, so the platform can be timed
 # end to end before the real study engine exists.
 #
-# Cohort: Fresno patients' first inpatient admission with a principal I26.x
-# (pulmonary embolism) diagnosis whose admission date (T0) falls in
-# [PE_ENROLL_START, PE_DATA_END - 30 days], age >= 18 at T0 (capped at 90).
-# "First" means first such admission inside the window (design 4.1: T0 must
-# be in the enrollment window; earlier history is lookback only).
-#
-# Principal diagnosis (design 4.1, Fresno rule): diagnosis_hospital_diagnosis
-# AND principal_problem_diagnosis. The visit_primary fallback is left for v1.
-#
-# In-hospital death = discharge disposition "Expired". The real spelling is
-# checked in spike Task 8.
+# Cohort: Fresno patients' first inpatient admission with an I26.x
+# (pulmonary embolism) code present on admission in any position (design 4.1
+# default cohort rule, read from d_admission_dx) whose admission date (T0)
+# falls in [PE_ENROLL_START, PE_DATA_END - 30 days], age >= 18 at T0 (capped
+# at 90). "First" means first such admission inside the window (design 4.1:
+# T0 must be in the enrollment window; earlier history is lookback only).
+# LOS and in-hospital death come from d_admissions (v1 milestone 1).
 
 spike_cohort_sql <- function(pe_only = TRUE) {
   sql <- sprintf("
-WITH pe_principal AS (
-  SELECT DISTINCT diagnoses_encounter_id AS encounter_id
-  FROM std_diagnoses
-  WHERE starts_with(icd10_norm, 'I26')
-    AND diagnosis_hospital_diagnosis
-    AND principal_problem_diagnosis
+WITH pe_poa AS (
+  SELECT DISTINCT encounter_id
+  FROM d_admission_dx
+  WHERE starts_with(icd10_norm, 'I26') AND poa_present
 ), admissions AS (
-  SELECT e.patient_id, e.encounter_id, e.encounterdate AS t0,
-         e.encounter_los_in_days AS los_days,
-         coalesce(e.encounter_discharge_disposition = 'Expired', false) AS inhospital_death
-  FROM std_encounters e
-  JOIN pe_principal USING (encounter_id)
-  WHERE e.is_inpatient_admission
-    AND e.encounterdate BETWEEN DATE '%s' AND DATE '%s'
+  SELECT a.patient_id, a.encounter_id, a.t0,
+         a.los_days,
+         coalesce(a.inhospital_death, false) AS inhospital_death
+  FROM d_admissions a
+  JOIN pe_poa USING (encounter_id)
+  WHERE NOT a.is_observation
+    AND a.t0 BETWEEN DATE '%s' AND DATE '%s'
 ), firsts AS (
   SELECT *, row_number() OVER (PARTITION BY patient_id ORDER BY t0, encounter_id) AS rn
   FROM admissions
@@ -71,7 +65,7 @@ ORDER BY patient_id
 ", format(PE_ENROLL_START), format(PE_DATA_END - 30), PE_AGE_CAP)
   # pe_only = FALSE drops the PE restriction (any inpatient admission); used
   # by tools/bench/ to get a 50,000-patient cohort for timing.
-  if (!pe_only) sql <- sub("JOIN pe_principal USING (encounter_id)", "", sql, fixed = TRUE)
+  if (!pe_only) sql <- sub("JOIN pe_poa USING (encounter_id)", "", sql, fixed = TRUE)
   sql
 }
 

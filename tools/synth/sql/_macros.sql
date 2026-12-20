@@ -16,6 +16,12 @@ CREATE OR REPLACE MACRO pick(id, salt, arr) AS
 
 CREATE OR REPLACE MACRO iso(d) AS strftime(d, '%Y-%m-%d');
 CREATE OR REPLACE MACRO yn(b) AS CASE WHEN b THEN 'Y' ELSE 'N' END;
+-- Flag spellings seen in the real Fresno export (spike Task 8): Yes/No on
+-- diagnosis flags, 0/1 on encounter type flags and patient_is_multiracial,
+-- Inpatient/Outpatient on every *_encounter_is_inpatient column.
+CREATE OR REPLACE MACRO yesno(b) AS CASE WHEN b THEN 'Yes' ELSE 'No' END;
+CREATE OR REPLACE MACRO b01(b) AS CASE WHEN b THEN '1' ELSE '0' END;
+CREATE OR REPLACE MACRO in_out(b) AS CASE WHEN b THEN 'Inpatient' ELSE 'Outpatient' END;
 
 -- ---- patients (p = 0 .. n_patients - 1) --------------------------------
 CREATE OR REPLACE MACRO pat_id(p) AS 'SYN' || lpad(p::VARCHAR, 7, '0');
@@ -39,8 +45,31 @@ CREATE OR REPLACE MACRO enc_inpt(e) AS u(e, 'inpt') < 0.08;
 -- planted PE cohort: {{pe_rate}} of admissions (1.5% in the full profile) have a
 -- principal I26.x diagnosis
 CREATE OR REPLACE MACRO enc_pe(e) AS enc_inpt(e) AND u(e, 'pe') < {{pe_rate}};
+-- fractional LOS: 1.7% of admissions under one day (whole-day LOS 0), the
+-- rest 1 to 12 days (spike Task 8 second run: LOS = 0 on 1.7%)
+CREATE OR REPLACE MACRO enc_los_fract(e) AS
+  CASE WHEN NOT enc_inpt(e) THEN NULL
+       WHEN u(e, 'los0') < 0.017 THEN round(0.05 + u(e, 'losf') * 0.9, 2)
+       ELSE round(1 + u(e, 'los') * 11, 2) END;
 CREATE OR REPLACE MACRO enc_los(e) AS
-  CASE WHEN enc_inpt(e) THEN floor(u(e, 'los') * 12)::INTEGER ELSE 0 END;
+  CASE WHEN enc_inpt(e) THEN floor(enc_los_fract(e))::INTEGER ELSE 0 END;
+-- 0.5% of admissions have no fractional LOS (spike Task 8: present on 99.5%)
+CREATE OR REPLACE MACRO enc_los_fract_na(e) AS u(e, 'losna') < 0.005;
+-- Principal flags (spike Task 8 fourth run): a Hospital Problem row flagged
+-- principal problem on ~70% of admissions, none on the rest.
+-- Hospital-acquired PE: 10% of planted PE admissions have I26 billed with
+-- POA = No and no principal flag; they belong in neither PE cohort.
+CREATE OR REPLACE MACRO enc_pe_hac(e) AS enc_pe(e) AND u(e, 'pe_hac') < 0.10;
+CREATE OR REPLACE MACRO enc_princ(e) AS
+  enc_inpt(e) AND u(e, 'princ') < 0.70 AND NOT enc_pe_hac(e);
+-- Secondary PE: 2% of other admissions bill I26.99 present on admission in
+-- slot 2 (any-position cohort only).
+CREATE OR REPLACE MACRO enc_pe2(e) AS
+  enc_inpt(e) AND NOT enc_pe(e) AND u(e, 'pe2') < 0.02;
+-- Repeated principal: 10% of flagged non-PE admissions have a second flagged
+-- Hospital Problem (slot 2) starting a day later; the rule must pick it.
+CREATE OR REPLACE MACRO enc_princ2(e) AS
+  enc_princ(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND u(e, 'princ2') < 0.10;
 CREATE OR REPLACE MACRO enc_died(e) AS
   enc_inpt(e) AND u(e, 'died') < CASE WHEN enc_pe(e) THEN 0.10 ELSE 0.04 END;
 -- quirk: 0.1% of encounterdate values are 'N/A'
