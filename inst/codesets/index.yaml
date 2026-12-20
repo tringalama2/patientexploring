@@ -22,3 +22,60 @@
     (CalViva, Anthem Medi-Cal) with commercial HMOs (Steve, 2026-12-19).
   signed_off_by: null
   signed_off_date: null
+- id: elix_ahrq_v2025
+  title: Elixhauser comorbidities (AHRQ Refined for ICD-10-CM v2025.1), codes
+  kind: codes
+  file: elix_ahrq_v2025.csv
+  version: 1
+  source_citation: >-
+    AHRQ HCUP Elixhauser Comorbidity Software Refined for ICD-10-CM, v2025.1
+    (ICD-10-CM codes Oct 2015 to Sep 2025). Format program from AHRQ's
+    AHRQ-Quality-Indicators repository; matches medicalcoder 0.10.0
+    elixhauser_ahrq2025. Built by tools/codesets/build_comorbidity.R.
+  signed_off_by: null
+  signed_off_date: null
+- id: elix_ahrq_v2025_measures
+  title: Elixhauser comorbidities (AHRQ Refined v2025.1), measures and index weights
+  kind: table
+  file: elix_ahrq_v2025_measures.csv
+  version: 1
+  source_citation: >-
+    AHRQ HCUP Elixhauser Comorbidity Software Refined v2025.1 mapping program
+    (POA rules, combined labels, hierarchy); in-hospital mortality and 30-day
+    readmission index weights from AHRQ CMR index program v2023.1 (equal to
+    medicalcoder 0.10.0 2025 weights).
+  signed_off_by: null
+  signed_off_date: null
+- id: charlson_quan2005
+  title: Charlson comorbidities (Quan 2005 ICD-10), codes
+  kind: codes
+  file: charlson_quan2005.csv
+  version: 1
+  source_citation: >-
+    Quan H et al. Coding algorithms for defining comorbidities in ICD-9-CM
+    and ICD-10 administrative data. Med Care 2005;43:1130-9. Codes from the
+    R package comorbidity 1.1.0; cross-checked against medicalcoder 0.10.0.
+  signed_off_by: null
+  signed_off_date: null
+- id: charlson_weights
+  title: Charlson weights (Charlson 1987; Quan 2011) and hierarchy
+  kind: table
+  file: charlson_weights.csv
+  version: 1
+  source_citation: >-
+    Charlson ME et al. J Chronic Dis 1987;40:373-83 (original weights).
+    Quan H et al. Am J Epidemiol 2011;173:676-82 (updated weights).
+  signed_off_by: null
+  signed_off_date: null
+- id: hfrs_gilbert2018
+  title: Hospital Frailty Risk Score (Gilbert 2018), codes and weights
+  kind: codes
+  file: hfrs_gilbert2018.csv
+  version: 1
+  source_citation: >-
+    Gilbert T et al. Development and validation of a Hospital Frailty Risk
+    Score focusing on older people in acute care settings using electronic
+    hospital records. Lancet 2018;391:1775-82. Weights from comorbidipy
+    0.8.0. Developed on UK ICD-10 data in patients aged 75 and over.
+  signed_off_by: null
+  signed_off_date: null
