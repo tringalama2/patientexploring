@@ -22,6 +22,12 @@
 #                                               10 shapes of values that failed to cast
 #                                               11 a candidate principal-diagnosis rule (O4)
 #                                               12 height after parsing (inches)
+# v1 milestone 1 (d_admissions, d_admission_dx):
+#  13 discharge dispositions (real in-hospital death spelling)
+#  14 financial classes on admissions (insurance groups for milestone 2)
+#  15 encounter rows per hospital admission id
+#  16 admissions summary (principal, LOS source, death)
+#  17 PE (I26) cohort sizes under both cohort rules
 
 .fc_small <- function(n) {
   out <- format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
@@ -34,6 +40,21 @@
   s
 }
 .fc_q <- function(con, sql) tibble::as_tibble(DBI::dbGetQuery(con, sql))
+# Category labels with counts: labels on fewer than 11 admissions, longer than
+# 60 characters, or beyond the 30 most common are folded into one row, so a
+# rare free-text value can never be shown.
+.fc_labels <- function(df) {
+  df$label[is.na(df$label)] <- "(empty)"
+  df <- df[order(-df$n), ]
+  show <- df$n >= 11 & nchar(df$label) <= 60
+  show[cumsum(show) > 30] <- FALSE
+  out <- tibble::tibble(label = df$label[show], admissions = df$n[show])
+  if (any(!show)) {
+    out <- rbind(out, tibble::tibble(label = "(other labels, each rare or long)", admissions = sum(df$n[!show])))
+  }
+  out$admissions <- .fc_small(out$admissions)
+  out
+}
 
 #' Run the Fresno export checks
 #' @param con connection from pe_build_db()
@@ -290,6 +311,91 @@ fresno_checks <- function(con, data_dir = NULL) {
   out$height_inches <- tibble::tibble(
     measure = c("Heights parsed", "5th percentile", "median", "95th percentile", "over 96 (likely cm)"),
     value = c(.fc_small(h$n), sprintf("%.1f", c(h$p5, h$p50, h$p95)), .fc_small(h$over_96))
+  )
+
+  # Milestone 1 checks read d_admissions: inpatient admissions (no
+  # observation stays) with T0 in the enrollment window.
+  dadm <- sprintf("dadm AS (
+    SELECT * FROM d_admissions
+    WHERE NOT is_observation AND t0 BETWEEN DATE '%s' AND DATE '%s')", start, end)
+
+  # 13. discharge dispositions: decides PE_DEATH_DISPOSITIONS (the real
+  # spelling of in-hospital death).
+  out$discharge_dispositions <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s SELECT discharge_disposition AS label, count(*)::DOUBLE AS n FROM dadm GROUP BY 1", dadm
+  )))
+
+  # 14. financial classes on coverage rows of admissions: milestone 2 maps
+  # these labels to insurance groups (design 6: Medicare / Medi-Cal-Medicaid /
+  # Commercial / Self-pay-Other).
+  out$financial_classes <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s SELECT c.coverage_financial_class AS label, count(DISTINCT a.encounter_id)::DOUBLE AS n
+     FROM dadm a JOIN std_coverage c ON c.coverage_encounter_id = a.encounter_id GROUP BY 1", dadm
+  )))
+
+  # 15. encounter rows per hospital admission id: does one stay span several
+  # encounter rows (which would need de-duplicating before counting stays)?
+  rh <- .fc_q(con, sprintf(
+    "WITH %s, per AS (
+       SELECT hospital_admission_id, count(*) AS k FROM dadm GROUP BY 1)
+     SELECT CASE WHEN hospital_admission_id IS NULL THEN 'no id'
+                 WHEN k = 1 THEN '1' WHEN k = 2 THEN '2' ELSE '3+' END AS rows_per_id,
+            sum(k)::DOUBLE AS admissions
+     FROM per GROUP BY 1 ORDER BY 1", dadm
+  ))
+  rh$admissions <- .fc_small(rh$admissions)
+  out$rows_per_hospital_admission <- rh
+
+  # 16. admissions summary
+  sm <- .fc_q(con, sprintf(
+    "WITH %s SELECT count(*)::DOUBLE AS n,
+       count(principal_dx)::DOUBLE AS princ,
+       count(*) FILTER (WHERE los_source = 'fractional')::DOUBLE AS fract,
+       count(*) FILTER (WHERE los_days IS NULL)::DOUBLE AS los_na,
+       count(*) FILTER (WHERE inhospital_death)::DOUBLE AS died,
+       count(*) FILTER (WHERE inhospital_death IS NULL)::DOUBLE AS death_na
+     FROM dadm", dadm
+  ))
+  n_obs <- .fc_q(con, sprintf(
+    "SELECT count(*)::DOUBLE AS n FROM d_admissions WHERE is_observation AND t0 BETWEEN DATE '%s' AND DATE '%s'",
+    start, end
+  ))$n
+  out$admissions_summary <- tibble::tibble(
+    measure = c(
+      "Admissions in window", "Observation stays in window", "With a principal diagnosis",
+      "LOS from fractional days", "LOS missing", "In-hospital death", "Disposition missing"
+    ),
+    value = c(
+      .fc_small(sm$n), .fc_small(n_obs), .fc_share(sm$princ, sm$n), .fc_share(sm$fract, sm$n),
+      .fc_share(sm$los_na, sm$n), .fc_share(sm$died, sm$n), .fc_share(sm$death_na, sm$n)
+    )
+  )
+
+  # 17. PE (I26) cohort sizes: first qualifying admission per patient, T0 in
+  # [PE_ENROLL_START, PE_DATA_END - 30], age >= 18 (design 4.1), under each
+  # cohort rule, plus I26 admissions that principal-only drops for lack of a
+  # principal flag.
+  pe <- .fc_q(con, sprintf(
+    "WITH elig AS (
+       SELECT a.patient_id, a.encounter_id, a.t0, a.principal_dx,
+              bool_or(x.poa_present) AS poa
+       FROM d_admissions a JOIN d_admission_dx x USING (encounter_id)
+       WHERE NOT a.is_observation AND starts_with(x.icd10_norm, 'I26')
+         AND a.t0 BETWEEN DATE '%s' AND DATE '%s' AND a.age_at_t0 >= 18
+       GROUP BY ALL)
+     SELECT
+       (SELECT count(DISTINCT patient_id) FROM elig WHERE poa)::DOUBLE AS n_poa,
+       (SELECT count(DISTINCT patient_id) FROM elig WHERE starts_with(principal_dx, 'I26'))::DOUBLE AS n_princ,
+       (SELECT count(*) FROM elig WHERE poa AND principal_dx IS NULL)::DOUBLE AS n_noflag",
+    start, format(PE_DATA_END - 30)
+  ))
+  out$pe_cohort_sizes <- tibble::tibble(
+    measure = c(
+      "Patients: I26 coded + present on admission (default)",
+      "Patients: I26 principal diagnosis only",
+      "Admissions with I26 present on admission but no principal flag"
+    ),
+    value = .fc_small(c(pe$n_poa, pe$n_princ, pe$n_noflag))
   )
 
   out

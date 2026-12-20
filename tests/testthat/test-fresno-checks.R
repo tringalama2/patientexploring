@@ -2,7 +2,7 @@ source(file.path(pe_repo_root(), "tools", "validate", "fresno_checks.R"), local 
 
 test_that("Fresno checks run on synthetic data and return aggregates only", {
   res <- fresno_checks(pe_test_con(), pe_test_dir())
-  expect_length(res, 12 + 2) # check 4 and check 8 have two tables each
+  expect_length(res, 17 + 2) # check 4 and check 8 have two tables each
   expect_true(nrow(res$principal_dx_candidate) > 0)
   # the synthetic set has unparseable encounter dates; their shapes are listed
   expect_true("encounterdate" %in% res$failed_value_shapes$column_name)
@@ -15,7 +15,7 @@ test_that("Fresno checks run on synthetic data and return aggregates only", {
     expect_false(any(grepl("SYN[0-9]|E[0-9]{9}", unlist(lapply(tb, as.character)))), label = nm)
   }
   expect_true(any(res$data_source$is_fresno_value))
-  expect_true(all(res$flag_spellings$read_as[!is.na(res$flag_spellings$raw_value)] %in% c("Yes", "No", "NOT RECOGNIZED")))
+  expect_true(all(res$flag_spellings$read_as[!is.na(res$flag_spellings$raw_value)] %in% c("Yes", "No", "Unknown (NULL)")))
 })
 
 test_that("small counts are suppressed", {
@@ -29,4 +29,26 @@ test_that("Fresno checks run on a real-shaped export", {
   expect_true("id_list" %in% res$files$status)
   expect_true(all(c("patients", "lab", "coverage") %in% res$tables$table_name))
   pe_close(pe_paths(d)$db)
+})
+
+test_that("milestone 1 checks report dispositions, classes and both PE cohorts", {
+  res <- fresno_checks(pe_test_con(), pe_test_dir())
+  m <- pe_test_manifest()
+  for (nm in c("discharge_dispositions", "financial_classes", "rows_per_hospital_admission",
+               "admissions_summary", "pe_cohort_sizes")) {
+    expect_s3_class(res[[nm]], "tbl_df")
+  }
+  # deaths in the window are under 11 on tiny, so "Expired" is folded away
+  expect_true("Home or Self Care" %in% res$discharge_dispositions$label)
+  expect_false("Expired" %in% res$discharge_dispositions$label)
+  expect_equal(res$rows_per_hospital_admission$rows_per_id, "1")
+  expect_equal(res$pe_cohort_sizes$value[1:2],
+    .fc_small(c(m$n_pe_index_poa_in_window, m$n_pe_index_principal_in_window)))
+})
+
+test_that("rare or long labels are folded", {
+  df <- data.frame(label = c("Expired", "Home", "x", strrep("y", 61), NA), n = c(50, 500, 3, 40, 20))
+  out <- .fc_labels(df)
+  expect_equal(out$label, c("Home", "Expired", "(empty)", "(other labels, each rare or long)"))
+  expect_equal(out$admissions, c("500", "50", "20", "43"))
 })
