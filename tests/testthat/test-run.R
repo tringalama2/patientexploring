@@ -25,3 +25,14 @@ test_that("a hard feasibility failure keeps flow and Table 1 but drops the model
   expect_s3_class(r$table1, "pe_table1")
   expect_equal(nrow(r$flow), 7)
 })
+
+test_that("an empty cohort runs through every output without an error", {
+  con <- mem_con()
+  setup(con, list(list(enc = adm("E1"), dx = dxrow("I10", poa = "Y"))))
+  s <- t1_study(); s$exposure$variable <- "insurance"; s$covariates <- list("age", "sex")
+  r <- pe_run_study(con, s, lib_load())
+  expect_false(pe_feasible(r$feasibility))
+  expect_true(all(r$flow$n_units == 0))
+  dir <- withr::local_tempdir()
+  expect_silent(out_bundle(r, dir))
+})

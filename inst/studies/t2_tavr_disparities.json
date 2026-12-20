@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "app_version": "0.0.0.9000",
+  "title": "Disparities in TAVR use in aortic stenosis",
+  "pathway": "association",
+  "unit": "index_admission",
+  "eligibility": {
+    "index_codeset": "aortic_stenosis_v1",
+    "dx_position": "poa_any",
+    "include_observation": false,
+    "age_min": 18,
+    "age_max": null,
+    "exclusions": []
+  },
+  "time_zero": {"anchor": "admission_date"},
+  "exposure": {"variable": "insurance"},
+  "outcome": {"variable": "tavr_during_stay"},
+  "covariates": ["age", "sex", "race", "elix_count"],
+  "export": {"suppress_small_cells": true}
+}

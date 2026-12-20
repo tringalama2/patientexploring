@@ -14,7 +14,7 @@
   } else {
     g <- ifelse(is.na(x), "Unknown", as.character(x))
     tab <- table(g[g != "Unknown"])
-    lv <- c(names(tab)[order(-tab, names(tab))], if (any(g == "Unknown")) "Unknown")
+    lv <- c(if (length(tab)) names(tab)[order(-tab, names(tab))], if (any(g == "Unknown")) "Unknown")
   }
   list(g = factor(g, levels = lv), levels = lv)
 }

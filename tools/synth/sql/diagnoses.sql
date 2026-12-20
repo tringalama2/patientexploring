@@ -9,6 +9,11 @@
 -- Secondary PE (enc_pe2): slot 2 billed I26.99 POA Yes.
 -- Repeated principal (enc_princ2): slot 2 is a second flagged Hospital
 -- Problem starting one day later.
+-- Sepsis admission (enc_sepsis): slots 0 and 1 A41.9, billed POA Yes; slot
+-- 2 K74.60 POA Yes on cirrhosis admissions (enc_cirrh), else E78.5.
+-- Aortic stenosis (enc_as): slots 0 and 1 I35.0, billed POA Yes.
+-- Background codes exclude sepsis, cirrhosis and aortic stenosis so the
+-- planted T2/T3 cohorts and effects are exact.
 -- Quirk: ~1% of Billing/outpatient diagnosis_start_date values are the
 -- 1899-12-31 sentinel.
 WITH d AS (
@@ -23,9 +28,12 @@ WITH d AS (
     CASE
       WHEN enc_pe(e) AND s IN (0, 1) THEN pick(e, 'pe', ['I26.99', 'I26.09', 'I26.92', 'I26.99'])
       WHEN enc_pe2(e) AND s = 2 THEN 'I26.99'
+      WHEN enc_sepsis(e) AND s IN (0, 1) THEN 'A41.9'
+      WHEN enc_sepsis(e) AND s = 2 THEN CASE WHEN enc_cirrh(e) THEN 'K74.60' ELSE 'E78.5' END
+      WHEN enc_as(e) AND s IN (0, 1) THEN 'I35.0'
       ELSE pick(r, 'dx', ['I10', 'E11.9', 'J18.9', 'N17.9', 'I50.9', 'J44.1',
-                          'A41.9', 'K70.30', 'N39.0', 'E78.5', 'F17.210',
-                          'I48.91', 'Z79.01', 'K74.60', 'D64.9', 'R07.9'])
+                          'K21.9', 'M54.50', 'N39.0', 'E78.5', 'F17.210',
+                          'I48.91', 'Z79.01', 'G47.33', 'D64.9', 'R07.9'])
     END AS code,
     enc_inpt(e) AND ((s = 0 AND enc_princ(e)) OR (s = 2 AND enc_princ2(e))) AS princ
   FROM d
@@ -53,6 +61,7 @@ SELECT
   CASE WHEN dtype <> 'Billing Diagnosis' THEN NULL
        WHEN enc_pe(e) AND s = 1 THEN CASE WHEN enc_pe_hac(e) THEN 'No' ELSE 'Yes' END
        WHEN enc_pe2(e) AND s = 2 THEN 'Yes'
+       WHEN (enc_sepsis(e) OR enc_as(e)) AND s IN (1, 2) THEN 'Yes'
        ELSE pick(r, 'poa', ['Yes', 'Yes', 'Yes', 'No', 'Unknown', 'Clinically Undetermined',
                             'Exempt from POA reporting', '*Not Applicable'])
   END AS diagnosis_present_on_admission,

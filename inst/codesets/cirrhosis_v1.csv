@@ -1,0 +1,7 @@
+code,code_type,match,description
+K703,icd10,prefix,Alcoholic cirrhosis of liver
+K717,icd10,exact,Toxic liver disease with fibrosis and cirrhosis of liver
+K743,icd10,exact,Primary biliary cirrhosis
+K744,icd10,exact,Secondary biliary cirrhosis
+K745,icd10,exact,"Biliary cirrhosis, unspecified"
+K746,icd10,prefix,Other and unspecified cirrhosis of liver

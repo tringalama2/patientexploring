@@ -9,7 +9,7 @@
   # covariates: categorical -> factor, reference = largest group
   for (v in p$covariates[p$kinds[p$covariates] == "categorical"]) {
     tab <- table(d[[v]])
-    d[[v]] <- factor(d[[v]], levels = names(tab)[order(-tab, names(tab))])
+    d[[v]] <- factor(d[[v]], levels = if (length(tab)) names(tab)[order(-tab, names(tab))] else character(0))
   }
   d
 }

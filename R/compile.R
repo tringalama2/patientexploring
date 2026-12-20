@@ -119,7 +119,8 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       measure = .param_ok(p$measure, "^[A-Z_]+$"), weight = .param_ok(p$weight, "^[a-z][a-z0-9_]*$"),
       elix_measures = .cs_table(PE_COMORB_CODESETS[["elix_measures"]]),
       charlson_weights = .cs_table(PE_COMORB_CODESETS[["charlson_weights"]]),
-      match_x = .cs_match("x.icd10_norm"), match_d = .cs_match("d.icd10_norm")
+      match_x = .cs_match("x.icd10_norm"), match_d = .cs_match("d.icd10_norm"),
+      match_b = .cs_match("upper(trim(b.billing_procedure_code))")
     ))
     out[[paste0("var_", id)]] <- sprintf("create or replace temp table s_var_%s as\n%s", id, body)
   }

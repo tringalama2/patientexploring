@@ -1,0 +1,3 @@
+code,code_type,match,description
+I350,icd10,exact,Nonrheumatic aortic (valve) stenosis
+I352,icd10,exact,Nonrheumatic aortic (valve) stenosis with insufficiency

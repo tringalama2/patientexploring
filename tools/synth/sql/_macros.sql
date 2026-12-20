@@ -1,6 +1,6 @@
 -- Shared macros for the synthetic PEDB generator.
 -- Placeholders filled by tools/synth/generate.R: {{seed}}, {{sf_fraction}},
--- {{fresno_source}}, {{k_enc}}, {{pe_rate}} (per-patient rates: see
+-- {{fresno_source}}, {{k_enc}}, {{pe_rate}}, {{sepsis_rate}}, {{as_rate}} (rates: see
 -- synth_profiles in generate.R).
 --
 -- Determinism: every random value is hash(row id, seed, salt), never random(),
@@ -66,11 +66,27 @@ CREATE OR REPLACE MACRO enc_princ(e) AS
 -- slot 2 (any-position cohort only).
 CREATE OR REPLACE MACRO enc_pe2(e) AS
   enc_inpt(e) AND NOT enc_pe(e) AND u(e, 'pe2') < 0.02;
--- Repeated principal: 10% of flagged non-PE admissions have a second flagged
+-- Sepsis (T3): {{sepsis_rate}} of other admissions bill A41.9 present on
+-- admission; a quarter of them also bill cirrhosis (K74.60) present on
+-- admission. Planted effect: in-hospital death odds ratio 2.0 for cirrhosis
+-- (death 10% without, 18.18% with: odds 0.111 vs 0.222).
+CREATE OR REPLACE MACRO enc_sepsis(e) AS
+  enc_inpt(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND u(e, 'sepsis') < {{sepsis_rate}};
+CREATE OR REPLACE MACRO enc_cirrh(e) AS enc_sepsis(e) AND u(e, 'cirrh') < 0.25;
+-- Aortic stenosis (T2): {{as_rate}} of the remaining admissions bill I35.0
+-- present on admission; 30% of them have TAVR (CPT 33361) billed.
+CREATE OR REPLACE MACRO enc_as(e) AS
+  enc_inpt(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND NOT enc_sepsis(e) AND u(e, 'as') < {{as_rate}};
+CREATE OR REPLACE MACRO enc_tavr(e) AS enc_as(e) AND u(e, 'tavr') < 0.30;
+-- Repeated principal: 10% of flagged non-PE, non-sepsis, non-AS admissions have a second flagged
 -- Hospital Problem (slot 2) starting a day later; the rule must pick it.
 CREATE OR REPLACE MACRO enc_princ2(e) AS
-  enc_princ(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND u(e, 'princ2') < 0.10;
+  enc_princ(e) AND NOT enc_pe(e) AND NOT enc_pe2(e)
+  AND NOT enc_sepsis(e) AND NOT enc_as(e) AND u(e, 'princ2') < 0.10;
 CREATE OR REPLACE MACRO enc_died(e) AS
-  enc_inpt(e) AND u(e, 'died') < CASE WHEN enc_pe(e) THEN 0.10 ELSE 0.04 END;
+  enc_inpt(e) AND u(e, 'died') < CASE WHEN enc_pe(e) THEN 0.10
+                                       WHEN enc_cirrh(e) THEN 0.18182
+                                       WHEN enc_sepsis(e) THEN 0.10
+                                       ELSE 0.04 END;
 -- quirk: 0.1% of encounterdate values are 'N/A'
 CREATE OR REPLACE MACRO enc_bad_date(e) AS u(e, 'baddate') < 0.001;

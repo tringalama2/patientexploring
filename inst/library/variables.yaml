@@ -101,6 +101,25 @@
   anchor: discharge
   caveat: "Only readmissions to CHS hospitals are counted."
   version: 1
+- id: cirrhosis
+  label: Cirrhosis
+  group: Conditions
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: dx_flag_baseline
+  params: {codeset: cirrhosis_v1}
+  version: 1
+- id: tavr_during_stay
+  label: TAVR during the stay
+  group: Procedures
+  kind: binary
+  roles: [outcome]
+  window: index_stay
+  template: proc_during_stay
+  params: {codeset: tavr_cpt_v1}
+  caveat: "From billed CPT codes on the admission."
+  version: 1
 
 # --- Comorbidities (plan M3). Generated from the code set files; the
 # window means the index stay (with POA rules) plus 365 days before T0.

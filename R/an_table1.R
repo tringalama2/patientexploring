@@ -34,7 +34,8 @@
 #' @param study a `pe_study`
 #' @param lib from [lib_load()]
 #' @return a `pe_table1` list: `data` (variable, label, level, group, n,
-#'   pct, median, q1, q3, missing, smd), `gt` (gtsummary), `groups`,
+#'   pct, median, q1, q3, missing, smd), `gt` (gtsummary; NULL for an
+#'   empty cohort), `groups`,
 #'   `smd_max`
 #' @keywords internal
 an_table1 <- function(df, study, lib) {
@@ -74,6 +75,7 @@ an_table1 <- function(df, study, lib) {
 
 .t1_gt <- function(p, vars, data) {
   d <- p$df[c(vars, if (length(p$groups)) ".group")]
+  if (!nrow(d)) return(NULL) # empty cohort: the flow explains why
   type <- lapply(vars, function(v) {
     stats::as.formula(sprintf("`%s` ~ '%s'", v, c(continuous = "continuous", binary = "dichotomous",
       categorical = "categorical")[[p$kinds[[v]]]]))
