@@ -16,7 +16,7 @@ How much review each kind of set needs:
 
 ## Status
 
-Every shipped set was signed off by Steve on 2026-12-20. Cirrhosis, aortic stenosis and sepsis are at version 2 after his revisions; all others are at version 1.
+Every shipped set was signed off by Steve on 2026-12-20. Cirrhosis and aortic stenosis are at version 2 and sepsis at version 3 after his revisions; all others are at version 1.
 
 ## Notes on individual sets
 
@@ -35,15 +35,15 @@ Shearer et al. built the set from a systematic review of 18 validation studies. 
 
 When a study uses cirrhosis, the methods paragraph says why this set was chosen (`methods_note` in the index).
 
-### Sepsis (`sepsis_v1`, version 2)
+### Sepsis (`sepsis_v1`, version 3)
 
 The set uses explicit sepsis codes only:
 
 - the categories A40, A41 and R65.2;
-- organism-specific sepsis: A20.7, A21.7, A22.7, A24.1, A26.7, A28.2, A32.7, A39.2 to A39.4, A42.7, A54.86, B00.7 and B37.7;
+- organism-specific sepsis: A02.1, A20.7, A21.7, A22.7, A24.1, A26.7, A28.2, A32.7, A39.2 to A39.4, A42.7, A54.86, B00.7 and B37.7;
 - postprocedural sepsis (T81.44) and septic shock (T81.12).
 
-Implicit definitions (an infection code plus an organ dysfunction code) are not used.
+Implicit definitions (an infection code plus an organ dysfunction code) are not used. Puerperal and obstetric sepsis (O85, O86.04) were considered and left out.
 
 ### Aortic stenosis (`aortic_stenosis_v1`, version 2)
 

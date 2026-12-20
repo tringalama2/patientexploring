@@ -18,7 +18,7 @@ test_that("aortic stenosis adds rheumatic and congenital codes", {
 
 test_that("sepsis adds organism-specific and postprocedural codes", {
   x <- lib_codeset("sepsis_v1")
-  want <- c("A40", "A41", "R652", "A227", "A267", "A282", "A327", "A392", "A393", "A394",
+  want <- c("A40", "A41", "R652", "A021", "A227", "A267", "A282", "A327", "A392", "A393", "A394",
     "A427", "A5486", "B007", "B377", "A207", "A217", "A241", "T8144", "T8112")
   expect_setequal(x$code, want)
   expect_true(all(x$match[x$code %in% c("A392", "A393", "A394", "T8144", "T8112")] == "prefix"))
@@ -27,7 +27,7 @@ test_that("sepsis adds organism-specific and postprocedural codes", {
 test_that("every shipped code set is signed off (Steve, 2026-12-20)", {
   cs <- lib_codesets()
   expect_false(any(cs$draft))
-  expect_true(all(cs$version[cs$id %in% signed] == 2L))
+  expect_equal(cs$version[match(signed, cs$id)], c(2L, 2L, 3L))
 })
 
 test_that("choosing cirrhosis puts the reason for its code set in the methods", {

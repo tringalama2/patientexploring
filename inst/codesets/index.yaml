@@ -104,15 +104,17 @@
   title: Sepsis, explicit codes (ICD-10-CM A40, A41, R65.2 and organism-specific sepsis)
   kind: codes
   file: sepsis_v1.csv
-  version: 2
+  version: 3
   source_citation: >-
     ICD-10-CM FY2025 categories A40 (streptococcal sepsis), A41 (other
     sepsis) and R65.2 (severe sepsis), plus organism-specific sepsis codes
-    (A20.7, A21.7, A22.7, A24.1, A26.7, A28.2, A32.7, A39.2-A39.4, A42.7,
+    (A02.1, A20.7, A21.7, A22.7, A24.1, A26.7, A28.2, A32.7, A39.2-A39.4, A42.7,
     A54.86, B00.7, B37.7) and postprocedural sepsis and septic shock (T81.44,
     T81.12). Explicit codes only; implicit (infection plus organ dysfunction)
     definitions are not used. Version 2 added the organism-specific and
-    postprocedural codes (Steve, 2026-12-20).
+    postprocedural codes; version 3 added A02.1 Salmonella sepsis (Steve,
+    2026-12-20). Puerperal and obstetric sepsis (O85, O86.04) deliberately
+    not included.
   signed_off_by: Steve
   signed_off_date: 2026-12-20
 - id: cirrhosis_v1
