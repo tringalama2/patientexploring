@@ -124,7 +124,7 @@ the principal-only cohort, and the app reports how many there are. See design sp
 
 ## Decision
 
-One line: **R/Option A**, **R/Option B**, or **Python**.
+**R/Option A (R + shinyelectron bundled)**, chosen by Steve on 2026-12-19. It installed without admin rights and ran the full load and Table 1 on both Mac (Apple Silicon, after the ad-hoc re-sign in package.yml) and Windows (one SmartScreen warning), and the real Fresno export loads fully. The spike is closed; v1 is built on this stack.
 
 ## Bench runs (appended by tools/bench/bench.R; keep this section last)
 
