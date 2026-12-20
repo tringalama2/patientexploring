@@ -5,7 +5,7 @@ test_that("spike cohort matches planted PE index admissions", {
   con <- pe_test_con()
   m <- pe_test_manifest()
   df <- spike_cohort(con)
-  expect_equal(nrow(df), m$n_pe_index_admissions_in_window)
+  expect_equal(nrow(df), m$n_pe_index_poa_in_window)
   expect_equal(anyDuplicated(df$patient_id), 0)
   expect_true(all(df$t0 >= as.Date("2020-06-01") & df$t0 <= as.Date("2025-05-01")))
   expect_lte(max(df$age), 90)
