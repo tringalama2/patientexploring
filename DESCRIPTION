@@ -12,11 +12,14 @@ Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends: R (>= 4.4)
 Imports:
+    cardx,
     DBI,
     duckdb (>= 2.0.0),
     glue,
+    gtsummary,
     jsonlite,
     parallel,
+    smd,
     stats,
     tibble,
     utils,
@@ -24,16 +27,13 @@ Imports:
     yaml
 Suggests:
     bslib,
-    cardx,
     gt,
-    gtsummary,
     mirai,
     pkgload,
     readr,
     shiny,
     shinyFiles,
     shinytest2,
-    smd,
     testthat (>= 3.0.0),
     withr
 Config/testthat/edition: 3

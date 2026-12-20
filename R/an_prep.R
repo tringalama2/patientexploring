@@ -1,0 +1,48 @@
+# Shape the analytic tibble for the analysis layer (dev spec 7): exposure
+# groups and their reference, Unknown as a category, library labels.
+
+# Reference group rules (plan M3, decision 6): binary -> "No"; admission
+# year -> earliest year; other categories -> the largest group (ties by name).
+.an_exposure_groups <- function(x, id, kind) {
+  if (kind == "continuous") return(list(g = NULL, levels = character(0)))
+  if (kind == "binary") {
+    g <- ifelse(is.na(x), "Unknown", ifelse(x, "Yes", "No"))
+    lv <- c("No", "Yes", if (anyNA(x)) "Unknown")
+  } else if (id == "admission_year") {
+    g <- ifelse(is.na(x), "Unknown", as.character(x))
+    lv <- c(as.character(sort(unique(stats::na.omit(x)))), if (anyNA(x)) "Unknown")
+  } else {
+    g <- ifelse(is.na(x), "Unknown", as.character(x))
+    tab <- table(g[g != "Unknown"])
+    lv <- c(names(tab)[order(-tab, names(tab))], if (any(g == "Unknown")) "Unknown")
+  }
+  list(g = factor(g, levels = lv), levels = lv)
+}
+
+#' Prepare analytic data for tables and models
+#' @param df from [build_analytic()]`$data`
+#' @param study a `pe_study`
+#' @param lib from [lib_load()]
+#' @return a list: `df` (categorical NA -> "Unknown"; `.group` factor of
+#'   exposure groups unless the exposure is continuous), `exposure`,
+#'   `exposure_kind`, `groups`, `outcome`, `outcome_kind`, `covariates`,
+#'   `kinds` and `labels` (named by variable id)
+#' @keywords internal
+an_prepare <- function(df, study, lib) {
+  exposure <- study$exposure$variable
+  outcome <- study$outcome$variable
+  covariates <- setdiff(as.character(unlist(study$covariates)), c(exposure, outcome))
+  vars <- c(exposure, covariates, outcome)
+  kinds <- vapply(vars, function(v) lib[[v]]$kind, "")
+  labels <- vapply(vars, function(v) lib[[v]]$label, "")
+  for (v in vars[kinds == "categorical"]) {
+    df[[v]] <- ifelse(is.na(df[[v]]), "Unknown", as.character(df[[v]]))
+  }
+  eg <- .an_exposure_groups(df[[exposure]], exposure, kinds[[exposure]])
+  if (!is.null(eg$g)) df$.group <- eg$g
+  list(
+    df = df, exposure = exposure, exposure_kind = kinds[[exposure]], groups = eg$levels,
+    outcome = outcome, outcome_kind = kinds[[outcome]], covariates = covariates,
+    kinds = kinds, labels = labels
+  )
+}
