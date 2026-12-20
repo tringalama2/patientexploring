@@ -67,6 +67,8 @@ lib_load <- function() {
     if (!file.exists(file.path(tdir, paste0(e$template %||% "", ".sql")))) {
       probs <- c(probs, sprintf("%s: template %s not found", id, e$template %||% ""))
     }
+    if (!(e$anchor %||% "t0") %in% c("t0", "discharge")) probs <- c(probs, sprintf("%s: anchor must be t0 or discharge", id))
+    if (!is.null(e$needs) && !identical(e$needs, "comorb")) probs <- c(probs, sprintf("%s: unknown needs %s", id, e$needs))
     if (!is.null(e$params$codeset) && !e$params$codeset %in% cs$id) {
       probs <- c(probs, sprintf("%s: code set %s not found", id, e$params$codeset))
     }
@@ -83,7 +85,8 @@ lib_load <- function() {
 #' @param lib from [lib_load()]
 #' @param role `"covariate"`, `"exposure_a"` or `"outcome"`
 #' @param lookback covariate lookback in days
-#' @return a tibble: `id`, `label`, `allowed`, `reason`, `draft`
+#' @return a tibble: `id`, `label`, `group` (heading on the screen),
+#'   `allowed`, `reason`, `draft`
 #' @keywords internal
 lib_choices <- function(lib, role, lookback = PE_LOOKBACK_DAYS) {
   cs <- lib_codesets()
@@ -95,6 +98,7 @@ lib_choices <- function(lib, role, lookback = PE_LOOKBACK_DAYS) {
   tibble::tibble(
     id = unname(vapply(es, `[[`, "", "id")),
     label = unname(vapply(es, `[[`, "", "label")),
+    group = unname(vapply(es, function(e) e$group %||% "General", "")),
     allowed = unname(is.na(reason)),
     reason = unname(reason),
     draft = unname(draft)

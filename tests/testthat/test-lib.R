@@ -1,11 +1,15 @@
 # Variable library and code sets (dev spec 6).
 
-test_that("the shipped library loads with the milestone 2 variables", {
+test_that("the shipped library loads with the core and comorbidity variables", {
   lib <- lib_load()
-  expect_setequal(names(lib), c(
+  core <- c(
     "age", "sex", "race", "ethnicity", "insurance", "admission_year",
     "inhospital_death", "los", "death_30d", "death_90d", "readmit_30d"
-  ))
+  )
+  expect_true(all(core %in% names(lib)))
+  expect_setequal(setdiff(names(lib), core)[!startsWith(setdiff(names(lib), core), "elix_")],
+    c("charlson_score", "charlson_score_quan2011", "hfrs_score", "hfrs_group"))
+  expect_equal(lib$readmit_30d$anchor, "discharge")
   expect_equal(lib$death_30d$params$days, 30L)
 })
 

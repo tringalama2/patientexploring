@@ -6,8 +6,10 @@
 # window: at_t0 (known at admission), index_stay (admission to discharge),
 # or {start, end} in days relative to T0.
 #
-# Comorbidity flags (dx_flag_baseline), Elixhauser, Charlson and the
-# Hospital Frailty Risk Score come in milestone 3 with their code sets.
+# anchor: t0 (default) or discharge. A discharge-anchored outcome needs its
+# whole window inside the data counted from discharge (readmission).
+# needs: comorb runs the shared comorbidity steps (inst/sql/study/comorb_*).
+# group: the heading the variable sits under on the covariate screen.
 
 - id: age
   label: Age (years)
@@ -95,5 +97,466 @@
   window: {start: 1, end: 30}
   template: readmit_within
   params: {days: 30}
+  anchor: discharge
   caveat: "Only readmissions to CHS hospitals are counted."
+  version: 1
+
+# --- Comorbidities (plan M3). Generated from the code set files; the
+# window means the index stay (with POA rules) plus 365 days before T0.
+- id: elix_aids
+  label: "Acquired immune deficiency syndrome"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: AIDS}
+  version: 1
+- id: elix_alcohol
+  label: "Alcohol abuse"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: ALCOHOL}
+  version: 1
+- id: elix_anemdef
+  label: "Anemias due to other nutritional deficiencies"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: ANEMDEF}
+  version: 1
+- id: elix_autoimmune
+  label: "Autoimmune conditions"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: AUTOIMMUNE}
+  version: 1
+- id: elix_bldloss
+  label: "Chronic blood loss anemia (iron deficiency)"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: BLDLOSS}
+  version: 1
+- id: elix_cancer_leuk
+  label: "Leukemia"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: CANCER_LEUK}
+  version: 1
+- id: elix_cancer_lymph
+  label: "Lymphoma"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: CANCER_LYMPH}
+  version: 1
+- id: elix_cancer_mets
+  label: "Metastatic cancer"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: CANCER_METS}
+  version: 1
+- id: elix_cancer_nsitu
+  label: "Solid tumor without metastasis, in situ"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: CANCER_NSITU}
+  version: 1
+- id: elix_cancer_solid
+  label: "Solid tumor without metastasis, malignant"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: CANCER_SOLID}
+  version: 1
+- id: elix_cbvd
+  label: "Cerebrovascular disease"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: CBVD}
+  version: 1
+- id: elix_hf
+  label: "Heart failure"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: HF}
+  version: 1
+- id: elix_coag
+  label: "Coagulopathy"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: COAG}
+  version: 1
+- id: elix_dementia
+  label: "Dementia"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: DEMENTIA}
+  version: 1
+- id: elix_depress
+  label: "Depression"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: DEPRESS}
+  version: 1
+- id: elix_diab_cx
+  label: "Diabetes with chronic complications"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: DIAB_CX}
+  version: 1
+- id: elix_diab_uncx
+  label: "Diabetes without chronic complications"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: DIAB_UNCX}
+  version: 1
+- id: elix_drug_abuse
+  label: "Drug abuse"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: DRUG_ABUSE}
+  version: 1
+- id: elix_htn_cx
+  label: "Hypertension, complicated"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: HTN_CX}
+  version: 1
+- id: elix_htn_uncx
+  label: "Hypertension, uncomplicated"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: HTN_UNCX}
+  version: 1
+- id: elix_liver_mld
+  label: "Liver disease, mild"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: LIVER_MLD}
+  version: 1
+- id: elix_liver_sev
+  label: "Liver disease, moderate to severe"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: LIVER_SEV}
+  version: 1
+- id: elix_lung_chronic
+  label: "Chronic pulmonary disease"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: LUNG_CHRONIC}
+  version: 1
+- id: elix_neuro_movt
+  label: "Neurological disorders affecting movement"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: NEURO_MOVT}
+  version: 1
+- id: elix_neuro_oth
+  label: "Other neurological disorders"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: NEURO_OTH}
+  version: 1
+- id: elix_neuro_seiz
+  label: "Seizures and epilepsy"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: NEURO_SEIZ}
+  version: 1
+- id: elix_obese
+  label: "Obesity"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: OBESE}
+  version: 1
+- id: elix_paralysis
+  label: "Paralysis"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: PARALYSIS}
+  version: 1
+- id: elix_perivasc
+  label: "Peripheral vascular disease"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: PERIVASC}
+  version: 1
+- id: elix_psychoses
+  label: "Psychoses"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: PSYCHOSES}
+  version: 1
+- id: elix_pulmcirc
+  label: "Pulmonary circulation disease"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: PULMCIRC}
+  version: 1
+- id: elix_renlfl_mod
+  label: "Renal failure, moderate"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: RENLFL_MOD}
+  version: 1
+- id: elix_renlfl_sev
+  label: "Renal failure, severe"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: RENLFL_SEV}
+  version: 1
+- id: elix_thyroid_hypo
+  label: "Hypothyroidism"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: THYROID_HYPO}
+  version: 1
+- id: elix_thyroid_oth
+  label: "Other thyroid disorders"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: THYROID_OTH}
+  version: 1
+- id: elix_ulcer_peptic
+  label: "Peptic ulcer disease x bleeding"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: ULCER_PEPTIC}
+  version: 1
+- id: elix_valve
+  label: "Valvular disease"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: VALVE}
+  version: 1
+- id: elix_wghtloss
+  label: "Weight loss"
+  group: Comorbidities (Elixhauser, AHRQ)
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_flag
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, measure: WGHTLOSS}
+  version: 1
+- id: elix_count
+  label: Number of Elixhauser comorbidities
+  group: Comorbidity scores
+  kind: continuous
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_count
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025}
+  caveat: "AHRQ Elixhauser Comorbidity Software Refined v2025.1."
+  version: 1
+- id: elix_mortality_index
+  label: Elixhauser in-hospital mortality index (AHRQ)
+  group: Comorbidity scores
+  kind: continuous
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_index
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, weight: w_mortality}
+  caveat: "AHRQ Elixhauser Comorbidity Software Refined v2025.1."
+  version: 1
+- id: elix_readmission_index
+  label: Elixhauser 30-day readmission index (AHRQ)
+  group: Comorbidity scores
+  kind: continuous
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: elix_index
+  needs: comorb
+  params: {codeset: elix_ahrq_v2025, weight: w_readmission}
+  caveat: "AHRQ Elixhauser Comorbidity Software Refined v2025.1."
+  version: 1
+- id: charlson_score
+  label: Charlson comorbidity index
+  group: Comorbidity scores
+  kind: continuous
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: charlson_score
+  needs: comorb
+  params: {codeset: charlson_quan2005, weight: w_charlson}
+  caveat: "Quan 2005 ICD-10 codes with the original Charlson 1987 weights."
+  version: 1
+- id: charlson_score_quan2011
+  label: Charlson comorbidity index (Quan 2011 weights)
+  group: Comorbidity scores
+  kind: continuous
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: charlson_score
+  needs: comorb
+  params: {codeset: charlson_quan2005, weight: w_quan2011}
+  caveat: "Quan 2005 ICD-10 codes with the updated Quan 2011 weights."
+  version: 1
+- id: hfrs_score
+  label: Hospital Frailty Risk Score
+  group: Comorbidity scores
+  kind: continuous
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: hfrs_score
+  needs: comorb
+  params: {codeset: hfrs_gilbert2018}
+  caveat: "Developed on UK ICD-10 data in patients aged 75 and over (Gilbert 2018)."
+  version: 1
+- id: hfrs_group
+  label: Hospital Frailty Risk Score group
+  group: Comorbidity scores
+  kind: categorical
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: hfrs_group
+  needs: comorb
+  params: {codeset: hfrs_gilbert2018}
+  caveat: "Developed on UK ICD-10 data in patients aged 75 and over (Gilbert 2018)."
   version: 1

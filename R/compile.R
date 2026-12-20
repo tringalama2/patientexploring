@@ -9,6 +9,12 @@
 .cs_match <- function(col) {
   sprintf("((c.match = 'prefix' and starts_with(%s, c.code)) or (c.match = 'exact' and %s = c.code))", col, col)
 }
+# A template parameter that is pasted into SQL must match `pattern`.
+.param_ok <- function(x, pattern) {
+  if (is.null(x)) return("")
+  if (!is.character(x) || length(x) != 1L || !grepl(pattern, x)) stop("bad template parameter: ", x)
+  x
+}
 .fill <- function(sql, vals) {
   as.character(glue::glue(sql, .envir = list2env(vals), .open = "{{", .close = "}}"))
 }
@@ -18,10 +24,30 @@
   unique(c(study$exposure$variable, study$outcome$variable, as.character(unlist(study$covariates))))
 }
 
+# Shared comorbidity steps (plan M3 task 2): run once when any chosen
+# variable has `needs: comorb`, in this order, with these code sets.
+PE_COMORB_STEPS <- c("comorb_base", "comorb_elix", "comorb_charlson", "comorb_hfrs")
+PE_COMORB_CODESETS <- c(
+  elix_codes = "elix_ahrq_v2025", elix_measures = "elix_ahrq_v2025_measures",
+  charlson_codes = "charlson_quan2005", charlson_weights = "charlson_weights",
+  hfrs_codes = "hfrs_gilbert2018"
+)
+.study_needs_comorb <- function(study, lib) {
+  any(vapply(.study_vars(study), function(v) identical(lib[[v]]$needs, "comorb"), TRUE))
+}
+
 # Code sets a study needs: index, exclusions, and those of its variables.
 .study_codesets <- function(study, lib) {
   vs <- unlist(lapply(.study_vars(study), function(v) lib[[v]]$params$codeset))
-  unique(c(study$eligibility$index_codeset, as.character(unlist(study$eligibility$exclusions)), vs))
+  cm <- if (.study_needs_comorb(study, lib)) unname(PE_COMORB_CODESETS)
+  unique(c(study$eligibility$index_codeset, as.character(unlist(study$eligibility$exclusions)), vs, cm))
+}
+
+# Follow-up rule for the outcome (plan M3, decision 9): outcomes anchored at
+# discharge need their whole window inside the data, counted from discharge.
+.followup_sql <- function(var) {
+  if (!identical(var$anchor %||% "t0", "discharge")) return("true")
+  sprintf("coalesce(a.discharge_date + %d <= date '%s', false)", timing_horizon(var), format(PE_DATA_END))
 }
 
 #' Compile a study to SQL
@@ -30,7 +56,8 @@
 #' @param lib from [lib_load()]
 #' @param extra_codesets ids of code sets supplied at run time (tests)
 #' @return a named character vector of SQL statements in run order:
-#'   `cand`, `units`, `flow`, `var_<id>` for each variable, `analytic`
+#'   `cand`, `units`, `flow`, the comorbidity steps when needed,
+#'   `var_<id>` for each variable, `analytic`
 #' @keywords internal
 compile_study <- function(study, lib = lib_load(), extra_codesets = character()) {
   v <- study_validate(study, lib, extra_codesets)
@@ -42,7 +69,9 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
     ))
   }
   e <- study$eligibility
-  bounds <- timing_t0_bounds(timing_horizon(lib[[study$outcome$variable]]))
+  ovar <- lib[[study$outcome$variable]]
+  anchored_t0 <- !identical(ovar$anchor %||% "t0", "discharge")
+  bounds <- timing_t0_bounds(if (anchored_t0) timing_horizon(ovar) else 0L)
   excl <- as.character(unlist(e$exclusions))
   excl_sql <- if (length(excl)) {
     paste(sprintf(
@@ -60,7 +89,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       excl_sql = excl_sql,
       rule_expr = if (identical(e$dx_position, "principal")) "coded.any_principal" else "coded.any_poa",
       include_obs = if (isTRUE(e$include_observation)) "true" else "false",
-      t0_min = format(bounds[1]), t0_max = format(bounds[2]),
+      t0_min = format(bounds[1]), t0_max = format(bounds[2]), followup = .followup_sql(ovar),
       age_min = as.integer(e$age_min %||% 0L), age_max = as.integer(e$age_max %||% 999L)
     )),
     units = .fill(.pe_sql("units", "study"), list(index_filter = if (index_only) "rn = 1" else "true")),
@@ -74,6 +103,11 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
     ))
   )
 
+  if (.study_needs_comorb(study, lib)) {
+    cs <- as.list(vapply(PE_COMORB_CODESETS, .cs_table, ""))
+    for (st in PE_COMORB_STEPS) out[[st]] <- .fill(.pe_sql(st, "study"), c(cs, list(lookback = PE_LOOKBACK_DAYS)))
+  }
+
   ids <- .study_vars(study)
   for (id in ids) {
     var <- lib[[id]]
@@ -82,6 +116,9 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       units = "s_units", lookback = PE_LOOKBACK_DAYS, age_cap = PE_AGE_CAP,
       days = as.integer(p$days %||% 0L),
       codeset = if (!is.null(p$codeset)) .cs_table(p$codeset) else "",
+      measure = .param_ok(p$measure, "^[A-Z_]+$"), weight = .param_ok(p$weight, "^[a-z][a-z0-9_]*$"),
+      elix_measures = .cs_table(PE_COMORB_CODESETS[["elix_measures"]]),
+      charlson_weights = .cs_table(PE_COMORB_CODESETS[["charlson_weights"]]),
       match_x = .cs_match("x.icd10_norm"), match_d = .cs_match("d.icd10_norm")
     ))
     out[[paste0("var_", id)]] <- sprintf("create or replace temp table s_var_%s as\n%s", id, body)
