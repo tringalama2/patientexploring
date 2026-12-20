@@ -122,6 +122,24 @@ the principal-only cohort, and the app reports how many there are. See design sp
 
 
 
+**v1 milestone 1 checks 13-17, 2026-12-19** (same export, after PR 14). Findings only.
+
+- In-hospital death is spelled **"Deceased/Expired"**, and "*Unspecified" means that no
+  disposition was recorded. Both are now in `R/const.R`. Before this fix the app read
+  every death as "no".
+- Insurance: on almost every admission, the admission's own coverage row has financial
+  class **"*Unspecified"**. Check 18 looks for a specified class elsewhere: on the
+  patient's other coverage rows in the year before T0, and in the benefit plan
+  product type.
+- Every hospital admission id has exactly one encounter row, so stays need no
+  de-duplication.
+- About 70% of admissions have a principal diagnosis (matches check 11). Fractional LOS
+  is present on 99.5%.
+- PE (I26): the principal-only cohort is roughly a quarter the size of the default
+  coded + present-on-admission cohort, and about a quarter of the I26 POA admissions
+  have no principal flag at all. On a small export, principal-only will often fail the
+  feasibility checks, which the sensitivity-analysis report needs to say plainly.
+
 ## Decision
 
 **R/Option A (R + shinyelectron bundled)**, chosen by Steve on 2026-12-19. It installed without admin rights and ran the full load and Table 1 on both Mac (Apple Silicon, after the ad-hoc re-sign in package.yml) and Windows (one SmartScreen warning), and the real Fresno export loads fully. The spike is closed; v1 is built on this stack.

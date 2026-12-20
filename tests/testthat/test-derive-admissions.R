@@ -127,6 +127,20 @@ test_that("death matches disposition case-insensitively; missing stays unknown",
     c(TRUE, FALSE, NA))
 })
 
+test_that("real Fresno death spelling counts; *Unspecified disposition is unknown", {
+  # fresno_checks check 13 on Steve's export (2026-12-19): death is
+  # "Deceased/Expired"; "*Unspecified" means no disposition recorded.
+  con <- mem_con()
+  e <- rbind(
+    adm("E1", encounter_discharge_disposition = "Deceased/Expired"),
+    adm("E2", encounter_discharge_disposition = "*Unspecified"),
+    adm("E3", encounter_discharge_disposition = "Home or Self Care (Routine)")
+  )
+  fixture_std(con, e)
+  expect_equal(q(con, "SELECT inhospital_death FROM d_admissions ORDER BY encounter_id")$inhospital_death,
+    c(TRUE, NA, FALSE))
+})
+
 test_that("observation stays are kept and flagged; outpatient visits are not", {
   con <- mem_con()
   fixture_std(con, rbind(

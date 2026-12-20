@@ -2,7 +2,7 @@
 -- (design spec 4.1, dev spec 4.2).
 -- Needs: std_encounters, std_patients, std_diagnoses (icd10_norm).
 -- Produces: d_admissions. Slots: {{death}} = SQL list of death dispositions
--- (upper case).
+-- (upper case); {{death_unknown}} = dispositions meaning "not recorded".
 -- Principal diagnosis (design 4.1, Steve 2026-12-19): the admission's
 -- Hospital Problem row flagged principal problem; if several, the latest
 -- start date, ties broken by the smallest code. No such row = no principal.
@@ -49,7 +49,8 @@ select enc.patient_id, enc.encounter_id, enc.hospital_admission_id,
        case when enc.encounter_los_in_fract_days is not null then 'fractional'
             when enc.encounter_los_in_days is not null then 'whole_days' end as los_source,
        enc.encounter_discharge_disposition as discharge_disposition,
-       case when enc.encounter_discharge_disposition is null then null
+       case when enc.encounter_discharge_disposition is null
+              or upper(trim(enc.encounter_discharge_disposition)) in {{death_unknown}} then null
             else upper(trim(enc.encounter_discharge_disposition)) in {{death}} end as inhospital_death,
        enc.encounter_drg_code as drg_code,
        principal.principal_dx,
