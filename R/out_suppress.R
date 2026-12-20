@@ -1,0 +1,81 @@
+# Small-cell suppression for exports (design spec 7; dev spec 8). Counts 1
+# to PE_SMALL_CELL_MAX show as "<11" and lose their percentage. Secondary
+# suppression stops a hidden count being recovered by subtraction: within a
+# column (variable x group) and within a row across the exposure groups
+# (whose sum is the Overall column), a lone suppressed cell takes the next
+# smallest nonzero cell with it. Runs in the export path only.
+
+.sup_small <- function(n, max) !is.na(n) & n >= 1 & n <= max
+
+# Mark cells so that no block of `keys` has exactly one hidden cell.
+.sup_secondary <- function(hide, n, blocks) {
+  for (b in split(seq_along(n), blocks, drop = TRUE)) {
+    if (sum(hide[b]) == 1L) {
+      cand <- b[!hide[b] & !is.na(n[b]) & n[b] > 0]
+      if (length(cand)) hide[cand[which.min(n[cand])]] <- TRUE
+    }
+  }
+  hide
+}
+
+#' Suppress small cells in a Table 1 long table
+#' @param data `pe_table1$data`-shaped tibble (variable, level, group, n,
+#'   pct, median, q1, q3, missing, ...)
+#' @param max largest count to hide
+#' @return the same tibble with `n` and `missing` as character
+#' @keywords internal
+out_suppress <- function(data, max = PE_SMALL_CELL_MAX) {
+  n <- data$n
+  hide <- .sup_small(n, max)
+  col_block <- paste(data$variable, data$group, sep = "\r")
+  # continuous rows (level "") count non-missing values: no secondary pass,
+  # their small groups just lose the median
+  in_groups <- data$group != "Overall" & data$level != ""
+  row_block <- ifelse(in_groups, paste(data$variable, data$level, sep = "\r"), NA)
+  for (i in 1:5) {
+    before <- hide
+    cb <- which(data$level != "")
+    hide[cb] <- .sup_secondary(hide[cb], n[cb], col_block[cb])
+    rb <- which(in_groups)
+    hide[rb] <- .sup_secondary(hide[rb], n[rb], row_block[rb])
+    if (identical(before, hide)) break
+  }
+  data$n <- ifelse(hide, sprintf("<%d", max + 1L), format(n, trim = TRUE, scientific = FALSE))
+  data$pct[hide] <- NA_real_
+  # a median of fewer than max + 1 patients describes too few people
+  small_group <- hide & !is.na(data$median)
+  for (cl in intersect(c("median", "q1", "q3"), names(data))) data[[cl]][small_group] <- NA_real_
+  if ("missing" %in% names(data)) {
+    m <- data$missing
+    data$missing <- ifelse(.sup_small(m, max), sprintf("<%d", max + 1L), format(m, trim = TRUE, scientific = FALSE))
+  }
+  data
+}
+
+#' Flow table for export: merge boxes so that no step excludes 1 to 10
+#' @param flow `build_analytic()$flow` (step_order, step, n_units, n_patients)
+#' @param max largest exclusion to hide
+#' @return the flow with small-exclusion steps merged into the next one
+#' @keywords internal
+out_suppress_flow <- function(flow, max = PE_SMALL_CELL_MAX) {
+  f <- flow[order(flow$step_order), ]
+  repeat {
+    k <- nrow(f)
+    if (k < 2) break
+    du <- -diff(f$n_units); dp <- -diff(f$n_patients)
+    bad <- which(.sup_small(du, max) | .sup_small(dp, max))
+    if (!length(bad)) break
+    i <- bad[1] + 1L # the box that excludes too few: merge into the next box
+    if (i < k) {
+      f$step[i + 1L] <- paste(f$step[i], f$step[i + 1L], sep = "; ")
+      f <- f[-i, ]
+    } else {
+      f$step[i - 1L] <- paste(f$step[i - 1L], f$step[i], sep = "; ")
+      f$n_units[i - 1L] <- f$n_units[i]; f$n_patients[i - 1L] <- f$n_patients[i]
+      f <- f[-i, ]
+    }
+  }
+  # small totals themselves
+  for (cl in c("n_units", "n_patients")) f[[cl]][.sup_small(f[[cl]], max)] <- NA
+  f
+}
