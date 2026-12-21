@@ -32,6 +32,24 @@ A diagnosis counts as present on admission unless its POA flag says it arose dur
 **Admission type**:
 Inpatient admissions only, or inpatient admissions plus observation stays.
 
+### Code sets and the library
+
+**Code set**:
+A named list of codes (ICD-10-CM or CPT) with its source and version.
+_Avoid_: codeset (in prose), code list, condition list
+
+**Signed-off code set**:
+A code set reviewed by the PatientExploring Build Team and shipped with the app.
+_Avoid_: reviewed by the study team, approved list
+
+**Custom code set**:
+A code set an investigator builds in the app's picker. It stays theirs, saved inside their study file, and the methods paragraph labels it as theirs. Shipping it would make a new, separate signed-off code set; the custom one never changes status.
+_Avoid_: your own list, user list
+
+**Library variable**:
+A ready-made variable built from code sets plus rules (e.g., Elixhauser, Charlson, HFRS, in-hospital death, insurance group), which an investigator picks as an exposure, outcome, or covariate.
+_Avoid_: calling it a code set
+
 ### Studies
 
 **Study**:
