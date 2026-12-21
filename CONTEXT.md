@@ -60,6 +60,31 @@ _Avoid_: your own list, user list
 A ready-made variable built from code sets plus rules (e.g., Elixhauser, Charlson, HFRS, in-hospital death, insurance group), which an investigator picks as an exposure, outcome, or covariate.
 _Avoid_: calling it a code set
 
+### Questions
+
+**Question type**:
+What a study asks: an association question or a treatment-decision question.
+_Avoid_: pathway, pathway A/B (outside code)
+
+**Association question**:
+How a characteristic relates to an outcome. Trends over time are association questions with admission year as the exposure, not a separate type.
+_Avoid_: trend question, pathway A
+
+**Treatment-decision question (target trial emulation)**:
+Whether choosing one treatment strategy over another changes outcomes, answered by emulating a target trial.
+_Avoid_: causal question, TTE question, pathway B
+
+**Exposure**:
+In an association question, the characteristic the cohort is compared by. It must be known at time zero.
+_Avoid_: using it for treatment strategies
+
+**Treatment strategy**:
+In a treatment-decision question, one of the two choices a clinician could make, started within the grace period.
+_Avoid_: exposure, treatment group
+
+**Arm**:
+The group of study admissions assigned to one treatment strategy.
+
 ### Studies
 
 **Study**:
