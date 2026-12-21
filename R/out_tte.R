@@ -42,7 +42,7 @@ out_protocol_table <- function(study, lib) {
     ),
     Emulation = c(
       sprintf("Each patient's first admission in the study window with a code %s, from the PEDB export; new users only (%s in the %d days before admission).",
-        rule, if (med) sprintf("no %s ordered", tolower(treat)) else sprintf("no billed %s", tolower(treat)), nu),
+        rule, if (med) sprintf("no %s order running", tolower(treat)) else sprintf("no billed %s", tolower(treat)), nu),
       if (med) {
         sprintf("Same, from inpatient medication orders for the admission (orders, not administrations), by start date. An order starting after day %d counts as no treatment.", g)
       } else {

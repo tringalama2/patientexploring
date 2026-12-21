@@ -94,10 +94,10 @@ test_that("the outcome can't be the treatment itself (review I3)", {
   DBI::dbExecute(con, "create table std_patients as select 'p1' as patient_id, null::date as patient_death_date")
   cols <- c("patient_id", "medication_orders_encounter_id", "medication_order_mode",
     "medication_pharmaceutical_class", "medication_generic_name", "medication_route",
-    "medication_order_start_date", "medication_order_discontinued_date")
+    "medication_order_start_date", "medication_order_discontinued_date", "medication_order_end_date")
   orders <- as.data.frame(orders, stringsAsFactors = FALSE)
   names(orders) <- cols
-  for (d in cols[7:8]) orders[[d]] <- as.Date(orders[[d]])
+  for (d in cols[7:9]) orders[[d]] <- as.Date(orders[[d]])
   DBI::dbWriteTable(con, "std_medication_orders", orders)
   duckdb::duckdb_register(con, "codeset_glucocorticoid_systemic_v1",
     patientexploring:::.normalize_codeset(lib_codeset("glucocorticoid_systemic_v1")))
@@ -110,10 +110,10 @@ test_that("the outcome can't be the treatment itself (review I3)", {
   DBI::dbDisconnect(con, shutdown = TRUE)
   out
 }
-.ord <- function(pt, enc, start, mode = "Inpatient", route = "Oral", cls = "GLUCOCORTICOIDS", disc = NA) {
-  list(pt, enc, mode, cls, "PREDNISONE", route, start, disc)
+.ord <- function(pt, enc, start, mode = "Inpatient", route = "Oral", cls = "GLUCOCORTICOIDS", disc = NA, end = NA) {
+  list(pt, enc, mode, cls, "PREDNISONE", route, start, disc, end)
 }
-.ords <- function(...) as.data.frame(do.call(rbind, lapply(list(...), function(o) as.data.frame(o, col.names = paste0("v", 1:8)))))
+.ords <- function(...) as.data.frame(do.call(rbind, lapply(list(...), function(o) as.data.frame(o, col.names = paste0("v", 1:9)))))
 
 test_that("a medication order counts only from T0 to the end of the grace period (focus 1)", {
   r <- .med_con(.ords(
@@ -191,4 +191,16 @@ test_that("the medication T5 sets arms from orders in the 1-day grace period and
   expect_lt(nu$n_units, r$flow$n_units[nrow(r$flow) - 1L])
   ex <- r$flow[grepl("exclusion", r$flow$step), ]
   expect_lt(ex$n_units, r$flow$n_units[ex$step_order - 1L]) # COVID-19 excluded
+})
+
+test_that("a long-running order that started before the washout but runs into it drops the unit (review I1)", {
+  r <- .med_con(.ords(
+    .ord("p1", "e0", "2022-06-01", mode = "Outpatient", end = "2023-06-01"), # chronic prednisone, still open
+    .ord("p2", "e4", "2022-06-01", mode = "Outpatient", end = "2022-07-01")  # ended long before the washout
+  ))
+  expect_equal(r$unit_id, "u2")
+  r <- .med_con(.ords(
+    .ord("p1", "e0", "2022-06-01", mode = "Outpatient", end = "2023-06-01", disc = "2022-07-01") # stopped early
+  ))
+  expect_equal(r$unit_id, c("u1", "u2"))
 })

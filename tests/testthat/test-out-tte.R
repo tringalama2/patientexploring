@@ -24,7 +24,7 @@ test_that("the protocol table has the seven target trial components", {
     "Follow-up period", "Outcome", "Causal contrast", "Analysis plan"))
   expect_match(p$Emulation[2], "after day 1")
   expect_match(p$Emulation[2], "inpatient medication orders")
-  expect_match(p$Emulation[1], "no systemic corticosteroids ordered in the 90 days")
+  expect_match(p$Emulation[1], "no systemic corticosteroids order running in the 90 days")
   expect_match(p$`Target trial`[2], "within 1 day of admission")
   expect_match(p$`Target trial`[4], "30 days")
   q <- out_protocol_table(tavr_study(), lib_load())

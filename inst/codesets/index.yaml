@@ -170,7 +170,7 @@
   source_citation: "ICD-10-CM U07.1 (COVID-19), in use since April 1, 2020. Plan M5b (2026-12-21); DRAFT until signed off."
 - id: glucocorticoid_systemic_v1
   role: strategy
-  title: Systemic corticosteroids (glucocorticoid orders by mouth, IV or IM)
+  title: Systemic corticosteroids (glucocorticoid orders by mouth, injection or tube)
   kind: medication
   file: glucocorticoid_systemic_v1.csv
   version: 1
