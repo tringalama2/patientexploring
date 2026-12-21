@@ -65,7 +65,7 @@ pe_t5_dir <- function() {
     d <- file.path(tempdir(), "pe data t5")
     unlink(d, recursive = TRUE)
     dir.create(d)
-    synth_generate(d, n_patients = 8000, seed = 7, profile = "light", overrides = list(as_rate = 0.9))
+    synth_generate(d, n_patients = 30000, seed = 7, profile = "light", overrides = list(as_rate = 0.9))
     .synth_cache$t5 <- d
   }
   .synth_cache$t5

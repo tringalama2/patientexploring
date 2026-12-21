@@ -82,3 +82,10 @@ t5_study <- function() {
   s$covariates <- list("age", "sex", "race", "insurance", "elix_count")
   s
 }
+
+# One T5 run per test session (it takes a few seconds).
+.t5_cache <- new.env()
+t5_results <- function() {
+  if (is.null(.t5_cache$r)) .t5_cache$r <- pe_run_study(pe_t5_con(), t5_study(), lib_load())
+  .t5_cache$r
+}

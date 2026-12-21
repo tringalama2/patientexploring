@@ -17,6 +17,7 @@ PE_EXACT_WARNING <- "Contains exact counts under 11. Check your IRB's small-cell
 #' @return `path`, invisibly
 #' @keywords internal
 out_word <- function(results, path, exact_counts = FALSE) {
+  if (identical(results$study$pathway, "tte")) return(.out_word_tte(results, path, exact_counts))
   doc <- officer::read_docx()
   par <- function(d, txt, style = "Normal") officer::body_add_par(d, txt, style = style)
   if (exact_counts) doc <- par(doc, PE_EXACT_WARNING)
@@ -67,13 +68,27 @@ out_word <- function(results, path, exact_counts = FALSE) {
 #' @keywords internal
 out_bundle <- function(results, dir, exact_counts = FALSE) {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
-  tabs <- list(
-    table1 = out_table1(results$table1, exact_counts),
-    regression = out_regression(results$model, exact_counts),
-    flow = out_flow_table(results$flow, exact_counts),
-    sensitivity = out_sensitivity(results$sensitivity, exact_counts),
-    feasibility = results$feasibility[c("check", "status", "message")]
-  )
+  tte <- identical(results$study$pathway, "tte")
+  tabs <- if (tte) {
+    list(
+      table1 = out_table1(results$table1, exact_counts),
+      table1_weighted = out_table1_weighted(results$table1_weighted, results$table1$groups),
+      balance = out_balance(results$balance),
+      effect = out_effect(results$effect, exact_counts),
+      protocol = results$protocol,
+      flow = out_flow_table(results$flow, exact_counts),
+      sensitivity = out_sensitivity_tte(results$sensitivity, exact_counts),
+      feasibility = results$feasibility[c("check", "status", "message")]
+    )
+  } else {
+    list(
+      table1 = out_table1(results$table1, exact_counts),
+      regression = out_regression(results$model, exact_counts),
+      flow = out_flow_table(results$flow, exact_counts),
+      sensitivity = out_sensitivity(results$sensitivity, exact_counts),
+      feasibility = results$feasibility[c("check", "status", "message")]
+    )
+  }
   for (n in names(tabs)) .bundle_check(tabs[[n]], n)
   paths <- character(0)
   for (n in names(tabs)) {
@@ -82,11 +97,17 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
     if (exact_counts) writeLines(c(paste("#", PE_EXACT_WARNING), readLines(f)), f)
     paths <- c(paths, f)
   }
+  for (n in names(results$plots %||% list())) {
+    f <- file.path(dir, paste0(n, ".png"))
+    ggplot2::ggsave(f, results$plots[[n]], width = 6.5, height = 4.5, dpi = 300, bg = "white")
+    paths <- c(paths, f)
+  }
   paths <- c(paths, out_word(results, file.path(dir, "results.docx"), exact_counts))
   paths <- c(paths, study_write(results$study, file.path(dir, "study.json")))
   sqlf <- file.path(dir, "study.sql")
   writeLines(paste0("-- ", names(results$sql), "\n", unname(results$sql), ";\n"), sqlf)
-  pk <- c("duckdb", "gtsummary", "smd", "sandwich", "lmtest", "officer", "flextable", "ggplot2")
+  pk <- c("duckdb", "gtsummary", "smd", "sandwich", "lmtest", "officer", "flextable", "ggplot2",
+    if (tte) c("WeightIt", "cobalt", "marginaleffects", "survey"))
   versions <- list(
     app = .pe_version(), r = paste(R.version$major, R.version$minor, sep = "."),
     packages = as.list(stats::setNames(vapply(pk, function(p) as.character(utils::packageVersion(p)), ""), pk)),
@@ -96,4 +117,47 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
   vf <- file.path(dir, "versions.json")
   writeLines(jsonlite::toJSON(versions, auto_unbox = TRUE, pretty = TRUE), vf)
   invisible(c(paths, sqlf, vf))
+}
+
+# Pathway B Word file: protocol first, then the weighted results with
+# absolute risks before relative measures (Fourati et al. 2026).
+.out_word_tte <- function(results, path, exact_counts) {
+  doc <- officer::read_docx()
+  par <- function(d, txt, style = "Normal") officer::body_add_par(d, txt, style = style)
+  tab <- function(d, df) flextable::body_add_flextable(d, .ft(df))
+  if (exact_counts) doc <- par(doc, PE_EXACT_WARNING)
+  doc <- par(doc, if (nzchar(results$study$title %||% "")) results$study$title else "Study results", "heading 1")
+  doc <- par(doc, "Methods", "heading 2")
+  for (p in strsplit(results$methods, "\n\n", fixed = TRUE)[[1]]) doc <- par(doc, trimws(p))
+  doc <- par(doc, "Protocol: target trial and emulation", "heading 2")
+  doc <- tab(doc, results$protocol)
+  doc <- par(doc, "Cohort flow", "heading 2")
+  fl <- if (exact_counts) results$flow else out_suppress_flow(results$flow)
+  doc <- officer::body_add_gg(doc, out_flow(fl), width = 6.5, height = 0.8 + 0.9 * nrow(fl))
+  doc <- par(doc, "Table 1. Characteristics by strategy, before weighting", "heading 2")
+  doc <- tab(doc, out_table1(results$table1, exact_counts))
+  if (!exact_counts) doc <- par(doc, PE_SECONDARY_NOTE)
+  doc <- par(doc, "Table 1b. Characteristics by strategy, after weighting (percentages and medians only)", "heading 2")
+  doc <- tab(doc, out_table1_weighted(results$table1_weighted, results$table1$groups))
+  doc <- par(doc, "Table 2. Risk of the outcome by strategy", "heading 2")
+  doc <- tab(doc, out_effect(results$effect, exact_counts))
+  if (!is.null(results$plots$love)) {
+    doc <- par(doc, "Covariate balance before and after weighting", "heading 2")
+    doc <- officer::body_add_gg(doc, results$plots$love, width = 6.5, height = 0.6 + 0.3 * max(nrow(results$balance), 4))
+    doc <- par(doc, "Diagnostics: propensity score overlap and weights", "heading 2")
+    doc <- officer::body_add_gg(doc, results$plots$overlap, width = 6.5, height = 3.5)
+    doc <- officer::body_add_gg(doc, results$plots$weights, width = 6.5, height = 3.5)
+  }
+  doc <- par(doc, "Sensitivity analyses", "heading 2")
+  doc <- tab(doc, out_sensitivity_tte(results$sensitivity, exact_counts))
+  notes <- results$feasibility[results$feasibility$status != "pass", ]
+  doc <- par(doc, "Checks and cautions", "heading 2")
+  if (nrow(notes)) for (m in notes$message) doc <- par(doc, paste("-", m)) else doc <- par(doc, "All feasibility checks passed.")
+  if (length(results$warnings)) {
+    doc <- par(doc, "- The propensity score model reported a fitting problem (some patients were almost certain to be treated or not), so the weights may be unstable.")
+  }
+  draft <- results$codesets$title[results$codesets$draft]
+  if (length(draft)) doc <- par(doc, paste("Uses unreviewed code sets (DRAFT):", paste(draft, collapse = "; ")))
+  print(doc, target = path)
+  invisible(path)
 }

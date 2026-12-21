@@ -1,0 +1,61 @@
+# Pathway B outputs (plan M5 task 3).
+
+test_that("pathway B methods use conditional causal wording and name the design choices", {
+  txt <- t5_results()$methods
+  expect_match(txt, "would have been observed under the emulated trial, assuming no unmeasured confounding")
+  expect_match(txt, "within 2 days of admission")
+  expect_match(txt, "365 days before admission")
+  expect_match(txt, "stabilized inverse probability of treatment weights")
+  expect_match(txt, "risk difference and risk ratio")
+  expect_match(txt, "died within the grace period")
+  expect_match(txt, "tavr_cpt_v1")
+  expect_false(grepl("\\{\\{", txt))
+})
+
+test_that("the protocol table has the seven target trial components", {
+  p <- out_protocol_table(t5_study(), lib_load())
+  expect_equal(p$Component, c("Eligibility criteria", "Treatment strategies", "Assignment procedures",
+    "Follow-up period", "Outcome", "Causal contrast", "Analysis plan"))
+  expect_match(p$Emulation[2], "after day 2")
+  expect_match(p$`Target trial`[4], "90 days")
+})
+
+test_that("the effect table shows risks first, then RD and RR", {
+  e <- out_effect(t5_results()$effect)
+  expect_equal(e$Measure, c("Risk, No treatment", "Risk, Transcatheter aortic valve replacement",
+    "Risk difference (percentage points)", "Risk ratio"))
+  expect_match(e$`Weighted estimate (95% CI)`[1], "%")
+})
+
+test_that("small arms hide the risks in the export but not on screen", {
+  eff <- t5_results()$effect
+  eff$arms$events[2] <- 7
+  expect_true(all(out_effect(eff)$`Weighted estimate (95% CI)` == ""))
+  expect_equal(out_effect(eff)$Events[2], "<11")
+  expect_true(all(nzchar(out_effect(eff, exact_counts = TRUE)$`Weighted estimate (95% CI)`)))
+})
+
+test_that("the weighted Table 1 export carries no counts", {
+  r <- t5_results()
+  w <- out_table1_weighted(r$table1_weighted, r$table1$groups)
+  expect_false(any(w$Characteristic == "N"))
+  body <- unlist(w[, c("Overall", r$table1$groups)])
+  expect_true(all(body == "" | grepl("%$|\\[", body)))
+})
+
+test_that("the pathway B bundle has every table, the plots and a Word file, and no patient-level columns", {
+  dir <- withr::local_tempdir()
+  out_bundle(t5_results(), dir)
+  f <- list.files(dir)
+  expect_true(all(c("table1.csv", "table1_weighted.csv", "balance.csv", "effect.csv", "protocol.csv", "flow.csv",
+    "sensitivity.csv", "feasibility.csv", "love.png", "weights.png", "overlap.png", "results.docx", "study.json") %in% f))
+  for (csv in f[grepl("csv$", f)]) {
+    d <- utils::read.csv(file.path(dir, csv), check.names = FALSE)
+    expect_false(any(c("patient_id", "unit_id", "treated_day") %in% names(d)), info = csv)
+  }
+})
+
+test_that("pathway A methods still pass the banned-word test", {
+  pat <- paste0("\\b(", paste(PE_BANNED_CAUSAL, collapse = "|"), ")\\b")
+  expect_false(grepl(pat, tolower(out_methods(t1_study(), lib_load()))))
+})

@@ -31,7 +31,8 @@
   sprintf("Table 1 also describes %s, which were not adjusted for. ", .fmt_list(parts))
 }
 
-#' Write the methods paragraph for a pathway A study
+#' Write the methods paragraph (pathway A association wording; pathway B
+#' conditional causal wording)
 #' @param study a `pe_study`
 #' @param lib from [lib_load()]
 #' @param results optional list with `model` (a `pe_model`)
@@ -39,6 +40,7 @@
 #' @keywords internal
 out_methods <- function(study, lib, results = list()) {
   cs <- .codesets_for(study)
+  tte <- identical(study$pathway, "tte")
   e <- study$eligibility
   ov <- lib[[study$outcome$variable]]
   disch <- identical(ov$anchor %||% "t0", "discharge")
@@ -82,7 +84,7 @@ out_methods <- function(study, lib, results = list()) {
       sprintf(" Admissions with a present-on-admission code from %s were excluded.",
         .fmt_list(cs$title[cs$id %in% unlist(e$exclusions)]))
     } else "",
-    exposure_text = .text_label(lib[[study$exposure$variable]]$label),
+    exposure_text = if (!tte) .text_label(lib[[study$exposure$variable]]$label) else "",
     outcome_text = .text_label(ov$label),
     covariate_sentence = if (length(covs)) sprintf("Adjusted models included %s. ", .fmt_list(cov_labels)) else
       "No adjustment variables were chosen, so adjusted and unadjusted estimates are the same. ",
@@ -104,7 +106,23 @@ out_methods <- function(study, lib, results = list()) {
     r_version = paste(R.version$major, R.version$minor, sep = "."),
     app_version = .pe_version()
   )
-  txt <- paste(readLines(.lib_file("text", "methods", "association.md"), warn = FALSE), collapse = "\n")
+  if (tte) {
+    st <- study$strategies
+    tset <- cs[cs$id == st$treat, ]
+    vals$treat_text <- .text_label(.strategy_label(study))
+    vals$treat_set <- sprintf("%s, version %d", tset$id, tset$version)
+    vals$grace_days <- as.integer(st$grace_days)
+    vals$new_user_days <- as.integer(st$new_user_days)
+    vals$ps_sentence <- if (length(covs)) {
+      sprintf("The propensity score model (logistic regression of treatment) included %s. ", .fmt_list(cov_labels))
+    } else {
+      "No adjustment variables were chosen, so the propensity score model had no covariates and the weights are 1. "
+    }
+    vals$missing_sentence <- "Admissions with an unknown outcome or a missing continuous adjustment variable were left out. "
+    vals$weightit_version <- as.character(utils::packageVersion("WeightIt"))
+    vals$me_version <- as.character(utils::packageVersion("marginaleffects"))
+  }
+  txt <- paste(readLines(.lib_file("text", "methods", if (tte) "tte.md" else "association.md"), warn = FALSE), collapse = "\n")
   .fill(txt, vals)
 }
 

@@ -98,7 +98,9 @@ an_iptw_effect <- function(fit, study, lib) {
     WeightIt::glm_weightit(.y ~ .treat, data = d, family = stats::quasibinomial(), weightit = fit$w),
     warning = function(cnd) invokeRestart("muffleWarning")
   )
-  pr <- marginaleffects::avg_predictions(m, variables = ".treat")
+  # Risks on the logit scale, back-transformed, so the interval stays in
+  # [0, 1]; with only the arm in the model this is each arm's weighted risk.
+  pr <- marginaleffects::avg_predictions(m, variables = ".treat", type = "link", transform = stats::plogis)
   pr <- pr[order(pr$.treat), ]
   rd <- marginaleffects::avg_comparisons(m, variables = ".treat")
   rr <- marginaleffects::avg_comparisons(m, variables = ".treat", comparison = "lnratioavg", transform = "exp")
@@ -175,20 +177,23 @@ an_table1_weighted <- function(fit, study, lib) {
 
 #' Weight and propensity-score overlap plots (pathway B diagnostics)
 #' @param fit from [an_iptw()]
-#' @return a list of ggplots: `weights` (histogram of stabilized weights by
-#'   arm) and `overlap` (propensity-score distribution by arm)
+#' @return a list of ggplots: `weights` (density of stabilized weights by
+#'   arm) and `overlap` (propensity-score density by arm)
 #' @keywords internal
 an_weight_plots <- function(fit) {
   d <- data.frame(arm = fit$data$.group, w = fit$w$weights, ps = fit$w$ps)
   base <- ggplot2::theme_minimal(base_size = 11)
+  # Densities, not histograms: a histogram bar can hold 1 to 10 patients,
+  # which export suppression would have to hide (plan M5 constraint).
   list(
     weights = ggplot2::ggplot(d, ggplot2::aes(x = w, fill = arm)) +
-      ggplot2::geom_histogram(bins = 30, alpha = 0.6, position = "identity") +
-      ggplot2::labs(x = "Stabilized weight", y = "Patients", fill = NULL) + base +
+      ggplot2::geom_density(alpha = 0.5, colour = NA) +
+      ggplot2::labs(x = "Stabilized weight", y = "Density", fill = NULL) + base +
       ggplot2::theme(legend.position = "bottom"),
     overlap = ggplot2::ggplot(d, ggplot2::aes(x = ps, fill = arm)) +
-      ggplot2::geom_histogram(bins = 30, alpha = 0.6, position = "identity") +
-      ggplot2::labs(x = "Propensity score (chance of treatment)", y = "Patients", fill = NULL) + base +
+      ggplot2::geom_density(alpha = 0.5, colour = NA) +
+      ggplot2::scale_x_continuous(limits = c(0, 1)) +
+      ggplot2::labs(x = "Propensity score (chance of treatment)", y = "Density", fill = NULL) + base +
       ggplot2::theme(legend.position = "bottom")
   )
 }

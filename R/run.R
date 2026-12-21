@@ -1,4 +1,4 @@
-# One call from a study to every pathway A output (plan M3 task 9). The
+# One call from a study to every output (plan M3 task 9; pathway B: M5). The
 # screens (milestone 4) call this. Results hold aggregates only: the
 # analytic rows never leave this function.
 
@@ -38,7 +38,7 @@
     estimate = t$estimate_adj, conf_low = t$conf_low_adj, conf_high = t$conf_high_adj, min_cell = t$min_cell, note = "")
 }
 
-#' Run a pathway A study
+#' Run a study (pathway A or B)
 #' @param con a connection from [pe_build_db()]
 #' @param study a valid `pe_study`
 #' @param lib from [lib_load()]
@@ -47,6 +47,7 @@
 #'   draft), `sql` (the compiled study, no data), `warnings`
 #' @keywords internal
 pe_run_study <- function(con, study, lib = lib_load()) {
+  if (identical(study$pathway, "tte")) return(.run_tte(con, study, lib))
   main <- .analyse(con, study, lib)
   other <- .other_rule(study)
   sens <- .analyse(con, other, lib)
@@ -65,4 +66,87 @@ pe_run_study <- function(con, study, lib = lib_load()) {
     sql = main$build$sql,
     warnings = unique(c(main$model$warnings, character(0)))
   ), class = "pe_results")
+}
+
+# ---- Pathway B (plan M5 task 4) -------------------------------------------
+
+# One pathway B analysis: arms, weights, checks and effect. `drop_grace_deaths`
+# is the grace-period sensitivity analysis Steve chose (2026-12-20): drop
+# everyone who died in [T0, T0 + grace].
+.analyse_tte <- function(b, study, lib, drop_grace_deaths = FALSE) {
+  d <- b$data
+  if (drop_grace_deaths) d <- d[!(d$died_in_grace %in% TRUE), , drop = FALSE]
+  feas <- feas_check(d, study, lib)
+  fit <- NULL
+  if (pe_feasible(feas)) {
+    fit <- tryCatch(an_iptw(d, study, lib), error = function(e) NULL)
+    feas <- if (is.null(fit)) {
+      rbind(feas, .feas_row("weights", 0, 1, "hard_fail",
+        "The chance of treatment could not be estimated from these adjustment variables; try fewer or different ones."))
+    } else {
+      feas_check(d, study, lib, iptw = fit)
+    }
+  }
+  eff <- if (!is.null(fit) && pe_feasible(feas)) an_iptw_effect(fit, study, lib)
+  used <- if (!is.null(fit)) fit$data else an_prepare(d, study, lib)$df
+  y <- used[[study$outcome$variable]] %in% TRUE
+  arms <- tibble::tibble(arm = levels(used$.group),
+    n = vapply(levels(used$.group), function(g) sum(used$.group == g), 0),
+    events = vapply(levels(used$.group), function(g) sum(y[used$.group == g]), 0))
+  list(data = d, fit = fit, feasibility = feas, effect = eff, arms = arms, n = nrow(used), events = sum(y))
+}
+
+.sens_tte_row <- function(a, analysis, description) {
+  e <- a$effect
+  if (is.null(e)) {
+    return(tibble::tibble(analysis = analysis, description = description, n = a$n, events = a$events,
+      risk_control = NA_real_, risk_treated = NA_real_, rd = NA_real_, rd_lo = NA_real_, rd_hi = NA_real_,
+      rr = NA_real_, rr_lo = NA_real_, rr_hi = NA_real_, min_cell = min(a$arms$events, a$arms$n - a$arms$events),
+      note = "Not run: a feasibility check failed."))
+  }
+  tibble::tibble(analysis = analysis, description = description, n = a$n, events = a$events,
+    risk_control = e$risks$risk[1], risk_treated = e$risks$risk[2],
+    rd = e$rd$estimate, rd_lo = e$rd$lo, rd_hi = e$rd$hi, rr = e$rr$estimate, rr_lo = e$rr$lo, rr_hi = e$rr$hi,
+    min_cell = min(a$arms$events, a$arms$n - a$arms$events), note = "")
+}
+
+.run_tte <- function(con, study, lib) {
+  b <- build_analytic(con, study, lib)
+  main <- .analyse_tte(b, study, lib)
+  other <- .other_rule(study)
+  sens_rule <- .analyse_tte(build_analytic(con, other, lib), other, lib)
+  sens_grace <- .analyse_tte(b, study, lib, drop_grace_deaths = TRUE)
+  rule_text <- function(s) if (identical(s$eligibility$dx_position, "principal")) "Principal diagnosis" else "Coded and present on admission"
+  step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L,
+    step = "Outcome and adjustment variables recorded (analysed)",
+    n_units = as.double(main$n), n_patients = as.double(main$n))
+  flow <- rbind(b$flow, step[names(b$flow)])
+  cs <- .codesets_for(study)
+  used <- .study_codesets(study, lib)
+  fit <- main$fit
+  bal <- if (!is.null(fit)) an_balance(fit, study, lib)
+  effect <- main$effect
+  if (!is.null(effect)) effect$arms <- main$arms
+  results <- list(
+    study = study,
+    flow = flow,
+    table1 = an_table1(main$data, study, lib),
+    table1_weighted = if (!is.null(fit)) an_table1_weighted(fit, study, lib),
+    balance = bal$table,
+    effect = effect %||% list(risks = NULL, reason = "Not run: a feasibility check failed.", arms = main$arms),
+    plots = if (!is.null(fit)) c(list(love = bal$love), an_weight_plots(fit)) else list(),
+    model = NULL,
+    feasibility = main$feasibility,
+    sensitivity = rbind(
+      .sens_tte_row(main, "Main", paste(rule_text(study), "cohort")),
+      .sens_tte_row(sens_rule, "Sensitivity", paste(rule_text(other), "cohort")),
+      .sens_tte_row(sens_grace, "Sensitivity", sprintf("Excluding deaths in the %d-day grace period", as.integer(study$strategies$grace_days)))
+    ),
+    protocol = out_protocol_table(study, lib),
+    codesets = cs[cs$id %in% used, c("id", "title", "version", "draft")],
+    sql = b$sql,
+    warnings = if (!is.null(fit)) fit$warnings else character(0)
+  )
+  results$methods <- out_methods(study, lib, results)
+  structure(results, class = "pe_results")
 }
