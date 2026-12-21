@@ -117,7 +117,7 @@ app_ui <- function() {
 #' @keywords internal
 app_state <- function(data_dir = NULL) {
   shiny::reactiveValues(
-    data_dir = data_dir, summary = NULL, con = NULL, study = study_new(), count = NULL,
+    data_dir = data_dir, summary = NULL, con = NULL, study = app_new_study(), count = NULL,
     results = NULL, notes = character(0), step = "load", study_rev = 0L
   )
 }

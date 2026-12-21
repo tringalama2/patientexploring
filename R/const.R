@@ -95,3 +95,8 @@ PE_SMALL_CELL_MAX <- 10L
 # Hospital Frailty Risk Score group cut points: low < 5, intermediate 5-15,
 # high > 15. Source: Gilbert T et al. Lancet 2018;391:1775-82.
 PE_HFRS_CUTS <- c(5, 15)
+
+# Adjustment variables pre-checked on a new study (plan M4 task 5, Claude's
+# call pending Steve's review 2026-12-20): demographics, insurance as the
+# socioeconomic proxy (design spec 6, tier 3), and a comorbidity burden count.
+PE_SUGGESTED_COVARIATES <- c("age", "sex", "race", "ethnicity", "insurance", "elix_count")

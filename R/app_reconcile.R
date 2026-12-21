@@ -1,0 +1,67 @@
+# Keep a study consistent as the resident moves back and forth between screens
+# (plan M4 task 5, review focus 1): a variable can't be both the exposure and
+# an adjustment variable, and choices the library no longer allows are dropped.
+# Every change comes with one plain sentence for the screen.
+
+#' A new study as the app starts it: the engine defaults plus the suggested
+#' adjustment variables
+#' @keywords internal
+app_new_study <- function() {
+  s <- study_new()
+  s$covariates <- as.list(PE_SUGGESTED_COVARIATES)
+  s
+}
+
+#' Make a study's screens agree with each other
+#' @param study a `pe_study`
+#' @param lib from [lib_load()]
+#' @return `list(study, notes)`; `notes` is a character vector, empty when
+#'   nothing changed
+#' @keywords internal
+study_reconcile <- function(study, lib) {
+  notes <- character(0)
+  lab <- function(id) trimws(sub("\\s*\\([^)]*\\)\\s*$", "", lib[[id]]$label %||% id))
+  ex <- study$exposure$variable
+  if (!is.null(ex) && (is.null(lib[[ex]]) || !"exposure_a" %in% lib[[ex]]$roles)) {
+    notes <- c(notes, sprintf("%s can't be the exposure in this kind of study, so the exposure was cleared.", lab(ex)))
+    study$exposure["variable"] <- list(NULL)
+    ex <- NULL
+  }
+  oc <- study$outcome$variable
+  if (!is.null(oc) && (is.null(lib[[oc]]) || !"outcome" %in% lib[[oc]]$roles)) {
+    notes <- c(notes, sprintf("%s can't be the outcome, so the outcome was cleared.", lab(oc)))
+    study$outcome["variable"] <- list(NULL)
+    oc <- NULL
+  }
+  keep <- character(0)
+  for (cv in as.character(unlist(study$covariates))) {
+    why <- if (identical(cv, ex)) "it is now the exposure" else if (identical(cv, oc)) "it is now the outcome" else
+      if (is.null(lib[[cv]]) || !"covariate" %in% lib[[cv]]$roles) "it can't be an adjustment variable" else NA
+    if (is.na(why)) keep <- c(keep, cv) else
+      notes <- c(notes, sprintf("%s was removed from the adjustment variables because %s.", lab(cv), why))
+  }
+  study$covariates <- as.list(unique(keep))
+  list(study = study, notes = notes)
+}
+
+#' Adjustment-variable options for the covariate screen
+#' @return a tibble: `id`, `label`, `group`, `allowed`, `reason` (why a
+#'   greyed-out option can't be used)
+#' @keywords internal
+covariate_options <- function(lib, study) {
+  ok <- lib_choices(lib, "covariate")
+  other <- Filter(function(e) !"covariate" %in% e$roles, lib)
+  no <- tibble::tibble(
+    id = unname(vapply(other, `[[`, "", "id")),
+    label = unname(vapply(other, `[[`, "", "label")),
+    group = unname(vapply(other, function(e) e$group %||% "General", "")),
+    allowed = FALSE,
+    reason = unname(vapply(other, function(e) timing_check(e, "covariate") %||% "It is measured after time zero, so it can't be adjusted for.", ""))
+  )
+  out <- rbind(ok[, c("id", "label", "group", "allowed", "reason")], no)
+  taken <- c(study$exposure$variable, study$outcome$variable)
+  out$reason[out$id %in% taken] <- ifelse(out$id[out$id %in% taken] == (study$exposure$variable %||% ""),
+    "It is the exposure.", "It is the outcome.")
+  out$allowed[out$id %in% taken] <- FALSE
+  out
+}

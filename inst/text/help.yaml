@@ -19,3 +19,6 @@ elig.window: "Admissions must start between June 1, 2020 and May 31, 2025 (the F
 elig.empty: "No admissions meet these rules. Try a broader condition list, the present-on-admission rule, or a wider age range."
 timezero.fixed: "Time zero is the admission date of each qualifying admission. Who is in the study, the exposure, and the start of follow-up all line up at this moment."
 timezero.why: "Lining these up avoids immortal time and other biases that come from looking at information from after time zero (Fourati 2026). Dates in PEDB are shifted per patient, but the gaps between a patient's own dates are exact."
+exposure.what: "The characteristic you want to compare groups by. It must be known at admission (time zero): a diagnosis present on admission or recorded in the year before, a demographic, insurance, or the admission year for trends."
+outcome.what: "What happened after time zero. Each outcome has a follow-up rule, shown below once you choose it."
+covariates.what: "Variables to adjust for. They are measured in the 365 days before admission or present on admission, so nothing from after time zero can bias the comparison. The suggested ones are ticked; untick any you don't want."
