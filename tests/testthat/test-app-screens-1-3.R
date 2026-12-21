@@ -1,0 +1,55 @@
+# Screens 1 to 3: question, eligibility with live count, time zero (M4 task 4).
+
+app_test_state <- function(study = study_new()) {
+  shiny::reactiveValues(data_dir = pe_test_dir(), summary = list(patients = 1), con = pe_test_con(),
+    study = study, count = NULL, results = NULL, notes = character(0), study_rev = 0L)
+}
+
+test_that("the question screen keeps the treatment-decision pathway closed for now", {
+  html <- as.character(mod_question_ui("q"))
+  expect_match(html, "Coming in the next version")
+  pe_test_server(mod_question_server, args = list(state = app_test_state()), {
+    session$setInputs(pathway = "tte")
+    expect_equal(state$study$pathway, "association")
+    session$setInputs(title = "PE trends")
+    expect_equal(state$study$title, "PE trends")
+  })
+})
+
+test_that("choosing the PE set gives the same live count as the engine, and principal-only is no larger", {
+  want <- count_units(pe_test_con(), t1_study(), lib_load())
+  st <- t1_study()
+  st$eligibility$index_codeset <- NULL
+  pe_test_server(mod_eligibility_server, args = list(state = app_test_state(st)), {
+    session$setInputs(index_set = "pe_i26_v1")
+    session$elapse(700)
+    expect_equal(state$count[["units"]], want[["units"]])
+    expect_equal(state$count[["patients"]], want[["patients"]])
+    poa <- state$count[["units"]]
+    session$setInputs(dx_position = "principal")
+    session$elapse(700)
+    expect_lte(state$count[["units"]], poa)
+    session$setInputs(age_min = 120)
+    session$elapse(700)
+    expect_match(count_message(), "Ages must be")
+  })
+})
+
+test_that("the live count works before an exposure or outcome is chosen", {
+  st <- study_new()
+  st$eligibility$index_codeset <- "pe_i26_v1"
+  n <- count_units(pe_test_con(), .count_study(st), lib_load())
+  expect_gt(n[["units"]], 0)
+})
+
+test_that("the time-zero picture builds for every outcome without warnings", {
+  lib <- lib_load()
+  outs <- lib_choices(lib, "outcome")$id
+  for (o in c(NA, outs)) {
+    st <- t1_study()
+    st$outcome$variable <- if (is.na(o)) NULL else o
+    p <- timeline_plot(st, lib)
+    expect_s3_class(p, "ggplot")
+    expect_no_warning(ggplot2::ggplot_build(p))
+  }
+})

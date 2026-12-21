@@ -1,0 +1,28 @@
+# Screen 5: outcome (design spec 6, Fourati component 5). Outcomes come after
+# time zero; the follow-up rule is shown for the one chosen.
+
+mod_outcome_ui <- function(id) {
+  ns <- shiny::NS(id)
+  shiny::tagList(
+    shiny::p(help_text("outcome.what")),
+    shiny::uiOutput(ns("choices")),
+    shiny::uiOutput(ns("about"))
+  )
+}
+
+mod_outcome_server <- function(id, state) {
+  shiny::moduleServer(id, function(input, output, session) {
+    lib <- lib_load()
+    ch <- lib_choices(lib, "outcome")
+    output$choices <- shiny::renderUI({
+      shiny::radioButtons(session$ns("outcome"), "Outcome", choiceNames = ch$label, choiceValues = ch$id,
+        selected = shiny::isolate(state$study$outcome$variable) %||% character(0), width = "100%")
+    })
+    shiny::observeEvent(state$study_rev, shiny::updateRadioButtons(session, "outcome", selected = state$study$outcome$variable %||% character(0)), ignoreInit = TRUE)
+    shiny::observeEvent(input$outcome, {
+      v <- input$outcome
+      .app_edit(state, function(s) { s$outcome["variable"] <- list(v); s }, lib)
+    })
+    output$about <- shiny::renderUI(.about_var(lib[[state$study$outcome$variable %||% ""]]))
+  })
+}

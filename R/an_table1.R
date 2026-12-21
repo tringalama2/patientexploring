@@ -45,7 +45,7 @@
 an_table1 <- function(df, study, lib) {
   p <- an_prepare(df, study, lib)
   d <- p$df
-  vars <- c(p$covariates, p$outcome)
+  vars <- c(p$covariates, p$describe, p$outcome)
   groups <- c("Overall", p$groups)
   idx <- lapply(groups, function(gn) if (gn == "Overall") rep(TRUE, nrow(d)) else d$.group %in% gn)
   names(idx) <- groups

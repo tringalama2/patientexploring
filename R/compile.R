@@ -19,9 +19,11 @@
   as.character(glue::glue(sql, .envir = list2env(vals), .open = "{{", .close = "}}"))
 }
 
-# Variables a study needs, in run order: exposure, outcome, covariates.
+# Variables a study needs, in run order: exposure, outcome, covariates, then
+# Table-1-only variables (`describe`).
 .study_vars <- function(study) {
-  unique(c(study$exposure$variable, study$outcome$variable, as.character(unlist(study$covariates))))
+  unique(c(study$exposure$variable, study$outcome$variable, as.character(unlist(study$covariates)),
+    as.character(unlist(study$describe))))
 }
 
 # Shared comorbidity steps (plan M3 task 2): run once when any chosen

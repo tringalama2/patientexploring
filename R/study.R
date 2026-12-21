@@ -22,6 +22,7 @@ study_new <- function(pathway = "association") {
     exposure = list(variable = NULL),
     outcome = list(variable = NULL),
     covariates = list(),
+    describe = list(),
     export = list(suppress_small_cells = TRUE)
   ), class = "pe_study")
 }
@@ -34,14 +35,15 @@ study_new <- function(pathway = "association") {
 #'   shown to the resident as they are)
 #' @keywords internal
 study_validate <- function(study, lib, extra_codesets = character()) {
-  cs <- lib_codesets()
+  cs <- .codesets_for(study)
+  extra_codesets <- setdiff(extra_codesets, cs$id)
   if (length(extra_codesets)) {
     cs <- rbind(cs, tibble::tibble(
       id = extra_codesets, title = extra_codesets, kind = "codes", file = "", version = 1L,
-      source_citation = "", draft = FALSE, methods_note = ""
+      source_citation = "", draft = FALSE, methods_note = "", role = ""
     ))
   }
-  err <- character(0)
+  err <- .custom_problems(study)
   warn <- character(0)
   e <- study$eligibility %||% list()
   used_sets <- character(0)
@@ -89,6 +91,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
   covs <- as.character(unlist(study$covariates))
   for (cv in covs) err <- c(err, check_var(cv, "covariate", "a covariate"))
   if (anyDuplicated(covs)) err <- c(err, "A covariate is listed more than once.")
+  for (dv in as.character(unlist(study$describe))) err <- c(err, check_var(dv, "covariate", "a Table 1 variable"))
   if (!is.null(study$exposure$variable) && study$exposure$variable %in% covs) {
     lab <- lib[[study$exposure$variable]]$label %||% study$exposure$variable
     err <- c(err, sprintf("%s is both the exposure and a covariate; remove it from the covariates.", lab))
@@ -114,8 +117,46 @@ study_write <- function(study, path) {
 #' @keywords internal
 study_read <- function(path) {
   s <- jsonlite::read_json(path, simplifyVector = FALSE)
-  if (!is.null(s$schema_version) && s$schema_version > PE_STUDY_SCHEMA) {
+  v <- s$schema_version
+  if (is.numeric(v) && length(v) == 1L && !is.na(v) && v > PE_STUDY_SCHEMA) {
     stop("This study was saved by a newer version of the app. Update the app to open it.", call. = FALSE)
   }
+  structure(s, class = "pe_study")
+}
+
+# Shape check for a study read from disk (review finding 3). A hand-edited or
+# older file is merged onto study_new() defaults, then every field is
+# type-checked; anything else returns NULL so the app can refuse it in plain
+# words instead of erroring later in a screen.
+.is_id <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+.is_opt_id <- function(x) is.null(x) || .is_id(x)
+.is_id_list <- function(x) is.list(x) && all(vapply(x, .is_id, TRUE))
+.is_opt_num <- function(x) is.null(x) || (is.numeric(x) && length(x) == 1L && !is.na(x))
+
+study_fill_defaults <- function(s) {
+  if (!is.list(s)) return(NULL)
+  v <- s$schema_version
+  if (!is.numeric(v) || length(v) != 1L || is.na(v) || v < 1 || v > PE_STUDY_SCHEMA) return(NULL)
+  d <- unclass(study_new(if (.is_id(s$pathway)) s$pathway else "association"))
+  for (k in c("eligibility", "time_zero", "exposure", "outcome", "export")) {
+    if (!is.null(s[[k]]) && (!is.list(s[[k]]) || (length(s[[k]]) && is.null(names(s[[k]]))))) return(NULL)
+    s[[k]] <- utils::modifyList(d[[k]], s[[k]] %||% list(), keep.null = TRUE)
+  }
+  for (k in setdiff(names(d), names(s))) s[k] <- list(d[[k]])
+  e <- s$eligibility
+  ok <- .is_id(s$pathway) && .is_id(s$unit) && (is.null(s$title) || (is.character(s$title) && length(s$title) == 1L)) &&
+    .is_opt_id(e$index_codeset) && .is_id(e$dx_position) && is.logical(e$include_observation) &&
+    length(e$include_observation) == 1L && .is_opt_num(e$age_min) && .is_opt_num(e$age_max) &&
+    .is_id_list(e$exclusions %||% list()) && .is_id(s$time_zero$anchor) &&
+    .is_opt_id(s$exposure$variable) && .is_opt_id(s$outcome$variable) &&
+    .is_id_list(s$covariates %||% list()) && .is_id_list(s$describe %||% list())
+  cc <- s$custom_codesets
+  if (!is.null(cc)) {
+    ok <- ok && is.list(cc) && all(vapply(cc, function(x) {
+      is.list(x) && .is_id(x$id) && is.character(x$title) && length(x$title) == 1L && is.list(x$codes) &&
+        all(vapply(x$codes, function(c) is.list(c) && .is_id(c$code) && .is_id(c$match), TRUE))
+    }, TRUE))
+  }
+  if (!isTRUE(ok)) return(NULL)
   structure(s, class = "pe_study")
 }

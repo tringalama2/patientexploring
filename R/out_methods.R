@@ -18,6 +18,19 @@
   if (keep) x else paste0(tolower(substr(x, 1, 1)), substring(x, 2))
 }
 
+# Table-1-only variables: described, never in a model.
+.describe_sentence <- function(study, lib, covs) {
+  d <- setdiff(as.character(unlist(study$describe)), c(covs, study$exposure$variable, study$outcome$variable))
+  if (!length(d)) return("")
+  elix <- intersect(d, elix_condition_ids(lib))
+  parts <- c(
+    if (length(elix) == length(elix_condition_ids(lib))) "the 38 AHRQ Elixhauser conditions" else
+      if (length(elix)) vapply(elix, function(v) .text_label(lib[[v]]$label), ""),
+    vapply(setdiff(d, elix), function(v) .text_label(lib[[v]]$label), "")
+  )
+  sprintf("Table 1 also describes %s, which were not adjusted for. ", .fmt_list(parts))
+}
+
 #' Write the methods paragraph for a pathway A study
 #' @param study a `pe_study`
 #' @param lib from [lib_load()]
@@ -25,7 +38,7 @@
 #' @return character(1), Markdown
 #' @keywords internal
 out_methods <- function(study, lib, results = list()) {
-  cs <- lib_codesets()
+  cs <- .codesets_for(study)
   e <- study$eligibility
   ov <- lib[[study$outcome$variable]]
   disch <- identical(ov$anchor %||% "t0", "discharge")
@@ -38,7 +51,7 @@ out_methods <- function(study, lib, results = list()) {
   cov_labels <- vapply(covs, function(v) .text_label(lib[[v]]$label), "")
   vars <- .study_vars(study)
   used_cs <- intersect(.study_codesets(study, lib), cs$id)
-  drafts <- cs$title[cs$id %in% used_cs & cs$draft & cs$kind != "table"]
+  drafts <- cs$title[cs$id %in% used_cs & cs$draft & cs$kind != "table" & cs$role != "custom"]
   notes <- cs$methods_note[cs$id %in% used_cs & nzchar(cs$methods_note)]
   uses <- function(prefix) any(startsWith(vars, prefix))
   comorb <- c(
@@ -55,9 +68,11 @@ out_methods <- function(study, lib, results = list()) {
     } else {
       "The unit of analysis was each patient's first qualifying hospital admission in the study period."
     },
-    cohort_sentence = sprintf("We included %s with an ICD-10-CM code from the %s code set (%s, version %d) %s.",
+    cohort_sentence = sprintf("We included %s with an ICD-10-CM code from %s %s.",
       if (isTRUE(e$include_observation)) "inpatient admissions and observation stays" else "inpatient admissions",
-      idx$title, idx$id, idx$version, rule_main),
+      if (identical(idx$role, "custom")) sprintf("the custom list \u201c%s\u201d", idx$title) else
+        sprintf("the %s code set (%s, version %d)", idx$title, idx$id, idx$version),
+      rule_main),
     age_sentence = sprintf("Patients were aged %d%s at admission. ", as.integer(e$age_min %||% 0L),
       if (is.null(e$age_max)) " years or older" else sprintf(" to %d years", as.integer(e$age_max))),
     t0_min = .fmt_date(bounds[1]), t0_max = .fmt_date(bounds[2]),
@@ -71,13 +86,14 @@ out_methods <- function(study, lib, results = list()) {
     outcome_text = .text_label(ov$label),
     covariate_sentence = if (length(covs)) sprintf("Adjusted models included %s. ", .fmt_list(cov_labels)) else
       "No adjustment variables were chosen, so adjusted and unadjusted estimates are the same. ",
+    describe_sentence = .describe_sentence(study, lib, covs),
     comorbidity_sentence = if (length(comorb)) {
       paste0(sprintf("Comorbidities were identified with %s, using secondary diagnoses on the index stay (not its principal diagnosis) and diagnoses recorded in the %d days before admission.",
         .fmt_list(comorb), PE_LOOKBACK_DAYS),
         if (uses("elix_")) " Elixhauser measures followed AHRQ's present-on-admission rules, which require some conditions to be present on admission and count chronic conditions regardless." else "",
         if (uses("charlson_") || uses("hfrs_")) " For the other scores, index-stay diagnoses counted only when present on admission." else "")
     } else "",
-    codeset_sentence = if (length(notes)) paste0(" ", paste(notes, collapse = " ")) else "",
+    codeset_sentence = paste0(if (length(notes)) paste0(" ", paste(notes, collapse = " ")) else "", .custom_sentence(study, used_cs)),
     model_text = model_text, measure_text = measure_text,
     se_text = if (identical(study$unit, "all_admissions")) ", with standard errors clustered by patient" else "",
     missing_sentence = if (!identical(ov$kind, "binary")) "Stays with a recorded length of zero or no recorded length were left out of the model. " else
