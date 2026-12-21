@@ -22,3 +22,4 @@ timezero.why: "Lining these up avoids immortal time and other biases that come f
 exposure.what: "The characteristic you want to compare groups by. It must be known at admission (time zero): a diagnosis present on admission or recorded in the year before, a demographic, insurance, or the admission year for trends."
 outcome.what: "What happened after time zero. Each outcome has a follow-up rule, shown below once you choose it."
 covariates.what: "Variables to adjust for. They are measured in the 365 days before admission or present on admission, so nothing from after time zero can bias the comparison. The suggested ones are ticked; untick any you don't want."
+covariates.describe: "These rows show how common each condition is in each group. They are not put in the model, which would need far more outcome events; the model uses the Elixhauser count (or a condition you tick above)."

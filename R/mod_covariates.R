@@ -8,7 +8,11 @@ mod_covariates_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
     shiny::p(help_text("covariates.what")),
+    shiny::h5("Adjust for"),
     shiny::uiOutput(ns("groups")),
+    shiny::h5(class = "mt-3", "Describe in Table 1 only"),
+    shiny::checkboxInput(ns("describe_elix"), "All 38 AHRQ Elixhauser conditions, as N (%)", TRUE, width = "100%"),
+    shiny::p(class = "small text-muted", help_text("covariates.describe")),
     shiny::uiOutput(ns("epv")),
     shiny::uiOutput(ns("unavailable"))
   )
@@ -41,6 +45,11 @@ mod_covariates_server <- function(id, state) {
         .app_edit(state, function(s) { s$covariates <- as.list(new); s }, lib)
       }, ignoreNULL = FALSE, ignoreInit = FALSE)
     })
+    shiny::observeEvent(input$describe_elix, {
+      on <- isTRUE(input$describe_elix)
+      .app_edit(state, function(s) { s$describe <- as.list(if (on) elix_condition_ids(lib) else character(0)); s }, lib)
+    })
+    shiny::observeEvent(state$study_rev, shiny::updateCheckboxInput(session, "describe_elix", value = length(state$study$describe) > 0), ignoreInit = TRUE)
     output$epv <- shiny::renderUI({
       n <- length(unlist(state$study$covariates))
       f <- state$results$feasibility

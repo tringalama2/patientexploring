@@ -26,13 +26,15 @@
 #' @return a list: `df` (categorical NA -> "Unknown"; `.group` factor of
 #'   exposure groups unless the exposure is continuous), `exposure`,
 #'   `exposure_kind`, `groups`, `outcome`, `outcome_kind`, `covariates`,
+#'   `describe` (Table 1 only, never in a model),
 #'   `kinds` and `labels` (named by variable id)
 #' @keywords internal
 an_prepare <- function(df, study, lib) {
   exposure <- study$exposure$variable
   outcome <- study$outcome$variable
   covariates <- setdiff(as.character(unlist(study$covariates)), c(exposure, outcome))
-  vars <- c(exposure, covariates, outcome)
+  describe <- setdiff(as.character(unlist(study$describe)), c(exposure, outcome, covariates))
+  vars <- c(exposure, covariates, describe, outcome)
   kinds <- vapply(vars, function(v) lib[[v]]$kind, "")
   labels <- vapply(vars, function(v) lib[[v]]$label, "")
   for (v in vars[kinds == "categorical"]) {
@@ -42,7 +44,7 @@ an_prepare <- function(df, study, lib) {
   if (!is.null(eg$g)) df$.group <- eg$g
   list(
     df = df, exposure = exposure, exposure_kind = kinds[[exposure]], groups = eg$levels,
-    outcome = outcome, outcome_kind = kinds[[outcome]], covariates = covariates,
+    outcome = outcome, outcome_kind = kinds[[outcome]], covariates = covariates, describe = describe,
     kinds = kinds, labels = labels
   )
 }

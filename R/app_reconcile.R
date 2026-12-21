@@ -3,12 +3,21 @@
 # an adjustment variable, and choices the library no longer allows are dropped.
 # Every change comes with one plain sentence for the screen.
 
-#' A new study as the app starts it: the engine defaults plus the suggested
-#' adjustment variables
+#' The 38 AHRQ Elixhauser condition flags in the library
+#' @keywords internal
+elix_condition_ids <- function(lib) {
+  ids <- names(lib)[startsWith(names(lib), "elix_")]
+  ids[vapply(lib[ids], function(e) identical(e$kind, "binary"), TRUE)]
+}
+
+#' A new study as the app starts it: the engine defaults, the suggested
+#' adjustment variables, and the 38 Elixhauser conditions described in
+#' Table 1 without adjusting for them (Steve, 2026-12-20)
 #' @keywords internal
 app_new_study <- function() {
   s <- study_new()
   s$covariates <- as.list(PE_SUGGESTED_COVARIATES)
+  s$describe <- as.list(elix_condition_ids(lib_load()))
   s
 }
 
@@ -41,6 +50,7 @@ study_reconcile <- function(study, lib) {
       notes <- c(notes, sprintf("%s was removed from the adjustment variables because %s.", lab(cv), why))
   }
   study$covariates <- as.list(unique(keep))
+  study$describe <- as.list(setdiff(as.character(unlist(study$describe)), c(ex, oc, keep)))
   list(study = study, notes = notes)
 }
 

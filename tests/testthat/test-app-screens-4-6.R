@@ -58,3 +58,12 @@ test_that("the covariate screen offers library variables and greys out ones meas
     expect_true(all(c("age", "sex") %in% unlist(state$study$covariates)))
   })
 })
+
+test_that("the Table 1 description of the Elixhauser conditions can be switched off and on", {
+  pe_test_server(mod_covariates_server, args = list(state = app_state_for(app_new_study())), {
+    session$setInputs(describe_elix = FALSE)
+    expect_length(state$study$describe, 0L)
+    session$setInputs(describe_elix = TRUE)
+    expect_length(state$study$describe, 38L)
+  })
+})

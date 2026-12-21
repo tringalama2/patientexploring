@@ -18,6 +18,19 @@
   if (keep) x else paste0(tolower(substr(x, 1, 1)), substring(x, 2))
 }
 
+# Table-1-only variables: described, never in a model.
+.describe_sentence <- function(study, lib, covs) {
+  d <- setdiff(as.character(unlist(study$describe)), c(covs, study$exposure$variable, study$outcome$variable))
+  if (!length(d)) return("")
+  elix <- intersect(d, elix_condition_ids(lib))
+  parts <- c(
+    if (length(elix) == length(elix_condition_ids(lib))) "the 38 AHRQ Elixhauser conditions" else
+      if (length(elix)) vapply(elix, function(v) .text_label(lib[[v]]$label), ""),
+    vapply(setdiff(d, elix), function(v) .text_label(lib[[v]]$label), "")
+  )
+  sprintf("Table 1 also describes %s, which were not adjusted for. ", .fmt_list(parts))
+}
+
 #' Write the methods paragraph for a pathway A study
 #' @param study a `pe_study`
 #' @param lib from [lib_load()]
@@ -73,6 +86,7 @@ out_methods <- function(study, lib, results = list()) {
     outcome_text = .text_label(ov$label),
     covariate_sentence = if (length(covs)) sprintf("Adjusted models included %s. ", .fmt_list(cov_labels)) else
       "No adjustment variables were chosen, so adjusted and unadjusted estimates are the same. ",
+    describe_sentence = .describe_sentence(study, lib, covs),
     comorbidity_sentence = if (length(comorb)) {
       paste0(sprintf("Comorbidities were identified with %s, using secondary diagnoses on the index stay (not its principal diagnosis) and diagnoses recorded in the %d days before admission.",
         .fmt_list(comorb), PE_LOOKBACK_DAYS),

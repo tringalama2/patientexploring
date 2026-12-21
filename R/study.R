@@ -22,6 +22,7 @@ study_new <- function(pathway = "association") {
     exposure = list(variable = NULL),
     outcome = list(variable = NULL),
     covariates = list(),
+    describe = list(),
     export = list(suppress_small_cells = TRUE)
   ), class = "pe_study")
 }
@@ -90,6 +91,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
   covs <- as.character(unlist(study$covariates))
   for (cv in covs) err <- c(err, check_var(cv, "covariate", "a covariate"))
   if (anyDuplicated(covs)) err <- c(err, "A covariate is listed more than once.")
+  for (dv in as.character(unlist(study$describe))) err <- c(err, check_var(dv, "covariate", "a Table 1 variable"))
   if (!is.null(study$exposure$variable) && study$exposure$variable %in% covs) {
     lab <- lib[[study$exposure$variable]]$label %||% study$exposure$variable
     err <- c(err, sprintf("%s is both the exposure and a covariate; remove it from the covariates.", lab))
