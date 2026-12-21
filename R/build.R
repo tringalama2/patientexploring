@@ -63,6 +63,18 @@ build_analytic <- function(con, study, lib = lib_load(), codesets = list()) {
         sum(src$n[src$source == k])
       }, 0)
     }
+    if (identical(study$pathway, "tte") && !is.null(study$strategies$treat)) {
+      cs <- lib_codesets()
+      if (!identical(cs$kind[match(study$strategies$treat, cs$id)], "medication")) {
+        # Plan M5b Review Focus 5: can billing dates time the treatment?
+        bd <- DBI::dbGetQuery(con, paste(
+          "select count(*)::double as lines,",
+          "count(*) filter (where b.billing_service_date <> u.t0)::double as off_day0",
+          "from s_units u join std_billing b on b.billing_encounter_id = u.encounter_id",
+          "where b.billing_service_date is not null"))
+        attr(data, "billing_dates") <- c(lines = bd$lines[1], off_day0 = bd$off_day0[1])
+      }
+    }
     list(data = data, flow = flow, sql = sql)
   })
 }

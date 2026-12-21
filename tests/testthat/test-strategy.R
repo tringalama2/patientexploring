@@ -154,3 +154,23 @@ test_that("any matching order in the washout drops the unit, whatever its mode o
   r <- .med_con(.ords(.ord("p1", "e1", "2023-01-09"))) # home medication continued on the admission
   expect_equal(r$unit_id, "u2")
 })
+
+test_that("a CPT strategy warns when every billed date sits on the admission day (focus 5)", {
+  d <- tibble::tibble(x = 1)
+  attr(d, "billing_dates") <- c(lines = 120, off_day0 = 0)
+  r <- patientexploring:::.feas_billing_dates(d)
+  expect_equal(r$check, "billing_dates")
+  expect_equal(r$status, "soft_fail")
+  expect_match(r$message, "billing dates")
+  attr(d, "billing_dates") <- c(lines = 120, off_day0 = 30)
+  expect_equal(patientexploring:::.feas_billing_dates(d)$status, "pass")
+  attr(d, "billing_dates") <- NULL # a medication strategy: no check
+  expect_null(patientexploring:::.feas_billing_dates(d))
+})
+
+test_that("the billing-date counts come with a CPT strategy's analytic data", {
+  r <- build_analytic(pe_t5_con(), t5_study(), lib_load())
+  bd <- attr(r$data, "billing_dates")
+  expect_named(bd, c("lines", "off_day0"))
+  expect_gt(bd[["lines"]], 0)
+})
