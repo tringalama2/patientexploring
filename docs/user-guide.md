@@ -41,7 +41,7 @@ How to download:
 Ask: **could a clinician decide to give this?**
 
 - **No** (a diagnosis, age, sex, race, insurance, frailty, the year): it is an **association question**. "Is cirrhosis associated with death in sepsis?" Trends over time are association questions too, with admission year as the exposure.
-- **Yes** (a drug, a procedure), and you want to know what would happen if patients got it versus not: it is a **treatment-decision question (target trial emulation)**. "Does giving steroids in the first day of a pneumonia admission change 30-day death?" The app then sets up a target trial: new users only, a short grace period to start treatment, intention to treat, and inverse probability weighting.
+- **Yes** (a drug), and you want to know what would happen if patients got it versus not: it is a **treatment-decision question (target trial emulation)**. "Does giving steroids in the first day of a pneumonia admission change 30-day death?" The app then sets up a target trial: new users only, a short grace period to start treatment, intention to treat, and inverse probability weighting.
 
 If you are unsure, start with an association question. It is simpler to read and harder to over-interpret.
 
@@ -54,7 +54,7 @@ If you are unsure, start with an association question. It is simpler to read and
 | 2 | Who is in the study | **Qualifying diagnosis** (a signed-off code set or your own **custom code set**), the **diagnosis rule**, observation stays, age range, exclusions, first or every admission | Watch the live admission count. The other diagnosis rule runs automatically as a sensitivity analysis |
 | 3 | Time zero | Nothing to choose: **time zero** is the admission date | Eligibility, exposure and the start of follow-up all line up here, which avoids immortal time bias |
 | 4 | Exposure or intervention | Association: one library variable. Treatment decision: the **treatment strategy**, **grace period** and **washout** | The exposure must be known at admission |
-| 5 | Outcome | In-hospital death, LOS, death at 30 or 90 days, 30-day readmission, a procedure during the stay | Outcomes with follow-up shrink the **enrollment window** (see section 6) |
+| 5 | Outcome | In-hospital death, LOS, death at 30 or 90 days, 30-day readmission | Outcomes with follow-up shrink the **enrollment window** (see section 6) |
 | 6 | Covariates | What the model adjusts for | Suggested ones are ticked. Fewer is often better: about 10 outcome events per covariate |
 | 7 | Check and run | Review, then **Run the analysis** | The app blocks the regression if there are fewer than 10 outcome events or under 50 patients in a group |
 | 8 | Results | Look, then **Export results** | The export shows counts of 1 to 10 as "<11" unless you tick the box |
@@ -70,18 +70,18 @@ These are the kinds of questions the app handles well, modelled on National Inpa
 **Association questions (works today)**
 
 - *Trends:* how did admissions, in-hospital death or LOS for a condition change by year? (Exposure: admission year.)
-- *Disparities:* does a procedure or outcome differ by insurance, race, ethnicity or sex? (Exposure: one of those.)
+- *Disparities:* does an outcome differ by insurance, race, ethnicity or sex? (Exposure: one of those.)
 - *A comorbidity and an outcome:* does cirrhosis, diabetes, heart failure or frailty change death, LOS or readmission in a condition? (Exposure: an Elixhauser condition, the Charlson index or the Hospital Frailty Risk Score.)
 - *Age:* how does risk change per 10 years of age? (Exposure: age.)
 
 **Treatment-decision questions (being built)**
 
-- A drug started in the first day or two of an admission versus not starting it: steroids in pneumonia, for example. On Fresno data the treatment must be a **medication order**, because billed procedure dates are all stamped on the admission day.
+- A drug started in the first day or two of an admission versus not starting it: steroids in pneumonia, for example. The treatment must be a **medication order**. Procedures can't be treatments, because Fresno billing stamps every procedure on the admission day, so the app can't tell whether it happened within the grace period.
 
 **Not yet**
 
 - An exposure, covariate or outcome made from your own ICD-10 codes (today custom code sets work only for who is in the study and exclusions). Planned next (plan M6).
-- Two active treatments compared with each other (IV vs. oral), or eligibility defined by a lab value. Being planned.
+- Two active treatments compared with each other (IV vs. oral iron), with time zero at discharge: being built (plan M7). Eligibility defined by a lab value: later.
 - Anything by season, month or weekday. PEDB dates are shifted, so these can never be studied.
 
 ## 5. Worked examples
@@ -101,18 +101,18 @@ Each example lists what to download and what to pick on each screen. Screens not
 - **Read it as:** odds ratios for each year against the earliest year. Table 1 by year doubles as the trend in admission counts.
 - **Watch for:** shifted dates can move an admission into the neighbouring year, so read year-to-year swings with care and trust the overall direction more.
 
-### Example 2: Disparities in TAVR use
+### Example 2: Insurance and death in aortic stenosis
 
-*Question:* among adults admitted with aortic stenosis, does the chance of getting TAVR differ by insurance?
+*Question:* among adults admitted with aortic stenosis, does in-hospital death differ by insurance?
 
 - **Download:** everyone with aortic stenosis (I35.0, I35.2, I06.0, I06.2, Q23.0).
 - **Screen 1:** association.
 - **Screen 2:** *Aortic stenosis*; present on admission; age 18 and over; first admission only.
 - **Screen 4:** *Insurance*.
-- **Screen 5:** *TAVR during the stay*.
+- **Screen 5:** *In-hospital death*.
 - **Screen 6:** age, sex, race, number of Elixhauser comorbidities.
-- **Read it as:** odds of TAVR in each insurance group against the largest group.
-- **Watch for:** TAVR comes from billed CPT codes. "HMO" mixes Medi-Cal managed care and commercial plans (the caveat shows on screen 4).
+- **Read it as:** odds of death in each insurance group against the largest group.
+- **Watch for:** "HMO" mixes Medi-Cal managed care and commercial plans (the caveat shows on screen 4). The app no longer offers procedures such as TAVR, as an outcome or a treatment, because Fresno billing stamps every procedure on the admission day.
 
 ### Example 3: Cirrhosis and death in sepsis
 
@@ -169,24 +169,26 @@ Based on Chen et al., *Thyroid* 2024;34(4):419-28 ([doi](https://doi.org/10.1089
 
 Emulates the STEP trial (Blum et al., *Lancet* 2015;385:1511-8, [doi](https://doi.org/10.1016/S0140-6736(14)62447-8)): in adults admitted with CAP, does starting systemic steroids within a day of admission change death at 30 days? This is the app's own test study. It is in review (PR 21), and its code sets are DRAFT until signed off.
 
-- **Download:** everyone with pneumonia codes (J12 to J18) and COVID-19 (U07.1), so the app can recognise and leave out COVID.
+- **Download:** everyone with pneumonia or influenza codes (J09 to J18, A48.1), including COVID-19 (U07.1) and the non-community pneumonias, so the app can recognise and leave them out.
 - **Screen 1:** treatment decision.
-- **Screen 2:** *Community-acquired pneumonia*; present on admission; age 18 and over; exclusion *COVID-19*. Each patient's first qualifying admission is used automatically.
+- **Screen 2:** *Community-acquired pneumonia* (version 2: bacterial, viral and influenza pneumonia, J17 and Legionnaires'); present on admission; age 18 and over; exclusions *COVID-19* and *Pneumonia that is not community-acquired* (ventilator-associated, Pneumocystis, CMV, congenital, TB). Each patient's first qualifying admission is used automatically.
 - **Screen 4:** treatment *Systemic corticosteroids*; grace period **1 day** (STEP randomised within 24 hours); washout **90 days** (365 would drop anyone with one past steroid burst).
 - **Screen 5:** *Death within 30 days*.
 - **Screen 6:** keep the suggested covariates; they feed the treatment model behind the weights.
 - **Read it as:** weighted risk of death in each group first, then the risk difference and risk ratio. Check the balance table: every standardized difference should be under 0.10 after weighting.
 - **Watch for:** the data hold orders, not doses given. Patients who start steroids after day 1 stay in the comparison group (intention to treat), just as in a trial. The STEP trial did not have mortality as its primary endpoint, so treat this as a method example, not a finding.
 
-### Example 8: IV vs. oral iron in heart failure with iron deficiency (planned)
+### Example 8: IV vs. oral iron in heart failure with iron deficiency (planned, plan M7)
 
-*Question:* in adults admitted with heart failure who have iron deficiency but not anemia, does IV iron compared with oral iron change 30-day readmission?
+*Question:* in adults admitted with heart failure who have iron deficiency but not anemia, does IV iron before discharge, compared with oral iron, change 30-day readmission? The nearest trial is AFFIRM-AHF (Ponikowski et al., *Lancet* 2020, [doi](https://doi.org/10.1016/S0140-6736(20)32339-4)), which compared IV iron with placebo; no trial compares IV with oral iron head to head.
 
-- **Download:** everyone with heart failure (I50).
-- **Screen 2:** heart failure qualifying diagnosis; exclude anemia; include iron deficiency (by ICD-10 today, by ferritin and transferrin saturation later).
-- **Screen 4:** IV iron vs. oral iron.
+- **Download:** everyone with heart failure (I50, I11.0, I13.0, I13.2).
+- **Screen 1:** treatment decision.
+- **Screen 2:** *Heart failure*; also required *Iron deficiency without anemia* (E61.1); exclusion *Anemia* (D50 to D64). Patients who die in hospital or go to hospice are left out, since they can't be readmitted.
+- **Screen 3:** time zero at **discharge**, because oral iron is usually started at discharge.
+- **Screen 4:** treatment *IV iron*, compared with *oral iron* (an active comparator); washout 90 days.
 - **Screen 5:** *Readmission within 30 days of discharge*.
-- **Not possible yet:** the app compares one treatment with *no* treatment, so two active treatments need new work, and lab-based eligibility is not built. Both are being planned as the next treatment-decision test.
+- **Not possible yet:** two active treatments, time zero at discharge and a second required diagnosis are all being built (plan M7). Defining iron deficiency and anemia by lab values (ferritin, transferrin saturation, hemoglobin) comes later. The export has no ejection fraction, so unlike the trials the study can't be limited to reduced EF.
 
 ## 6. Things that trip people up
 
