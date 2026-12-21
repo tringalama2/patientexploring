@@ -3,26 +3,38 @@
 test_that("pathway B methods use conditional causal wording and name the design choices", {
   txt <- t5_results()$methods
   expect_match(txt, "would have been observed under the emulated trial, assuming no unmeasured confounding")
-  expect_match(txt, "within 2 days of admission")
-  expect_match(txt, "365 days before admission")
+  expect_match(txt, "within 1 day of admission")
+  expect_match(txt, "90 days before admission")
+  expect_match(txt, "inpatient medication orders \\(orders, not administrations\\)")
+  expect_match(txt, "ordered")
+  expect_no_match(txt, "billed")
   expect_match(txt, "stabilized inverse probability of treatment weights")
   expect_match(txt, "risk difference and risk ratio")
   expect_match(txt, "died within the grace period")
-  expect_match(txt, "tavr_cpt_v1")
+  expect_match(txt, "glucocorticoid_systemic_v1")
   expect_false(grepl("\\{\\{", txt))
+  cpt <- out_methods(tavr_study(), lib_load())
+  expect_match(cpt, "billed procedure codes in the tavr_cpt_v1, version 1 code set")
+  expect_match(cpt, "within 2 days of admission")
 })
 
 test_that("the protocol table has the seven target trial components", {
   p <- out_protocol_table(t5_study(), lib_load())
   expect_equal(p$Component, c("Eligibility criteria", "Treatment strategies", "Assignment procedures",
     "Follow-up period", "Outcome", "Causal contrast", "Analysis plan"))
-  expect_match(p$Emulation[2], "after day 2")
-  expect_match(p$`Target trial`[4], "90 days")
+  expect_match(p$Emulation[2], "after day 1")
+  expect_match(p$Emulation[2], "inpatient medication orders")
+  expect_match(p$Emulation[1], "no systemic corticosteroids ordered in the 90 days")
+  expect_match(p$`Target trial`[2], "within 1 day of admission")
+  expect_match(p$`Target trial`[4], "30 days")
+  q <- out_protocol_table(tavr_study(), lib_load())
+  expect_match(q$Emulation[2], "billed procedure codes")
+  expect_match(q$Emulation[1], "no billed")
 })
 
 test_that("the effect table shows risks first, then RD and RR", {
   e <- out_effect(t5_results()$effect)
-  expect_equal(e$Measure, c("Risk, No treatment", "Risk, Transcatheter aortic valve replacement",
+  expect_equal(e$Measure, c("Risk, No treatment", "Risk, Systemic corticosteroids",
     "Risk difference (percentage points)", "Risk ratio"))
   expect_match(e$`Weighted estimate (95% CI)`[1], "%")
 })

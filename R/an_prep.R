@@ -58,6 +58,16 @@ an_prepare <- function(df, study, lib) {
   trimws(sub("\\s*\\([^)]*\\)\\s*$", "", t[1]))
 }
 
+# TRUE when the study's treatment set is a medication set (plan M5b): its
+# text says "ordered" and "inpatient medication orders", not "billed".
+.strategy_is_med <- function(study) {
+  cs <- .codesets_for(study)
+  identical(cs$kind[match(study$strategies$treat %||% "", cs$id)], "medication")
+}
+
+# "1 day", "2 days".
+.n_days <- function(n) sprintf("%d day%s", as.integer(n), if (as.integer(n) == 1L) "" else "s")
+
 # Pathway B: the groups are the arms, "No treatment" first (the reference).
 .an_prepare_tte <- function(df, study, lib) {
   outcome <- study$outcome$variable

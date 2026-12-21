@@ -116,6 +116,17 @@ out_methods <- function(study, lib, results = list()) {
     vals$treat_text <- .text_label(.strategy_label(study))
     vals$treat_set <- sprintf("%s, version %d", tset$id, tset$version)
     vals$grace_days <- as.integer(st$grace_days)
+    vals$grace_text <- .n_days(st$grace_days)
+    med <- .strategy_is_med(study)
+    vals$treat_source_sentence <- if (med) {
+      sprintf(paste("Treatment was identified from inpatient medication orders (orders, not administrations) for the",
+        "admission that matched the %s code set, by the order's start date; a patient counted as treated when %s was ordered",
+        "to start within the grace period, and orders cancelled before their start date did not count."),
+        vals$treat_set, vals$treat_text)
+    } else {
+      sprintf("Treatment was identified from billed procedure codes in the %s code set and their service dates.", vals$treat_set)
+    }
+    vals$prior_verb <- if (med) "ordered (any setting)" else "billed"
     vals$new_user_days <- as.integer(st$new_user_days)
     vals$ps_sentence <- if (length(covs)) {
       sprintf("The propensity score model (logistic regression of treatment) included %s. ", .fmt_list(cov_labels))

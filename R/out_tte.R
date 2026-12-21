@@ -22,6 +22,7 @@ out_protocol_table <- function(study, lib) {
   nu <- as.integer(st$new_user_days)
   idx <- cs$title[cs$id == e$index_codeset]
   treat <- .strategy_label(study)
+  med <- .strategy_is_med(study)
   ov <- lib[[study$outcome$variable]]
   covs <- vapply(as.character(unlist(study$covariates)), function(v) .text_label(lib[[v]]$label), "")
   rule <- if (identical(e$dx_position, "principal")) "as the principal diagnosis, not marked as arising during the stay (POA = N)" else
@@ -32,7 +33,7 @@ out_protocol_table <- function(study, lib) {
     `Target trial` = c(
       sprintf("Adults admitted with %s, aged %d%s, with no %s in the previous %d days.", tolower(idx),
         as.integer(e$age_min %||% 0L), if (is.null(e$age_max)) " or older" else sprintf(" to %d", as.integer(e$age_max)), tolower(treat), nu),
-      sprintf("1. %s within %d days of admission. 2. No %s within %d days.", treat, g, tolower(treat), g),
+      sprintf("1. %s within %s of admission. 2. No %s within %s.", treat, .n_days(g), tolower(treat), .n_days(g)),
       "Random assignment to a strategy at admission; patients and clinicians know the assignment.",
       sprintf("From admission (time zero) until the outcome or %s.", if (timing_horizon(ov) > 0) sprintf("%d days", timing_horizon(ov)) else "discharge"),
       ov$label,
@@ -40,8 +41,13 @@ out_protocol_table <- function(study, lib) {
       "Risk in the intervention and comparison groups, risk difference and risk ratio, by intention to treat."
     ),
     Emulation = c(
-      sprintf("Each patient's first admission in the study window with a code %s, from the PEDB export; new users only (no billed %s in the %d days before admission).", rule, tolower(treat), nu),
-      sprintf("Same, from billed procedure codes and their service dates. Treatment after day %d counts as no treatment.", g),
+      sprintf("Each patient's first admission in the study window with a code %s, from the PEDB export; new users only (%s in the %d days before admission).",
+        rule, if (med) sprintf("no %s ordered", tolower(treat)) else sprintf("no billed %s", tolower(treat)), nu),
+      if (med) {
+        sprintf("Same, from inpatient medication orders for the admission (orders, not administrations), by start date. An order starting after day %d counts as no treatment.", g)
+      } else {
+        sprintf("Same, from billed procedure codes and their service dates. Treatment after day %d counts as no treatment.", g)
+      },
       sprintf("Assumed random given %s (no unmeasured confounding), handled with inverse probability of treatment weights.",
         if (length(covs)) .fmt_list(covs) else "no measured characteristics"),
       sprintf("Same. Eligibility, assignment (within the %d-day grace period) and the start of follow-up are aligned at admission.", g),

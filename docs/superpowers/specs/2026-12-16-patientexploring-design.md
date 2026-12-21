@@ -203,7 +203,7 @@ Steve signs off on every code set and algorithm before it ships. Each one is a C
 | T2 | Racial, socioeconomic, and insurance disparities in TAVR use and complications in severe AS | A | Admissions with I35.0/I35.2 | Race / insurance | TAVR during the stay (CPT 33361 to 33366); separately, in-hospital complications among TAVR patients | Tests procedure-as-outcome and non-POA complications. |
 | T3 | Effect of frailty or cirrhosis on in-hospital mortality in sepsis | A | Admissions with sepsis code set | Frailty (HFRS ≥5) or cirrhosis (POA) | In-hospital death | Tests the POA comorbidity rule and association-only wording. |
 | T4 | Cocci cohort reproduction | A | Admitted subset (Steve, 2026-12-20): first B38-coded, POA admission, adults, 2020-06-01 to 2024-05-31 | — | — | Compared with cocci patients whose index encounter was an admission (`tools/validate/t4_cocci.R`): overlap, age, sex, Charlson, in-hospital death. An outpatient (first-diagnosis) time zero is a v1.1 idea. |
-| T5 | Treatment-decision example: TAVR vs. no TAVR within 2 days of the index AS admission, outcome 90-day death | B | AS admissions, new users | Strategy A/B with a 2-day grace period | Death at 90 days | Tests IPTW, the SMD table, the protocol table, and the feasibility blocks. |
+| T5 | Treatment-decision example (M5b, 2026-12-21): systemic corticosteroids ordered within 1 day vs. none in community-acquired pneumonia admissions, COVID-19 excluded; target trial STEP (Blum, Lancet 2015). Replaces TAVR, which Fresno billing dates can't time. | B | CAP admissions, new users (90-day washout) | Strategy A/B with a 1-day grace period | Death at 30 days | Tests IPTW, the SMD table, the protocol table, and the feasibility blocks. A software test, not a study. |
 
 The tests run against a **synthetic PEDB-shaped dataset** checked into the repo (generated, no PHI). T4 runs locally against real data on Steve's machine only.
 
@@ -258,3 +258,13 @@ The tests run against a **synthetic PEDB-shaped dataset** checked into the repo 
 5. Death during the grace period: kept in the control arm in the main analysis (Steve's choice, 2026-12-20), with a sensitivity analysis that excludes deaths in the grace period. Clone-censor-weight is a v1.1 idea.
 6. The weighted Table 1 shows percentages, means and SMDs, never counts (weighted counts are pseudo-counts). Export suppression applies to the unweighted table.
 7. Feasibility for B: hard fails are fewer than 10 events, fewer than 50 in either arm, or no propensity-score overlap; soft fails are EPV under 10, an SMD over 0.10 after weighting, a stabilized weight over 10, or an effective sample size under half of an arm.
+
+### Pathway B calls made in M5b (2026-12-21; plan `docs/superpowers/plans/2026-12-21-v1-m5b-medication-strategies.md`)
+
+These replace M5 calls 1 and 2 for Fresno data. Checks 19 and 20 showed every CPT billed on an inpatient admission carries the admission date, so billing can't place a treatment in the grace period; Fresno also has no surgical procedures. Steve chose medication strategies (2026-12-21).
+
+1. A strategy code set has a kind: `medication` (pharmaceutical class or generic name, plus route) or `codes` (CPT). Screen 4 lists medication sets first.
+2. Medication arm: an inpatient order on the index admission's encounter whose start date falls in `[T0, T0 + grace_days]`. Orders started before T0, with no start date, or cancelled (discontinued before their start date) never count. The export has orders, not administrations, so the methods say "ordered".
+3. Medication washout: any matching order, inpatient or outpatient, on any encounter, starting in the washout before T0. A home medication continued on admission therefore drops the patient as a prevalent user.
+4. CPT strategies stay for exports with real billing dates (UCSF). When every billed date on the cohort's admissions equals the admission date, the app shows a soft fail (`billing_dates`).
+5. T5 settings: grace 1 day (STEP's 24-hour window), washout 90 days, death at 30 days. The app defaults stay at 2 and 365.

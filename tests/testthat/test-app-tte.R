@@ -92,3 +92,12 @@ test_that("the live count works in pathway B before and after the treatment is c
     expect_lte(state$count[["units"]], before[["units"]])
   })
 })
+
+test_that("screen 4 lists medication strategies before procedure strategies (plan M5b task 6)", {
+  ch <- strategy_choices(t5_study())
+  cs <- lib_codesets()
+  kinds <- cs$kind[match(ch, cs$id)]
+  expect_equal(kinds[1], "medication")
+  expect_true(all(diff(kinds != "medication") >= 0))
+  expect_true(all(c("glucocorticoid_systemic_v1", "tavr_cpt_v1") %in% ch))
+})

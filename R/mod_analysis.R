@@ -31,8 +31,8 @@
       shiny::tagList(
         shiny::tags$dt(class = "col-sm-4", "Strategies"), shiny::tags$dd(class = "col-sm-8",
           if (is.null(st$treat)) "treatment not chosen" else
-            sprintf("%s within %d days of admission vs. no treatment (new users: none in the %d days before)",
-              .strategy_label(study), as.integer(st$grace_days), as.integer(st$new_user_days))),
+            sprintf("%s within %s of admission vs. no treatment (new users: none in the %d days before)",
+              .strategy_label(study), .n_days(st$grace_days), as.integer(st$new_user_days))),
         shiny::tags$dt(class = "col-sm-4", "Estimand"), shiny::tags$dd(class = "col-sm-8",
           "Average treatment effect, intention to treat; stabilized inverse probability of treatment weights"))
     } else {
