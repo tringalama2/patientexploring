@@ -102,3 +102,8 @@ test_that("a medication set with an unknown field or match is refused", {
   expect_error(patientexploring:::.codeset_check_medication(bad, "x"), "exact")
   expect_silent(lib_codeset("glucocorticoid_systemic_v1"))
 })
+
+test_that("the steroid set matches the Fresno route labels from check 23 (Oral, Injection)", {
+  x <- patientexploring:::.normalize_codeset(lib_codeset("glucocorticoid_systemic_v1"))
+  expect_true(all(c("ORAL", "INJECTION") %in% x$value[x$field == "route"]))
+})

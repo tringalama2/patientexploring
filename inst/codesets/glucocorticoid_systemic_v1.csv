@@ -8,3 +8,4 @@ route,INTRAMUSCULAR,exact,Intramuscular
 route,IM,exact,Intramuscular (abbreviation)
 route,PER NG TUBE,exact,Via nasogastric tube
 route,PER G TUBE,exact,Via gastrostomy tube
+route,INJECTION,exact,"Injection (the Fresno export's label for IV and IM; check 23, 2026-12-21)"

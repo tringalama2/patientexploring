@@ -177,6 +177,7 @@
   source_citation: >-
     Medication orders whose pharmaceutical class is GLUCOCORTICOIDS, given by
     a systemic route (oral, intravenous, intramuscular, or by feeding tube);
-    inhaled, topical, ophthalmic and joint routes do not count. Route labels
-    to be confirmed on the real export (check 23). Plan M5b (2026-12-21);
-    DRAFT until signed off.
+    inhaled, topical, ophthalmic and joint routes do not count. Check 23
+    (2026-12-21) showed the Fresno export labels systemic routes "Oral" and
+    "Injection", so INJECTION is included; a joint or soft-tissue injection
+    labelled "Injection" would also count. Plan M5b; DRAFT until signed off.
