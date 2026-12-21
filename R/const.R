@@ -64,6 +64,15 @@ PE_POA_CODES <- c(
 PE_POA_PRESENT <- c("Y", "W", "E")
 PE_POA_NOT_PRESENT <- c("N", "U")
 
+# For the qualifying diagnosis and exclusions (not comorbidities), only POA =
+# N counts as not present: Y, W, E, U and blank all qualify. "Blank" means no
+# POA was recorded for the code on that admission; a row without POA does not
+# override another row's N. Principal-only in pathway B also needs the
+# principal code not to be POA = N; pathway A's principal rule ignores POA.
+# Comorbidity scores keep PE_POA_PRESENT (the published AHRQ/Quan rules).
+# Source: Steve, 2026-12-21 (terminology thread).
+PE_POA_ELIG_NO <- "N"
+
 # Discharge dispositions that mean in-hospital death, compared after trim +
 # upper case. Source: Steve's real Fresno export, fresno_checks check 13
 # (2026-12-19): "Deceased/Expired". "Expired" (synthetic export) and
@@ -79,7 +88,7 @@ PE_MIN_HEADER_MATCH <- 0.8
 
 # Bump whenever the std_* layout or load rules change: a cached pedb.duckdb
 # built under another version is rebuilt on open (dev spec 4.1 step 6).
-PE_SCHEMA_VERSION <- 7L
+PE_SCHEMA_VERSION <- 9L # 9: departments table (2026-12-21)
 
 # Study defaults (dev spec 4.4/4.5). Not used by the spike yet.
 PE_LOOKBACK_DAYS <- 365L
@@ -90,13 +99,41 @@ PE_MIN_EXPOSED <- 50L
 PE_MIN_EPV <- 10
 PE_MAX_SMD <- 0.10
 PE_MAX_STAB_WEIGHT <- 10
+# Pathway B (plan M5): the grace slider's upper end, and the share of each
+# arm's n the effective sample size after weighting should keep (a soft
+# flag below it; Austin & Stuart 2015, Stat Med 34:3661, on checking IPTW).
+PE_GRACE_MAX <- 30L
+
+# A propensity score this close to 0 or 1 means a patient was certain to get
+# (or not get) the treatment: a positivity violation, a hard fail on overlap.
+# Source: M5 final review (2026-12-21); Hernan & Robins, Causal Inference:
+# What If (2020), section 3.3 (positivity).
+PE_PS_EPS <- 1e-6
+PE_ESS_MIN_SHARE <- 0.5
 PE_SMALL_CELL_MAX <- 10L
 
 # Hospital Frailty Risk Score group cut points: low < 5, intermediate 5-15,
 # high > 15. Source: Gilbert T et al. Lancet 2018;391:1775-82.
 PE_HFRS_CUTS <- c(5, 15)
 
-# Adjustment variables pre-checked on a new study (plan M4 task 5, Claude's
+# Covariates pre-checked on a new study (plan M4 task 5, Claude's
 # call pending Steve's review 2026-12-20): demographics, insurance as the
 # socioeconomic proxy (design spec 6, tier 3), and a comorbidity burden count.
 PE_SUGGESTED_COVARIATES <- c("age", "sex", "race", "ethnicity", "insurance", "elix_count")
+
+# Medication order fields a medication code set may match on (M5b plan, call 4;
+# names from the PEDB MEDICATION_ORDERS columns medication_pharmaceutical_class,
+# medication_generic_name and medication_route, read by strategy_med.sql).
+PE_MED_FIELDS <- c("pharm_class", "generic_name", "route")
+
+# ICU units in PEDB DEPARTMENTS, matched on upper-case department_name. Real
+# Fresno names put the unit type in the name ("4N ICU CRMC", "10W NEURO ICU
+# CRMC", "1 ICU CCMC"); department_specialty is "Inpatient Unit" for wards and
+# ICUs alike, so it can't be used (real-export check, 2026-12-21). Steve chose
+# ICU only (2026-12-21): CVU, step-down and CPCU units do not count. NICU and
+# PICU are not matched (no prefix other than those listed).
+PE_ICU_UNIT_REGEX <- "\\b(M|S|CV|T|B|NEURO|NS)?ICU\\b|\\bCCU\\b|INTENSIVE CARE|CRITICAL CARE"
+# department_type of the unit a stay was admitted to. Each real admission has
+# exactly one "Admit" row; later units appear as untimed "Procedure" rows
+# and the last as "Discharge" (real-export check, 2026-12-21).
+PE_DEPT_ADMIT_TYPE <- "ADMIT"

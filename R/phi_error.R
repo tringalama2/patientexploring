@@ -19,7 +19,7 @@ phi_handle_error <- function(expr, where, log_file = NULL) {
         phi_log(log_file, "app_error", step = where, error_class = class(e)[1], ref = ref)
       }
       list(ok = FALSE, value = NULL, ref = ref,
-        message = sprintf("Something went wrong on this screen. Nothing was saved or sent anywhere. If it keeps happening, tell the study team reference %d.", ref))
+        message = sprintf("Something went wrong on this screen. Nothing was saved or sent anywhere. If it keeps happening, give the PatientExploring Build Team reference %d.", ref))
     }
   )
 }

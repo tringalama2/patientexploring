@@ -66,6 +66,26 @@
   window: index_stay
   template: inhospital_death
   version: 1
+- id: icu_admit
+  label: Admitted to the ICU
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: at_t0
+  template: icu_admit
+  caveat: "From the unit the stay was admitted to. CVU and step-down units do not count as ICU."
+  version: 1
+- id: icu_transfer
+  label: ICU transfer after admission (timing unknown)
+  kind: binary
+  roles: [outcome]
+  window: index_stay
+  template: icu_transfer
+  at_risk:
+    template: icu_admit_direct
+    label: Not admitted straight to the ICU (cannot have an ICU transfer)
+    methods: "Admissions that began in an intensive care unit (ICU) were excluded because they could not have the outcome. ICU transfer was identified from the hospital units recorded for the stay; these carry no times, so a transfer may have come before or after treatment."
+  caveat: "PEDB lists the units of a stay but not when the patient moved, so the transfer may have come before or after treatment. CVU and step-down units do not count as ICU."
+  version: 1
 - id: los
   label: Length of stay (days)
   kind: continuous
@@ -109,16 +129,6 @@
   window: {start: -365, end: 0}
   template: dx_flag_baseline
   params: {codeset: cirrhosis_v1}
-  version: 1
-- id: tavr_during_stay
-  label: TAVR during the stay
-  group: Procedures
-  kind: binary
-  roles: [outcome]
-  window: index_stay
-  template: proc_during_stay
-  params: {codeset: tavr_cpt_v1}
-  caveat: "From billed CPT codes on the admission."
   version: 1
 
 # --- Comorbidities (plan M3). Generated from the code set files; the

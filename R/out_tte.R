@@ -1,0 +1,148 @@
+# Pathway B outputs (design spec 7; dev spec 8; plan M5 task 3): the
+# protocol table (target trial vs. emulation, after Fourati et al. 2026
+# Table 4 and Hernan & Robins 2016), the effect table (absolute risks first,
+# then RD and RR), the weighted Table 1, balance and the sensitivity table.
+# All are plain text data frames, suppressed unless the resident turned
+# that off, and shared by the Word file and the CSVs.
+
+.pct <- function(x) ifelse(is.na(x), "", sprintf("%.1f%%", 100 * x))
+.pct_ci <- function(e, lo, hi) ifelse(is.na(e), "", sprintf("%.1f%% (%.1f%% to %.1f%%)", 100 * e, 100 * lo, 100 * hi))
+.pp_ci <- function(e, lo, hi) ifelse(is.na(e), "", sprintf("%+.1f (%+.1f to %+.1f)", 100 * e, 100 * lo, 100 * hi))
+
+#' Protocol table: the target trial and how these data emulate it
+#' @param study a pathway B `pe_study`
+#' @param lib from [lib_load()]
+#' @return a data.frame: Component, Target trial, Emulation
+#' @keywords internal
+out_protocol_table <- function(study, lib) {
+  cs <- .codesets_for(study)
+  e <- study$eligibility
+  st <- study$strategies
+  g <- as.integer(st$grace_days)
+  nu <- as.integer(st$new_user_days)
+  idx <- cs$title[cs$id == e$index_codeset]
+  treat <- .strategy_label(study)
+  ov <- lib[[study$outcome$variable]]
+  covs <- vapply(as.character(unlist(study$covariates)), function(v) .text_label(lib[[v]]$label), "")
+  rule <- if (identical(e$dx_position, "principal")) "as the principal diagnosis, not marked as arising during the stay (POA = N)" else
+    "coded and not marked as arising during the stay (POA = N)"
+  data.frame(
+    Component = c("Eligibility criteria", "Treatment strategies", "Assignment procedures", "Follow-up period",
+      "Outcome", "Causal contrast", "Analysis plan"),
+    `Target trial` = c(
+      sprintf("Adults admitted with %s, aged %d%s, with no %s in the previous %d days.", tolower(idx),
+        as.integer(e$age_min %||% 0L), if (is.null(e$age_max)) " or older" else sprintf(" to %d", as.integer(e$age_max)), tolower(treat), nu),
+      sprintf("1. %s within %s of admission. 2. No %s within %s.", treat, .n_days(g), tolower(treat), .n_days(g)),
+      "Random assignment to a strategy at admission; patients and clinicians know the assignment.",
+      sprintf("From admission (time zero) until the outcome or %s.", if (timing_horizon(ov) > 0) sprintf("%d days", timing_horizon(ov)) else "discharge"),
+      ov$label,
+      "Intention-to-treat effect: the average treatment effect in everyone eligible.",
+      "Risk in the intervention and comparison groups, risk difference and risk ratio, by intention to treat."
+    ),
+    Emulation = c(
+      sprintf("Each patient's first admission in the study window with a code %s, from the PEDB export; new users only (%s in the %d days before admission).",
+        rule, sprintf("no %s order running", tolower(treat)), nu),
+      sprintf("Same, from inpatient medication orders for the admission (orders, not administrations), by start date. An order starting after day %d counts as no treatment.", g),
+      sprintf("Assumed random given %s (no unmeasured confounding), handled with inverse probability of treatment weights.",
+        if (length(covs)) .fmt_list(covs) else "no measured characteristics"),
+      sprintf("Same. Eligibility, assignment (within the %d-day grace period) and the start of follow-up are aligned at admission.", g),
+      sprintf("Same, from the health record%s.", if (grepl("death", ov$id)) "; deaths outside the health system may be missed" else ""),
+      "Same, emulated by the observational analogue of the intention-to-treat effect.",
+      "Same, weighted by stabilized inverse probability of treatment weights from a logistic propensity score model, with robust confidence intervals."
+    ),
+    check.names = FALSE, stringsAsFactors = FALSE
+  )
+}
+
+#' Effect table for export: risks by arm, then RD and RR
+#' @param effect `pe_results$effect`
+#' @param exact_counts TRUE to skip suppression
+#' @return a data.frame
+#' @keywords internal
+out_effect <- function(effect, exact_counts = FALSE) {
+  if (is.null(effect$risks)) return(data.frame(Note = effect$reason %||% "No effect was estimated."))
+  a <- effect$arms
+  small <- !exact_counts && any(.sup_small(c(a$events, a$n - a$events), PE_SMALL_CELL_MAX))
+  note <- if (small) "Not shown: fewer than 11 patients with or without the outcome in the intervention or comparison group." else ""
+  hide <- function(x) if (small) "" else x
+  rbind(
+    data.frame(Measure = paste("Risk,", effect$risks$arm), Patients = .fmt_n(a$n, exact_counts),
+      Events = .fmt_n(a$events, exact_counts),
+      `Weighted estimate (95% CI)` = hide(.pct_ci(effect$risks$risk, effect$risks$lo, effect$risks$hi)), Note = note,
+      check.names = FALSE),
+    data.frame(Measure = c("Risk difference (percentage points)", "Risk ratio"), Patients = "", Events = "",
+      `Weighted estimate (95% CI)` = c(hide(.pp_ci(effect$rd$estimate, effect$rd$lo, effect$rd$hi)),
+        hide(.fmt_est(effect$rr$estimate, effect$rr$lo, effect$rr$hi))), Note = note, check.names = FALSE)
+  )
+}
+
+#' Weighted Table 1 for export (percentages and medians only, no counts)
+#' @param t1w `pe_results$table1_weighted`
+#' @param groups the intervention and comparison group names
+#' @param exact_counts FALSE hides any weighted percentage or median whose
+#'   cell has 1 to 10 patients (unweighted), since it gives the count back
+#' @return a data.frame: Characteristic, one column per group, SMD
+#' @keywords internal
+out_table1_weighted <- function(t1w, groups, exact_counts = FALSE) {
+  if (is.null(t1w)) return(data.frame(Note = "No weighted table: the weights were not estimated."))
+  d <- t1w$data
+  cell <- ifelse(d$level == "",
+    ifelse(is.na(d$median), "", sprintf("%s [%s, %s]", signif(d$median, 4), signif(d$q1, 4), signif(d$q3, 4))),
+    ifelse(is.na(d$pct), "", sprintf("%.1f%%", d$pct)))
+  if (!exact_counts) {
+    cell <- unname(ifelse(.sup_small(d$n_raw, PE_SMALL_CELL_MAX), sprintf("<%d", PE_SMALL_CELL_MAX + 1L), cell))
+  }
+  d$row <- ifelse(d$level == "" | d$level == "Yes", d$label, paste0("    ", d$level))
+  groups <- c("Overall", groups)
+  rows <- lapply(unique(d$variable), function(v) {
+    i <- d$variable == v
+    dv <- d[i, ]
+    cv <- cell[i]
+    cat_var <- !all(dv$level %in% c("", "Yes"))
+    body <- do.call(rbind, lapply(unique(dv$row), function(r) {
+      vals <- lapply(groups, function(g) { k <- which(dv$row == r & dv$group == g); if (length(k)) cv[k] else "" })
+      data.frame(Characteristic = r, stats::setNames(vals, groups), SMD = "", check.names = FALSE)
+    }))
+    head <- if (cat_var) data.frame(Characteristic = dv$label[1], stats::setNames(as.list(rep("", length(groups))), groups),
+      SMD = "", check.names = FALSE)
+    out <- rbind(head, body)
+    out$SMD[1] <- if (is.na(dv$smd[1])) "" else sprintf("%.2f", dv$smd[1])
+    out
+  })
+  out <- do.call(rbind, rows)
+  rownames(out) <- NULL
+  out
+}
+
+#' Balance table for export
+#' @param balance `pe_results$balance`
+#' @keywords internal
+out_balance <- function(balance) {
+  if (is.null(balance)) return(data.frame(Note = "No balance table: the weights were not estimated."))
+  data.frame(Characteristic = balance$label, `SMD before weighting` = sprintf("%.3f", balance$smd_before),
+    `SMD after weighting` = sprintf("%.3f", balance$smd_after), check.names = FALSE)
+}
+
+#' Pathway B sensitivity table for export
+#' @param sens `pe_results$sensitivity` (pathway B)
+#' @param exact_counts TRUE to skip suppression
+#' @keywords internal
+out_sensitivity_tte <- function(sens, exact_counts = FALSE) {
+  n <- .fmt_n(sens$n, exact_counts)
+  ev <- .fmt_n(sens$events, exact_counts)
+  if (!exact_counts) {
+    main <- which(sens$analysis == "Main")[1]
+    small <- function(x) .sup_small(x, PE_SMALL_CELL_MAX)
+    d_n <- small(abs(sens$n - sens$n[main])); d_e <- small(abs(sens$events - sens$events[main]))
+    n[d_n] <- PE_SECONDARY_MARK
+    ev[(d_n | d_e) & ev != "<11"] <- PE_SECONDARY_MARK
+  }
+  hide <- !exact_counts & .sup_small(sens$min_cell, PE_SMALL_CELL_MAX)
+  data.frame(Analysis = sens$analysis, Cohort = sens$description, Patients = n, Events = ev,
+    `Risk, no treatment` = ifelse(hide, "", .pct(sens$risk_control)),
+    `Risk, treatment` = ifelse(hide, "", .pct(sens$risk_treated)),
+    `Risk difference, points (95% CI)` = ifelse(hide, "", .pp_ci(sens$rd, sens$rd_lo, sens$rd_hi)),
+    `Risk ratio (95% CI)` = ifelse(hide, "", .fmt_est(sens$rr, sens$rr_lo, sens$rr_hi)),
+    Note = ifelse(hide, "Not shown: fewer than 11 patients with or without the outcome in the intervention or comparison group.", sens$note),
+    check.names = FALSE)
+}

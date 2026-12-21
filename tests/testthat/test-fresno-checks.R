@@ -2,7 +2,7 @@ source(file.path(pe_repo_root(), "tools", "validate", "fresno_checks.R"), local 
 
 test_that("Fresno checks run on synthetic data and return aggregates only", {
   res <- fresno_checks(pe_test_con(), pe_test_dir())
-  expect_length(res, 18 + 2 + 2) # check 18 has three tables # check 4 and check 8 have two tables each
+  expect_length(res, 19 + 2 + 2 + 3 + 4 + 3 + 4 - 5) # TAVR tables removed: check 19 (1), check 20 (1), check 21 (3); check 23 has four tables; check 22 has three; check 21 has one; check 20 has two; check 19 removed; check 18 has three tables # check 4 and check 8 have two tables each
   expect_true(nrow(res$principal_dx_candidate) > 0)
   # the synthetic set has unparseable encounter dates; their shapes are listed
   expect_true("encounterdate" %in% res$failed_value_shapes$column_name)
@@ -61,4 +61,12 @@ test_that("check 18 shows where a specified insurance class can be found", {
   expect_s3_class(res$financial_classes_lookback, "tbl_df")
   expect_s3_class(res$benefit_plan_types, "tbl_df")
   expect_false("*Unspecified" %in% res$financial_classes_lookback$label)
+})
+
+test_that("check 20 shows billed CPT days in bins, with no small counts", {
+  res <- fresno_checks(pe_test_con(), pe_test_dir())
+  tt <- res$cpt_service_days
+  expect_equal(tt$measure[1], "CPT lines billed on admissions in window")
+  expect_null(res$tavr_timing)
+  expect_false(any(grepl("^([1-9]|10)$", tt$value)))
 })

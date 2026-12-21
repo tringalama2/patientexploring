@@ -3,7 +3,8 @@
 # and every export that uses it says so. Steve signs off by filling in
 # signed_off_by and signed_off_date in a pull request. methods_note (optional)
 # is a sentence added to the methods paragraph when a study uses the set.
-# role: condition marks the sets offered as an index condition on screen 2.
+# role: condition marks the sets offered as an index condition on screen 2;
+# role: strategy marks the procedure sets offered as a treatment in pathway B.
 - id: pe_i26_v1
   role: condition
   title: Pulmonary embolism (ICD-10-CM I26)
@@ -95,14 +96,6 @@
     congenital codes (Steve, 2026-12-20).
   signed_off_by: Steve
   signed_off_date: 2026-12-20
-- id: tavr_cpt_v1
-  title: Transcatheter aortic valve replacement (CPT 33361 to 33366)
-  kind: codes
-  file: tavr_cpt_v1.csv
-  version: 1
-  source_citation: "AMA CPT 2025, codes 33361-33366 (transcatheter aortic valve replacement, by access)"
-  signed_off_by: Steve
-  signed_off_date: 2026-12-20
 - id: sepsis_v1
   role: condition
   title: Sepsis, explicit codes (ICD-10-CM A40, A41, R65.2 and organism-specific sepsis)
@@ -148,3 +141,58 @@
     validation study (Burkholder et al., 2022).
   signed_off_by: Steve
   signed_off_date: 2026-12-20
+- id: cap_v1
+  role: condition
+  title: Community-acquired pneumonia (ICD-10-CM J09-J18 pneumonia codes, A48.1)
+  kind: codes
+  file: cap_v1.csv
+  version: 2
+  source_citation: >-
+    ICD-10-CM FY2025: influenza with pneumonia (J09.X1, J10.0x, J11.0x), J12
+    (all viral pneumonia; J12.82 COVID-19 pneumonia is removed by the COVID-19
+    exclusion), J13, J14, J15, J16, J17, J18, and Legionnaires' disease
+    (A48.1, Excludes1 with J15). Aspiration pneumonia (J69.0) is not
+    included. Version 2 (Steve, 2026-12-21) added influenza, J17 and A48.1 and
+    made J12 a prefix. Plan M5b.
+  signed_off_by: Steve
+  signed_off_date: 2026-12-21
+- id: covid19_v1
+  role: condition
+  title: COVID-19 (ICD-10-CM U07.1, J12.82)
+  kind: codes
+  file: covid19_v1.csv
+  version: 2
+  source_citation: >-
+    ICD-10-CM U07.1 (COVID-19, in use since April 1, 2020) and J12.82
+    (pneumonia due to COVID-19, added in version 2 so the J12 prefix in
+    cap_v1 never lets COVID-19 pneumonia in). Plan M5b.
+  signed_off_by: Steve
+  signed_off_date: 2026-12-21
+- id: pneumonia_not_cap_v1
+  role: condition
+  title: Pneumonia that is not community-acquired (VAP, Pneumocystis, CMV, congenital, TB)
+  kind: codes
+  file: pneumonia_not_cap_v1.csv
+  version: 1
+  source_citation: >-
+    ICD-10-CM FY2025: J95.851 (ventilator-associated pneumonia), B59
+    (pneumocystosis), B25.0 (CMV pneumonitis), P23 (congenital pneumonia),
+    A15 (respiratory tuberculosis). Used as an exclusion for the CAP cohort
+    (Steve, 2026-12-21). WHO ICD-10 A16 does not exist in ICD-10-CM.
+  signed_off_by: Steve
+  signed_off_date: 2026-12-21
+- id: glucocorticoid_systemic_v1
+  role: strategy
+  title: Systemic corticosteroids (glucocorticoid orders by mouth, injection or tube)
+  kind: medication
+  file: glucocorticoid_systemic_v1.csv
+  version: 1
+  source_citation: >-
+    Medication orders whose pharmaceutical class is GLUCOCORTICOIDS, given by
+    a systemic route (oral, intravenous, intramuscular, or by feeding tube);
+    inhaled, topical, ophthalmic and joint routes do not count. Check 23
+    (2026-12-21) showed the Fresno export labels systemic routes "Oral" and
+    "Injection", so INJECTION is included; a joint or soft-tissue injection
+    labelled "Injection" would also count. Plan M5b.
+  signed_off_by: Steve
+  signed_off_date: 2026-12-21

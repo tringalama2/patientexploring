@@ -1,0 +1,3 @@
+code,code_type,match,description
+U071,icd10,exact,COVID-19
+J1282,icd10,exact,Pneumonia due to coronavirus disease 2019

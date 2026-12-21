@@ -21,9 +21,9 @@ synth_sizes <- c(tiny = 2000L, medium = 50000L, full = 714000L)
 # a cohort to test against. Medium and full use "full".
 synth_profiles <- list(
   full = list(k_enc = 5L, k_dx = 3L, k_lab = 8L, k_med = 4L, k_proc = 2L, k_cov = 2L, k_vit = 2L, pe_rate = 0.015,
-    sepsis_rate = 0.05, as_rate = 0.01),
+    sepsis_rate = 0.05, as_rate = 0.01, cap_rate = 0.02),
   light = list(k_enc = 2L, k_dx = 3L, k_lab = 2L, k_med = 2L, k_proc = 1L, k_cov = 1L, k_vit = 1L, pe_rate = 0.15,
-    sepsis_rate = 0.15, as_rate = 0.10)
+    sepsis_rate = 0.15, as_rate = 0.10, cap_rate = 0.10)
 )
 
 # Find the repo root: $PE_REPO_ROOT, else the script's own location (Rscript),
@@ -227,7 +227,7 @@ synth_generate <- function(out_dir, n_patients, seed = 42L, sf_fraction = 0.05,
   n_pe_princ <- pe_index("enc_pe(e) AND enc_princ(e)")
 
   manifest <- list(
-    generator_version = 3L,
+    generator_version = 8L,
     seed = as.integer(seed),
     n_patients = as.integer(n_patients),
     profile = profile,

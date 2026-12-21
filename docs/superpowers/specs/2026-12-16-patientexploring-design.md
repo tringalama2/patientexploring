@@ -24,7 +24,7 @@ Exemplars for the kind of question and output: National Inpatient Sample (NIS) p
 - A resident with PEDB CSVs and no coding experience gets from raw files to Table 1 plus a regression in under an hour.
 - Two pathways that share one interface:
   - **A. Association:** the exposure is a characteristic or condition (e.g., cirrhosis, race, insurance) and the analysis is a regression.
-  - **B. Treatment decision (TTE):** the exposure is an actionable choice (e.g., TAVR vs. no TAVR, drug A vs. drug B) and the full TTE protocol applies.
+  - **B. Treatment decision (TTE):** the exposure is an actionable choice (e.g., steroids vs. no steroids in pneumonia, drug A vs. drug B) and the full TTE protocol applies.
 - Time-zero alignment is enforced by construction. A covariate measured after time zero can't be selected.
 - Outputs can go straight into an abstract or manuscript: Table 1, a regression table, a methods paragraph, the protocol table (pathway B), and a cohort flow diagram.
 - Handles PEDB exports of 1 to 4 GB (millions of rows) on an ordinary Mac or Windows laptop.
@@ -67,7 +67,8 @@ The PEDB field dictionary (Aug 2025) lists 22 tables. v1 uses these:
 | PATIENTS, PATIENT_RACE | Demographics, death | `Patient_ID`, `Patient_Sex`, `Patient_Ethnicity_Derived`, `Patient_Race_Derived`, `Patient_Birth_Date`, `Patient_Death_Date`, `Patient_Preferred_Language`, `Patient_Smoking_Status` |
 | ENCOUNTERS | Index admission, time zero, LOS, in-hospital death, readmission | `Encounter_ID`, `EncounterDate`, `EncounterDischargeDate`, `Encounter_Age`, `is_inpatient_admission`, `is_ed_visit`, `Encounter_LOS_in_Days`, `Encounter_Discharge_Disposition` ("Deceased"), `Encounter_DRG_Code`, `Encounter_Admission_Source` |
 | DIAGNOSES | Eligibility, comorbidities, complications | `ICD10_Code`, `Diagnosis_Start_Date`, `Diagnoses_Encounter_ID`, **`Diagnosis_Present_On_Admission`**, `Primary_Coded_Diagnosis`, `Diagnosis_Hospital_Diagnosis` |
-| BILLING, PROCEDURE_ORDERS | Procedures used as exposures (e.g., TAVR CPT 33361 to 33366) | `Billing_Procedure_Code`, `Billing_Service_Date`, `Procedure_CPT_Code`, `Procedure_Order_Date` |
+| BILLING, PROCEDURE_ORDERS | Not used in v1: Fresno billing dates are all the admission day (check 20), so procedures can't be timed. TAVR was removed on 2026-12-21. | `Billing_Procedure_Code`, `Billing_Service_Date` |
+| DEPARTMENTS | ICU stays (Steve, 2026-12-21). Units of each stay, with no times: one "Admit" row (the admitting unit), later units as "Procedure" rows, the last as "Discharge". ICU = unit name matches ICU, MICU, SICU, CVICU, NEURO ICU, CCU, intensive or critical care; CVU, step-down, CPCU, NICU and PICU are not ICU. Gives the covariate "Admitted to the ICU", an eligibility rule (ICU admissions only, or none), and the outcome "ICU transfer after admission (timing unknown)", which drops stays admitted straight to an ICU. A timed 48-hour ICU upgrade needs the ADT bed-movement table, which PEDB does not export. | `Department_Name`, `Department_Type`, `Departments_Encounter_ID` |
 | COVERAGE | Insurance at baseline | `Coverage_Financial_Class`, `Coverage_Date`, `Coverage_Encounter_ID` |
 | MEDICATION_ORDERS | Drug exposures (pathway B), baseline medications | `Medication_Generic_Name`, `Medication_Pharmaceutical_Class`, `Medication_Order_Start_Date` |
 | LAB, VITALS | Baseline labs and vitals (optional covariates) | `LOINC_Code`, `Lab_Value`, `Lab_Collection_Date`, `Vitals_BMI`, `Vitals_Date` |
@@ -87,6 +88,8 @@ Every table has `Data_Source`, which the loader uses to keep Fresno rows only.
 - Clinically, patients are often admitted for several things at once, so "coded and POA" captures the patients a clinician would count as having the condition on arrival, and "principal only" checks whether results hold when the condition is clearly the reason for the stay.
 
 **What counts as present on admission** (CMS POA indicator codes; ICD-10-CM Official Guidelines, Appendix I): **Y** (yes) and **W** (clinically undetermined) count, as CMS treats both as POA. **E** (on the exempt list, shown in the export as "Exempt from POA reporting") also counts, because exempt codes describe conditions such as history, congenital and status (Z) codes where timing on admission does not apply. **N** (no) and **U** (documentation insufficient) do not count. The loader maps the export's labels to these letters in `poa_code`.
+
+**Qualifying diagnosis and exclusions (Steve, 2026-12-21).** For deciding which admissions qualify, and for exclusions, only **N** fails: Y, W, E, U and blank all count as present on admission. "Blank" means no POA was recorded for that code on the admission; a row without POA (such as a problem-list row) does not override a billing row's N, and one N row does not cancel a Y row. Under the principal-diagnosis rule, pathway A ignores POA, while pathway B (target trial emulation) also requires the principal code not to be POA = N, since a condition that arose during the stay cannot define who was eligible at time zero. Comorbidity scores (Elixhauser, Charlson, HFRS) keep the stricter published rule above (Y, W, E count; N and U do not).
 
 **Principal diagnosis (for the "principal only" option):** `Primary_Coded_Diagnosis` is UCSF-only, and the design's original Fresno rule (`Diagnosis_Hospital_Diagnosis = Yes` and `Principal_Problem_Diagnosis = Yes`, fallback `Visit_Primary_Diagnosis = Yes`) failed on the real export (see above). Rule (Steve, Dec 19, after spike check 11): **the principal diagnosis is the admission's Hospital Problem row with `Principal_Problem_Diagnosis = Yes`; if there are several, the one with the latest start date.** On the real export every flagged admission had a Hospital Problem principal, so Problem List and Encounter Diagnosis levels add nothing. About 30% of admissions have no principal flag; they are not in the principal-only cohort, and the app reports how many admissions lacked a flag so the reader can judge the sensitivity analysis. A DRG-based fallback (inferring the principal from the billed code that fits the MS-DRG) was considered and set aside; it could return in a later version.
 
@@ -198,10 +201,10 @@ Steve signs off on every code set and algorithm before it ships. Each one is a C
 | # | Question | Pathway | Eligibility (screen 2) | Exposure | Outcome | Notes |
 |---|---|---|---|---|---|---|
 | T1 | Trends in PE admissions, in-hospital mortality, and LOS (Fresno, mid-2020 to 2025) | A | Admissions with ICD-10 I26.x coded and present on admission (principal-only as sensitivity), time zero in the enrollment window | Admission year (categorical or linear) | In-hospital death, LOS | Tests the enrollment-window rule (§4.1), the trend caveat (±1 year date shift), and that "rate" means per admission, not per population. |
-| T2 | Racial, socioeconomic, and insurance disparities in TAVR use and complications in severe AS | A | Admissions with I35.0/I35.2 | Race / insurance | TAVR during the stay (CPT 33361 to 33366); separately, in-hospital complications among TAVR patients | Tests procedure-as-outcome and non-POA complications. |
+| T2 | Insurance and in-hospital death in aortic stenosis admissions (replaced "disparities in TAVR use" on 2026-12-21, when TAVR was removed) | A | Admissions with I35.0/I35.2 | Insurance | In-hospital death | Tests a categorical exposure on a second planted cohort. |
 | T3 | Effect of frailty or cirrhosis on in-hospital mortality in sepsis | A | Admissions with sepsis code set | Frailty (HFRS ≥5) or cirrhosis (POA) | In-hospital death | Tests the POA comorbidity rule and association-only wording. |
 | T4 | Cocci cohort reproduction | A | Admitted subset (Steve, 2026-12-20): first B38-coded, POA admission, adults, 2020-06-01 to 2024-05-31 | — | — | Compared with cocci patients whose index encounter was an admission (`tools/validate/t4_cocci.R`): overlap, age, sex, Charlson, in-hospital death. An outpatient (first-diagnosis) time zero is a v1.1 idea. |
-| T5 | Treatment-decision example: TAVR vs. no TAVR within 2 days of the index AS admission, outcome 90-day death | B | AS admissions, new users | Strategy A/B with a 2-day grace period | Death at 90 days | Tests IPTW, the SMD table, the protocol table, and the feasibility blocks. |
+| T5 | Treatment-decision example (M5b, 2026-12-21): systemic corticosteroids ordered within 1 day vs. none in community-acquired pneumonia admissions, COVID-19 excluded; target trial STEP (Blum, Lancet 2015). Replaces TAVR, which Fresno billing dates can't time. | B | CAP admissions, new users (90-day washout) | Strategy A/B with a 1-day grace period | Death at 30 days | Tests IPTW, the SMD table, the protocol table, and the feasibility blocks. A software test, not a study. |
 
 The tests run against a **synthetic PEDB-shaped dataset** checked into the repo (generated, no PHI). T4 runs locally against real data on Steve's machine only.
 
@@ -246,3 +249,25 @@ The tests run against a **synthetic PEDB-shaped dataset** checked into the repo 
 - Polypharmacy counts unique generic names among active outpatient orders at T0 (§6).
 - The ITT/ATE estimand only, with IPTW, for pathway B in v1 (§2, §6).
 - Cox/time-to-event models moved to v1.1 (cocci uses them, but they aren't needed for the abstract-level target).
+
+### Pathway B calls made in M5 (2026-12-21; plan `docs/superpowers/plans/2026-12-21-v1-m5-pathway-b.md`)
+
+Calls 1 and 2 were replaced by M5b, and the TAVR/CPT strategy path was removed on 2026-12-21 (Steve).
+
+1. Treatment strategies are procedure (CPT) code sets in v1, marked `role: strategy` in `inst/codesets/index.yaml`. The control arm is always "no treatment within the grace period". Medication strategies wait for the medication variables.
+2. The arm is set by the billed CPT's `billing_service_date` falling in `[T0, T0 + grace_days]` on any of the patient's encounters. Treatment after the grace period stays in the control arm (intention to treat). Check 19 in `tools/validate/fresno_checks.R` tests the TAVR timing on the real export.
+3. Pathway B outcomes are yes/no only (in-hospital death, death at 30 or 90 days, 30-day readmission, complications), so that risk difference and risk ratio apply. LOS stays in pathway A.
+4. Time zero is the index admission date. A "date of decision" time zero moves to v1.1.
+5. Death during the grace period: kept in the control arm in the main analysis (Steve's choice, 2026-12-20), with a sensitivity analysis that excludes deaths in the grace period. Clone-censor-weight is a v1.1 idea.
+6. The weighted Table 1 shows percentages, means and SMDs, never counts (weighted counts are pseudo-counts). Export suppression applies to the unweighted table.
+7. Feasibility for B: hard fails are fewer than 10 events, fewer than 50 in either arm, or no propensity-score overlap; soft fails are EPV under 10, an SMD over 0.10 after weighting, a stabilized weight over 10, or an effective sample size under half of an arm.
+
+### Pathway B calls made in M5b (2026-12-21; plan `docs/superpowers/plans/2026-12-21-v1-m5b-medication-strategies.md`)
+
+These replace M5 calls 1 and 2 for Fresno data. Checks 19 and 20 showed every CPT billed on an inpatient admission carries the admission date, so billing can't place a treatment in the grace period; Fresno also has no surgical procedures. Steve chose medication strategies (2026-12-21).
+
+1. A strategy code set has a kind: `medication` (pharmaceutical class or generic name, plus route) or `codes` (CPT). Screen 4 lists medication sets first.
+2. Medication arm: an inpatient order on the index admission's encounter whose start date falls in `[T0, T0 + grace_days]`. Orders started before T0, with no start date, or cancelled (discontinued before their start date) never count. The export has orders, not administrations, so the methods say "ordered".
+3. Medication washout: any matching order, inpatient or outpatient, on any encounter, starting in the washout before T0. A home medication continued on admission therefore drops the patient as a prevalent user.
+4. CPT strategies and their `billing_dates` soft fail were removed on 2026-12-21 together with TAVR (Steve): v1 is Fresno only, and Fresno billing can't time a procedure.
+5. T5 settings: grace 1 day (STEP's 24-hour window), washout 90 days, death at 30 days. The app defaults stay at 2 and 365.

@@ -28,7 +28,7 @@ test_that("methods text names code sets, rules, model and sources", {
   expect_match(a, "as the principal diagnosis") # sensitivity
   expect_match(a, "logistic regression")
   expect_match(a, "linear trend")
-  expect_match(a, "not yet reviewed")
+  expect_match(a, "not yet signed off")
   b <- out_methods(st$b, lib_load())
   expect_match(b, "clustered by patient")
   expect_match(b, "ratios of geometric means")
@@ -48,4 +48,14 @@ test_that("the flow diagram has one box per step and shows hidden counts as <11"
   b <- ggplot2::layer_data(g, 1)
   expect_equal(nrow(b), 3)
   expect_true(any(grepl("<11", b$label)))
+})
+
+test_that("the methods state the POA rule, and pathway B's principal rule needs POA (review I4)", {
+  lib <- lib_load()
+  a <- out_methods(t1_study(), lib)
+  expect_match(a, "unless its present-on-admission indicator was N")
+  expect_no_match(a, "principal diagnosis also had to be present")
+  b <- t5_study(); b$eligibility$dx_position <- "principal"
+  expect_match(out_methods(b, lib), "principal diagnosis also had to be present on admission")
+  expect_no_match(out_methods(t5_study(), lib), "\\barms?\\b")
 })

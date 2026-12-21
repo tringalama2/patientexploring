@@ -61,3 +61,59 @@ test_that("comorbidity code sets are upper case without dots and signed off", {
   expect_true(all(ids %in% cs$id))
   expect_false(any(cs$draft[cs$id %in% ids]))
 })
+
+test_that("medication strategy sets match on fields and are signed off (Steve, 2026-12-21)", {
+  cs <- lib_codesets()
+  g <- cs[cs$id == "glucocorticoid_systemic_v1", ]
+  expect_equal(g$kind, "medication")
+  expect_equal(g$role, "strategy")
+  expect_false(g$draft)
+  x <- lib_codeset("glucocorticoid_systemic_v1")
+  expect_setequal(names(x), c("field", "value", "match", "description"))
+  expect_true(all(x$field %in% c("pharm_class", "generic_name", "route")))
+  expect_true(any(x$field == "pharm_class" & toupper(x$value) == "GLUCOCORTICOIDS"))
+  expect_false(any(x$field == "route" & grepl("INHAL|TOPICAL|OPHTH|INTRA-ARTIC", toupper(x$value))))
+  n <- .normalize_codeset(x)
+  expect_true(all(n$value == toupper(n$value)))
+  expect_setequal(names(n), c("field", "value", "match"))
+})
+
+test_that("the CAP set (v2) has influenza, J17 and Legionnaires', COVID-19 and non-CAP pneumonia are exclusion sets", {
+  cs <- lib_codesets()
+  expect_equal(cs$role[cs$id == "cap_v1"], "condition")
+  expect_false(cs$draft[cs$id == "cap_v1"])
+  cap <- .normalize_codeset(lib_codeset("cap_v1"))
+  hit <- function(code) any((cap$match == "prefix" & startsWith(code, cap$code)) | (cap$match == "exact" & cap$code == code))
+  for (code in c("J13", "J14", "J159", "J150", "J160", "J189", "J181", "J120", "J129", "J1289",
+    "J09X1", "J1000", "J1001", "J1008", "J1100", "J1108", "A481", "J17")) expect_true(hit(code), label = code)
+  for (code in c("J690", "J440", "U071", "J95851", "B59", "B380")) expect_false(hit(code), label = code)
+  # J12 is a prefix (Steve, v2), so J12.82 is in cap_v1; the COVID-19 set removes it
+  cv <- .normalize_codeset(lib_codeset("covid19_v1"))
+  expect_true(all(c("U071", "J1282") %in% cv$code))
+  nc <- .normalize_codeset(lib_codeset("pneumonia_not_cap_v1"))
+  nhit <- function(code) any((nc$match == "prefix" & startsWith(code, nc$code)) | (nc$match == "exact" & nc$code == code))
+  for (code in c("J95851", "B59", "B250", "P239", "A150")) expect_true(nhit(code), label = code)
+  expect_false(nhit("J189"))
+  # every code in the three sets exists in ICD-10-CM FY2025
+  cm <- do.call(rbind, lapply(1:3, function(i) utils::read.csv(system.file("codesets", sprintf("icd10cm_fy2025_%d.csv", i),
+    package = "patientexploring"), colClasses = "character")))
+  expect_true(all(c(cap$code, cv$code, nc$code) %in% cm$code))
+})
+
+test_that("a medication set with an unknown field or match is refused", {
+  ok <- data.frame(field = c("pharm_class", "route"), value = c("GLUCOCORTICOIDS", "ORAL"),
+    match = c("exact", "exact"))
+  expect_silent(patientexploring:::.codeset_check_medication(ok, "x"))
+  bad <- ok
+  bad$field[2] <- "dose"
+  expect_error(patientexploring:::.codeset_check_medication(bad, "x"), "x.*dose")
+  bad <- ok
+  bad$match[1] <- "prefix"
+  expect_error(patientexploring:::.codeset_check_medication(bad, "x"), "exact")
+  expect_silent(lib_codeset("glucocorticoid_systemic_v1"))
+})
+
+test_that("the steroid set matches the Fresno route labels from check 23 (Oral, Injection)", {
+  x <- patientexploring:::.normalize_codeset(lib_codeset("glucocorticoid_systemic_v1"))
+  expect_true(all(c("ORAL", "INJECTION") %in% x$value[x$field == "route"]))
+})

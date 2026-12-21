@@ -2,23 +2,14 @@
 # on tiny synthetic data, then export. Linux CI only: it needs headless Chrome.
 # Also the PHI checks of dev spec 9 on what the run leaves behind.
 
-test_that("a resident can run T1 through all nine screens and export, leaving no patient IDs behind", {
-  skip_on_cran()
-  skip_on_os(c("windows", "mac"))
-  skip_if_not_installed("shinytest2")
-  skip_if(is.null(chromote::find_chrome()), "no Chrome available")
-
-  d <- file.path(tempdir(), "pe e2e \u00e9")
-  unlink(d, recursive = TRUE)
-  dir.create(d)
-  synth_generate(d, n_patients = 2000, seed = 42, profile = "light")
-  cfg <- withr::local_tempdir()
-  home <- withr::local_tempdir()
-  withr::local_envvar(PE_START_DIR = d, PE_APP_ROOT = pe_repo_root(), PE_CONFIG_DIR = cfg, HOME = home)
-
+# Starts the app on data folder d with a throwaway config folder and home.
+.e2e_start <- function(d, env = parent.frame()) {
+  cfg <- withr::local_tempdir(.local_envir = env)
+  home <- withr::local_tempdir(.local_envir = env)
+  withr::local_envvar(PE_START_DIR = d, PE_APP_ROOT = pe_repo_root(), PE_CONFIG_DIR = cfg, HOME = home, .local_envir = env)
   app <- shinytest2::AppDriver$new(file.path(pe_repo_root(), "inst", "app"),
     name = "e2e", load_timeout = 90 * 1000, timeout = 60 * 1000)
-  withr::defer(app$stop())
+  withr::defer(app$stop(), envir = env)
   # Slow CI runners need longer than the 30 s default once the adjusted model
   # renders; on failure print the app's own log (synthetic data only).
   nxt <- function() {
@@ -28,6 +19,58 @@ test_that("a resident can run T1 through all nine screens and export, leaving no
       stop(e)
     })
   }
+  list(app = app, nxt = nxt, cfg = cfg, home = home)
+}
+
+# PHI (dev spec 9): no patient ID in logs or exports, no files outside the
+# data folder, the config folder and the fake home's browser/R caches.
+.e2e_phi_check <- function(d, out, e) {
+  ids <- DBI::dbGetQuery(pe_build_db(d), "select distinct patient_id from std_patients")$patient_id
+  pe_close(pe_paths(d)$db)
+  docx <- withr::local_tempdir()
+  utils::unzip(file.path(out, "results.docx"), exdir = docx)
+  texts <- c(list.files(file.path(d, ".patientexploring", "logs"), full.names = TRUE),
+    list.files(out, full.names = TRUE), list.files(docx, recursive = TRUE, full.names = TRUE, pattern = "[.]xml$"))
+  texts <- texts[!grepl("[.](docx|png)$", texts)]
+  body <- paste(unlist(lapply(texts, readLines, warn = FALSE)), collapse = "\n")
+  testthat::expect_equal(.ids_in_text(ids, body), character(0))
+  stray <- list.files(e$home, recursive = TRUE, all.files = TRUE)
+  stray <- stray[!grepl("^\\.(cache|config/chromium|config/google-chrome-for-testing|local/share|pki)", stray)]
+  testthat::expect_equal(stray, character(0))
+  testthat::expect_equal(list.files(e$cfg), "recent.json")
+}
+
+# Every patient ID found anywhere in text, in one pass: IDs are alphanumeric,
+# so any occurrence sits inside an alphanumeric token, and every window of an
+# ID's length in every token is looked up at once (one grepl per ID took
+# minutes on the 30,000-patient T5 data).
+.ids_in_text <- function(ids, text) {
+  stopifnot(all(grepl("^[A-Za-z0-9]+$", ids)))
+  tok <- unique(regmatches(text, gregexpr("[A-Za-z0-9]+", text, perl = TRUE, useBytes = TRUE))[[1]])
+  win <- unlist(lapply(unique(nchar(ids)), function(L) {
+    t <- tok[nchar(tok) >= L]
+    unlist(lapply(t, function(x) substring(x, seq_len(nchar(x) - L + 1L), seq_len(nchar(x) - L + 1L) + L - 1L)))
+  }))
+  intersect(ids, as.character(win))
+}
+
+.e2e_skip <- function() {
+  testthat::skip_on_cran()
+  testthat::skip_on_os(c("windows", "mac"))
+  testthat::skip_if_not_installed("shinytest2")
+  testthat::skip_if(is.null(chromote::find_chrome()), "no Chrome available")
+}
+
+test_that("a resident can run T1 through all nine screens and export, leaving no patient IDs behind", {
+  .e2e_skip()
+
+  d <- file.path(tempdir(), "pe e2e \u00e9")
+  unlink(d, recursive = TRUE)
+  dir.create(d)
+  synth_generate(d, n_patients = 2000, seed = 42, profile = "light")
+  e <- .e2e_start(d)
+  app <- e$app
+  nxt <- e$nxt
 
   app$click("step_load-load")
   app$wait_for_js("document.querySelector('#n_patients') !== null", timeout = 180 * 1000)
@@ -67,20 +110,67 @@ test_that("a resident can run T1 through all nine screens and export, leaving no
   want[] <- lapply(want, function(x) ifelse(is.na(x), "", as.character(x)))
   expect_equal(unname(as.matrix(got)), unname(as.matrix(want)))
 
-  # PHI (dev spec 9): no patient ID in logs or exports, no files outside the
-  # data folder, the config folder and the fake home's browser/R caches.
-  ids <- DBI::dbGetQuery(pe_build_db(d), "select distinct patient_id from std_patients")$patient_id
+  .e2e_phi_check(d, out, e)
+})
+
+test_that("a resident can run T5 (steroids vs none in CAP) through all nine screens and export, leaving no patient IDs behind", {
+  .e2e_skip()
+  d <- file.path(tempdir(), "pe e2e t5")
+  unlink(d, recursive = TRUE)
+  dir.create(d)
+  synth_generate(d, n_patients = 60000, seed = 7, profile = "light", overrides = list(cap_rate = 0.9))
+  e <- .e2e_start(d)
+  app <- e$app
+  nxt <- e$nxt
+
+  app$click("step_load-load")
+  app$wait_for_js("document.querySelector('#n_patients') !== null", timeout = 300 * 1000)
+  nxt() # question
+  app$set_inputs(`step_question-title` = "E2E CAP steroids", `step_question-pathway` = "tte")
+  nxt() # eligibility
+  app$set_inputs(`step_eligibility-index_set` = "cap_v1")
+  app$set_inputs(`step_eligibility-exclusions` = c("covid19_v1", "pneumonia_not_cap_v1"))
+  app$wait_for_js("document.querySelector('#live_count') !== null", timeout = 60 * 1000)
+  # pathway B has no choice of admissions: index admission only
+  expect_null(app$get_value(input = "step_eligibility-unit"))
+  nxt() # time zero
+  nxt() # treatment strategy
+  app$wait_for_js("document.querySelector('#step_exposure-treat') !== null", timeout = 60 * 1000)
+  app$set_inputs(`step_exposure-treat` = "glucocorticoid_systemic_v1")
+  app$set_inputs(`step_exposure-grace` = 1, `step_exposure-new_user` = 90)
+  nxt() # outcome
+  app$set_inputs(`step_outcome-outcome` = "death_30d")
+  nxt() # covariates
+  nxt() # analysis
+  app$click("step_analysis-run")
+  app$wait_for_js("document.querySelector('#step_analysis-feasibility table') !== null", timeout = 180 * 1000)
+  nxt() # results
+  app$wait_for_js("document.querySelector('#step_results-effect table') !== null", timeout = 60 * 1000)
+  app$click("step_results-export")
+  app$wait_for_js("document.querySelector('#step_results-export_msg .alert-success') !== null", timeout = 180 * 1000)
+
+  out <- list.dirs(file.path(d, ".patientexploring", "exports"), recursive = FALSE)
+  expect_length(out, 1L)
+  want_files <- c("results.docx", "study.json", "table1.csv", "table1_weighted.csv", "balance.csv",
+    "effect.csv", "protocol.csv", "sensitivity.csv", "love.png", "weights.png", "overlap.png")
+  expect_true(all(want_files %in% list.files(out)))
+  expect_false("regression.csv" %in% list.files(out))
+
+  # The exported risks equal the engine's, run on the exported study file.
+  st <- study_read(file.path(out, "study.json"))
+  expect_equal(st$pathway, "tte")
+  expect_equal(st$strategies$treat, "glucocorticoid_systemic_v1")
+  expect_equal(st$strategies$grace_days, 1L)
+  expect_equal(st$strategies$new_user_days, 90L)
+  expect_setequal(as.character(unlist(st$eligibility$exclusions)), c("covid19_v1", "pneumonia_not_cap_v1"))
+  expect_equal(st$unit, "index_admission")
+  app$stop()
   pe_close(pe_paths(d)$db)
-  docx <- withr::local_tempdir()
-  utils::unzip(file.path(out, "results.docx"), exdir = docx)
-  texts <- c(list.files(file.path(d, ".patientexploring", "logs"), full.names = TRUE),
-    list.files(out, full.names = TRUE), list.files(docx, recursive = TRUE, full.names = TRUE, pattern = "[.]xml$"))
-  texts <- texts[!grepl("[.]docx$", texts)]
-  body <- paste(unlist(lapply(texts, readLines, warn = FALSE)), collapse = "\n")
-  hits <- ids[vapply(ids, function(i) grepl(i, body, fixed = TRUE), TRUE)]
-  expect_equal(hits, character(0))
-  stray <- list.files(home, recursive = TRUE, all.files = TRUE)
-  stray <- stray[!grepl("^\\.(cache|config/chromium|config/google-chrome-for-testing|local/share|pki)", stray)]
-  expect_equal(stray, character(0))
-  expect_equal(list.files(cfg), "recent.json")
+  r <- pe_run_study(pe_build_db(d), st, lib_load())
+  got <- utils::read.csv(file.path(out, "effect.csv"), colClasses = "character", check.names = FALSE)
+  want <- out_effect(r$effect, exact_counts = FALSE)
+  want[] <- lapply(want, function(x) ifelse(is.na(x), "", as.character(x)))
+  expect_equal(unname(as.matrix(got)), unname(as.matrix(want)))
+
+  .e2e_phi_check(d, out, e)
 })

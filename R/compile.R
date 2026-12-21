@@ -5,6 +5,37 @@
   if (!.lib_id_ok(id)) stop("bad code set id: ", id)
   paste0("codeset_", id)
 }
+# Where-clause for medication orders (alias m) that match a medication code
+# set (plan M5b): a class or generic-name row, and a route row when the set has
+# any; labels trimmed and upper-cased; a start date; not cancelled (discontinued
+# before its start date).
+.med_match <- function(set) {
+  sprintf(paste0(
+    "m.medication_order_start_date is not null\n",
+    "    and (m.medication_order_discontinued_date is null or m.medication_order_discontinued_date >= m.medication_order_start_date)\n",
+    "    and exists (select 1 from %1$s c where (c.field = 'pharm_class' and c.value = upper(trim(m.medication_pharmaceutical_class)))\n",
+    "      or (c.field = 'generic_name' and c.value = upper(trim(m.medication_generic_name))))\n",
+    "    and (not exists (select 1 from %1$s c where c.field = 'route')\n",
+    "      or exists (select 1 from %1$s c where c.field = 'route' and c.value = upper(trim(m.medication_route))))"
+  ), set)
+}
+
+# The new-user and arm SQL for a pathway B strategy. Strategies are medication
+# sets only: Fresno billing dates are all the admission day, so a billed
+# procedure can't be timed (checks 19-20; TAVR removed, Steve 2026-12-21).
+.strategy_sql <- function(strat) {
+  cs <- lib_codesets()
+  if (!identical(cs$kind[match(strat$treat, cs$id)], "medication")) stop("not a medication strategy set: ", strat$treat)
+  set <- .cs_table(strat$treat)
+  m <- .med_match(set)
+  list(
+    new_user = .fill(.pe_sql("new_user_med", "study"), list(
+      treat_set = set, med_match = m, new_user_days = as.integer(strat$new_user_days))),
+    var_strategy = .fill(.pe_sql("strategy_med", "study"), list(
+      treat_set = set, med_match = m, grace_days = as.integer(strat$grace_days)))
+  )
+}
+
 # Join condition between a registered code set (alias c) and a code column.
 .cs_match <- function(col) {
   sprintf("((c.match = 'prefix' and starts_with(%s, c.code)) or (c.match = 'exact' and %s = c.code))", col, col)
@@ -42,7 +73,8 @@ PE_COMORB_CODESETS <- c(
 .study_codesets <- function(study, lib) {
   vs <- unlist(lapply(.study_vars(study), function(v) lib[[v]]$params$codeset))
   cm <- if (.study_needs_comorb(study, lib)) unname(PE_COMORB_CODESETS)
-  unique(c(study$eligibility$index_codeset, as.character(unlist(study$eligibility$exclusions)), vs, cm))
+  unique(c(study$eligibility$index_codeset, as.character(unlist(study$eligibility$exclusions)), vs, cm,
+    if (identical(study$pathway, "tte")) study$strategies$treat))
 }
 
 # Follow-up rule for the outcome (plan M3, decision 9): outcomes anchored at
@@ -77,32 +109,88 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   excl <- as.character(unlist(e$exclusions))
   excl_sql <- if (length(excl)) {
     paste(sprintf(
-      "select x.encounter_id from d_admission_dx x join %s c on %s where x.poa_present",
+      "select x.encounter_id from d_admission_dx x join %s c on %s where x.poa_not_no",
       vapply(excl, .cs_table, ""), .cs_match("x.icd10_norm")
     ), collapse = "\n  union\n  ")
   } else {
     "select null::varchar as encounter_id where false"
   }
+  # ICU admission as an eligibility rule (Steve, 2026-12-21): from the
+  # admitting unit in DEPARTMENTS. A stay with no admitting unit can't be
+  # placed, so either limit drops it.
+  icu_rule <- e$icu_admission %||% "any"
+  icu_join <- if (identical(icu_rule, "any")) "" else .fill(paste0(
+    "left join (\n  select departments_encounter_id as encounter_id,\n",
+    "         bool_or(regexp_matches(upper(department_name), '{{icu_regex}}')) as is_icu\n",
+    "  from std_departments where upper(trim(department_type)) = '{{admit_type}}'\n",
+    "  group by 1\n) icu using (encounter_id)"
+  ), list(icu_regex = PE_ICU_UNIT_REGEX, admit_type = PE_DEPT_ADMIT_TYPE))
+  icu_expr <- switch(icu_rule, any = "true", icu_only = "coalesce(icu.is_icu, false)",
+    no_icu = "coalesce(not icu.is_icu, false)")
   index_only <- identical(study$unit, "index_admission")
+  tte <- identical(study$pathway, "tte")
+  strat <- study$strategies
 
   out <- c(
     cand = .fill(.pe_sql("cand", "study"), list(
       index_set = .cs_table(e$index_codeset), match_x = .cs_match("x.icd10_norm"),
       excl_sql = excl_sql,
-      rule_expr = if (identical(e$dx_position, "principal")) "coded.any_principal" else "coded.any_poa",
+      rule_expr = if (!identical(e$dx_position, "principal")) "coded.any_poa"
+        else if (identical(study$pathway, "tte")) "coded.any_principal_poa" else "coded.any_principal",
       include_obs = if (isTRUE(e$include_observation)) "true" else "false",
       t0_min = format(bounds[1]), t0_max = format(bounds[2]), followup = .followup_sql(ovar),
-      age_min = as.integer(e$age_min %||% 0L), age_max = as.integer(e$age_max %||% 999L)
+      age_min = as.integer(e$age_min %||% 0L), age_max = as.integer(e$age_max %||% 999L),
+      icu_join = icu_join, icu_expr = icu_expr
     )),
-    units = .fill(.pe_sql("units", "study"), list(index_filter = if (index_only) "rn = 1" else "true")),
-    flow = .fill(.pe_sql("flow", "study"), list(
-      type_label = if (isTRUE(e$include_observation)) "Admission or observation stay" else "Inpatient admission",
-      last_step = if (index_only) {
-        "union all\nselect 7, 'First qualifying admission per patient', count(*), count(distinct patient_id)\nfrom s_units"
-      } else {
-        ""
-      }
+    units = .fill(.pe_sql("units", "study"), list(index_filter = if (index_only) "rn = 1" else "true"))
+  )
+  if (tte) {
+    # Pathway B: new users only (dev spec 4.5), counted as flow step 8.
+    out[["units_all"]] <- "create or replace temp table s_units_all as select * from s_units"
+    strat_sql <- .strategy_sql(strat)
+    out[["new_user"]] <- strat_sql[["new_user"]]
+  }
+  # Outcomes some units can't have (icu_transfer: admitted straight to the
+  # ICU) drop those units as the last flow step (Steve, 2026-12-21).
+  at_risk <- ovar$at_risk
+  dept_slots <- list(icu_regex = PE_ICU_UNIT_REGEX, admit_type = PE_DEPT_ADMIT_TYPE)
+  if (!is.null(at_risk)) {
+    out[["at_risk_pre"]] <- "create or replace temp table s_units_pre_risk as select * from s_units"
+    out[["at_risk"]] <- paste0(
+      "delete from s_units where unit_id in (\n",
+      .fill(.pe_sql(at_risk$template, "var"), c(list(units = "s_units"), dept_slots)), "\n)"
+    )
+  }
+  out[["flow"]] <- .fill(.pe_sql("flow", "study"), list(
+    icu_step = if (identical(icu_rule, "any")) "" else sprintf(paste0(
+      "union all\nselect 6.5, '%s', count(*), count(distinct patient_id)\n",
+      "from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok"
+    ), if (identical(icu_rule, "icu_only")) "Admitted to the ICU" else "Not admitted to the ICU"),
+    type_label = if (isTRUE(e$include_observation)) "Admission or observation stay" else "Inpatient admission",
+    last_step = if (tte) {
+      sprintf(paste0(
+        "union all\nselect 7, 'First qualifying admission per patient', count(*), count(distinct patient_id)\nfrom s_units_all\n",
+        "union all\nselect 8, 'New users: no treatment in the %d days before admission', count(*), count(distinct patient_id)\nfrom s_units"
+      ), as.integer(strat$new_user_days))
+    } else if (index_only) {
+      "union all\nselect 7, 'First qualifying admission per patient', count(*), count(distinct patient_id)\nfrom s_units"
+    } else {
+      ""
+    }
+  ))
+  if (!is.null(at_risk)) {
+    n_last <- if (tte) 8L else if (index_only) 7L else 6L
+    # the steps before this one count the units before the at-risk drop
+    out[["flow"]] <- sub("from s_units\\s*$", "from s_units_pre_risk", out[["flow"]])
+    out[["flow"]] <- paste0(out[["flow"]], sprintf(
+      "\nunion all\nselect %d, '%s', count(*), count(distinct patient_id)\nfrom s_units",
+      n_last + 1L, gsub("'", "''", at_risk$label)
     ))
+  }
+  out[["flow"]] <- paste0(
+    "create or replace temp table s_flow as\n",
+    "select (row_number() over (order by step_order))::integer as step_order, step, n_units, n_patients\nfrom (\n",
+    out[["flow"]], "\n) f"
   )
 
   if (.study_needs_comorb(study, lib)) {
@@ -122,13 +210,20 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       elix_measures = .cs_table(PE_COMORB_CODESETS[["elix_measures"]]),
       charlson_weights = .cs_table(PE_COMORB_CODESETS[["charlson_weights"]]),
       match_x = .cs_match("x.icd10_norm"), match_d = .cs_match("d.icd10_norm"),
-      match_b = .cs_match("upper(trim(b.billing_procedure_code))")
+      icu_regex = dept_slots$icu_regex, admit_type = dept_slots$admit_type
     ))
     out[[paste0("var_", id)]] <- sprintf("create or replace temp table s_var_%s as\n%s", id, body)
   }
 
+  if (tte) {
+    out[["var_strategy"]] <- strat_sql[["var_strategy"]]
+  }
   cols <- vapply(ids, function(id) sprintf('v_%s.value as "%s"', id, id), "")
   joins <- vapply(ids, function(id) sprintf("left join s_var_%s v_%s using (unit_id)", id, id), "")
+  if (tte) {
+    cols <- c("v_strategy.treated", "v_strategy.treated_day", "v_strategy.died_in_grace", cols)
+    joins <- c("left join s_var_strategy v_strategy using (unit_id)", joins)
+  }
   out[["analytic"]] <- paste0(
     "create or replace temp table s_analytic as\nselect u.unit_id, u.patient_id, u.t0,\n       ",
     paste(cols, collapse = ",\n       "), "\nfrom s_units u\n", paste(joins, collapse = "\n")

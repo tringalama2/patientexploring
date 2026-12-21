@@ -3999,3 +3999,10 @@ medication_controlled,medication_dea_class,medication_form,medication_generic_na
 ,,,enoxaparin,,,,,,,,,2023-03-30,,,,Inpatient,2023-02-28,,,0,2023-02-28,,2023,E000003997,,,,Anticoagulants,,Oral,,,,SYN0001998,MO3997,FRESNO
 ,,,enoxaparin,,,,,,,,,2013-01-08,,,,Inpatient,2012-12-09,,,3,2012-12-09,,2012,E000003998,,,,Cardiovascular,,Subcutaneous,,,,SYN0001999,MO3998,FRESNO
 ,,,heparin,,,,,,,,,2019-08-21,,,,Inpatient,2019-07-22,,,2,2019-07-22,,2019,E000003999,,,,Anticoagulants,,Oral,,,,SYN0001999,MO3999,FRESNO
+,,,prednisone,,,,,,,,,2018-01-18,,,,Inpatient,2018-01-13,,,0,2018-01-13,,2018,E000000074,,,,GLUCOCORTICOIDS,,Intravenous,,,,SYN0000037,MOS222,FRESNO
+,,,prednisone,,,,,,,,,2017-08-11,,,,Inpatient,2017-08-06,,,0,2017-08-06,,2017,E000000272,,,,GLUCOCORTICOIDS,,Intravenous,,,,SYN0000136,MOS816,FRESNO
+,,,prednisone,,,,,,,,,2022-07-03,,,,Inpatient,2022-06-28,,,0,2022-06-28,,2022,E000002495,,,,GLUCOCORTICOIDS,,Inhalation,,,,SYN0001247,MOS7486,FRESNO
+,,,dexamethasone,,,,,,,,,2017-01-03,,,,Inpatient,2016-12-29,,,0,2016-12-29,,2016,E000002564,,,,GLUCOCORTICOIDS,,IV,,,,SYN0001282,MOS7692,FRESNO
+,,,methylprednisolone,,,,,,,2010-11-16,,2010-11-22,,,,Inpatient,2010-11-17,,,0,2010-11-17,,2010,E000002842,,,,GLUCOCORTICOIDS,,Oral,,,,SYN0001421,MOS8528,FRESNO
+,,,prednisone,,,,,,,,,2019-08-01,,,,Outpatient,2019-07-27,,,0,2019-07-27,,2019,E000003193,,,,GLUCOCORTICOIDS,,Intravenous,,,,SYN0001596,MOS9579,FRESNO
+,,,dexamethasone,,,,,,,,,2022-04-11,,,,Inpatient,2022-04-06,,,0,2022-04-06,,2022,E000003346,,,,GLUCOCORTICOIDS,,IV,,,,SYN0001673,MOS10038,FRESNO

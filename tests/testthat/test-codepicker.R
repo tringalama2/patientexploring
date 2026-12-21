@@ -24,7 +24,7 @@ test_that("search is quick enough to run as the resident types", {
 test_that("the picker offers the signed-off condition sets, not the comorbidity scores", {
   x <- lib_condition_sets()
   expect_true(all(c("pe_i26_v1", "sepsis_v1", "cirrhosis_v1", "aortic_stenosis_v1") %in% x$id))
-  expect_false(any(c("elix_ahrq_v2025", "charlson_quan2005", "hfrs_gilbert2018", "tavr_cpt_v1", "insurance_benefit_plan_v1") %in% x$id))
+  expect_false(any(c("elix_ahrq_v2025", "charlson_quan2005", "hfrs_gilbert2018", "insurance_benefit_plan_v1") %in% x$id))
 })
 
 custom_pe <- function() {
@@ -50,7 +50,7 @@ test_that("a custom list is stored in the study, validates, survives a save, and
 test_that("the methods name a custom list as made in the app and not reviewed", {
   txt <- out_methods(custom_pe(), lib_load())
   expect_match(txt, "My PE list")
-  expect_match(txt, "custom list made in the app", fixed = TRUE)
+  expect_match(txt, "custom code set made in the app", fixed = TRUE)
   expect_match(txt, "I26.0 (and its subcodes), I26.99", fixed = TRUE)
 })
 

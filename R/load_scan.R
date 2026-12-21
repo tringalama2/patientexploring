@@ -4,7 +4,7 @@
 
 #' The PEDB column dictionary shipped with the package
 #'
-#' @param which `"v1"` (the 10 tables v1 uses: table, column, type),
+#' @param which `"v1"` (the 11 tables v1 uses: table, column, type),
 #'   `"excluded"` (UCSF-only tables v1 must skip: table, column), or
 #'   `"ignored"` (UCSF-only columns of v1 tables that real exports still carry,
 #'   so they count as known when matching headers: table, column)

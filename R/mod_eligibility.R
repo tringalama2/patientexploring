@@ -6,10 +6,20 @@
 # units step doesn't depend on them; in-hospital death has no follow-up
 # window, so the count covers the whole enrollment window until the resident
 # picks an outcome that shortens it.
+# The live count needs only cohort steps, so it fills stand-ins for the rest.
+# Pathway B has no exposure; before a treatment is chosen it counts the
+# eligible index admissions, after that the new users among them.
 .count_study <- function(study) {
-  study$exposure$variable <- study$exposure$variable %||% "admission_year"
   study$outcome$variable <- study$outcome$variable %||% "inhospital_death"
   study$covariates <- list()
+  if (identical(study$pathway, "tte")) {
+    if (!is.null(study$strategies$treat)) return(study)
+    study$pathway <- "association"
+    study$strategies <- NULL
+    study$analysis <- NULL
+    study$unit <- "index_admission"
+  }
+  study$exposure$variable <- study$exposure$variable %||% "admission_year"
   study
 }
 
@@ -22,15 +32,11 @@
 mod_eligibility_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
-    shiny::radioButtons(ns("unit"), "Which admissions count?",
-      choiceNames = c("Each patient's first qualifying admission (one row per patient)",
-        "Every qualifying admission (like the National Inpatient Sample)"),
-      choiceValues = c("index_admission", "all_admissions"), width = "100%"),
-    shiny::p(class = "small text-muted", help_text("elig.unit")),
-    shiny::selectInput(ns("index_set"), "Index condition", choices = c("Choose a condition" = ""), width = "100%"),
+    shiny::uiOutput(ns("unit_ui")),
+    shiny::selectInput(ns("index_set"), "Qualifying diagnosis", choices = c("Choose a qualifying diagnosis" = ""), width = "100%"),
     shiny::p(class = "small text-muted", help_text("elig.index")),
     bslib::accordion(open = FALSE,
-      bslib::accordion_panel("Make your own list of codes", mod_codepicker_ui(ns("pick_index")))),
+      bslib::accordion_panel("Make a custom code set", mod_codepicker_ui(ns("pick_index")))),
     shiny::radioButtons(ns("dx_position"), "The condition must be",
       choiceNames = c("Coded and present on admission (any position)", "The principal diagnosis"),
       choiceValues = c("poa_any", "principal"), width = "100%"),
@@ -39,11 +45,15 @@ mod_eligibility_ui <- function(id) {
     shiny::div(class = "d-flex gap-3",
       shiny::numericInput(ns("age_min"), "Youngest age", 18, min = 0, max = PE_AGE_CAP, step = 1, width = "150px"),
       shiny::numericInput(ns("age_max"), "Oldest age (blank = no limit)", NA, min = 0, max = PE_AGE_CAP, step = 1, width = "220px")),
+    shiny::radioButtons(ns("icu_admission"), "ICU admission (the unit the stay was admitted to)",
+      choiceNames = c("Keep all stays", "Only stays admitted to the ICU", "Leave out stays admitted to the ICU"),
+      choiceValues = c("any", "icu_only", "no_icu"), inline = TRUE, width = "100%"),
     shiny::selectizeInput(ns("exclusions"), "Leave out admissions with (present on admission)", choices = NULL,
       multiple = TRUE, width = "100%", options = list(placeholder = "No exclusions")),
     bslib::accordion(open = FALSE,
-      bslib::accordion_panel("Make your own exclusion list", mod_codepicker_ui(ns("pick_excl")))),
-    shiny::p(class = "small text-muted mt-2", help_text("elig.window")),
+      bslib::accordion_panel("Make a custom exclusion code set", mod_codepicker_ui(ns("pick_excl")))),
+    shiny::p(class = "small mt-2 mb-0", shiny::strong(shiny::textOutput(ns("window"), inline = TRUE))),
+    shiny::p(class = "small text-muted", help_text("elig.window")),
     shiny::uiOutput(ns("count"))
   )
 }
@@ -63,6 +73,19 @@ mod_eligibility_server <- function(id, state) {
       invisible(TRUE)
     }
 
+    # Pathway B uses the first qualifying admission only (design spec 5), so
+    # the unit choice is shown for pathway A alone.
+    output$unit_ui <- shiny::renderUI({
+      if (identical(state$study$pathway, "tte")) {
+        return(shiny::p(class = "small", shiny::strong("Admissions: "), help_text("elig.unit_tte")))
+      }
+      shiny::tagList(
+        shiny::radioButtons(session$ns("unit"), "Which admissions count?",
+          choiceNames = c("Each patient's first qualifying admission (one row per patient)",
+            "Every qualifying admission (like the National Inpatient Sample)"),
+          choiceValues = c("index_admission", "all_admissions"), selected = shiny::isolate(state$study$unit), width = "100%"),
+        shiny::p(class = "small text-muted", help_text("elig.unit")))
+    })
     # study -> inputs (new study opened, custom list added)
     choices <- shiny::reactive(.index_choices(state$study))
     shiny::observe({
@@ -78,10 +101,11 @@ mod_eligibility_server <- function(id, state) {
       shiny::updateCheckboxInput(session, "include_observation", value = isTRUE(e$include_observation))
       shiny::updateNumericInput(session, "age_min", value = e$age_min %||% NA)
       shiny::updateNumericInput(session, "age_max", value = e$age_max %||% NA)
+      shiny::updateRadioButtons(session, "icu_admission", selected = e$icu_admission %||% "any")
     }, ignoreInit = TRUE)
 
     # inputs -> study
-    shiny::observeEvent(input$unit, edit(function(s) { s$unit <- input$unit; s }))
+    shiny::observeEvent(input$unit, if (!identical(state$study$pathway, "tte")) edit(function(s) { s$unit <- input$unit; s }))
     shiny::observeEvent(input$index_set, {
       v <- input$index_set
       edit(function(s) { s$eligibility$index_codeset <- if (nzchar(v)) v else NULL; s })
@@ -91,6 +115,7 @@ mod_eligibility_server <- function(id, state) {
     age <- function(x) if (is.null(x) || is.na(x)) NULL else x
     shiny::observeEvent(input$age_min, edit(function(s) { s$eligibility$age_min <- age(input$age_min); s }))
     shiny::observeEvent(input$age_max, edit(function(s) { s$eligibility$age_max <- age(input$age_max); s }))
+    shiny::observeEvent(input$icu_admission, edit(function(s) { s$eligibility$icu_admission <- input$icu_admission; s }))
     shiny::observeEvent(input$exclusions, edit(function(s) { s$eligibility$exclusions <- as.list(input$exclusions %||% character(0)); s }),
       ignoreNULL = FALSE)
 
@@ -118,6 +143,7 @@ mod_eligibility_server <- function(id, state) {
       state$count <- if (r$ok) r$value else NULL
       count_message(if (r$ok) NULL else r$message)
     })
+    output$window <- shiny::renderText(enrollment_window_text(state$study, lib))
     output$count <- shiny::renderUI({
       if (!is.null(count_message())) return(shiny::div(class = "alert alert-warning", count_message()))
       n <- state$count
@@ -128,4 +154,29 @@ mod_eligibility_server <- function(id, state) {
         if (n[["units"]] == 0) shiny::p(class = "mb-0", help_text("elig.empty")))
     })
   })
+}
+
+.fmt_date_long <- function(d) paste0(format(d, "%B "), as.integer(format(d, "%d")), format(d, ", %Y"))
+
+#' The study's enrollment window in words (screen 2)
+#'
+#' Time zero runs from PE_ENROLL_START to PE_DATA_END minus the outcome's
+#' follow-up period, the same bounds the compiled study uses.
+#' @keywords internal
+enrollment_window_text <- function(study, lib) {
+  start <- .fmt_date_long(PE_ENROLL_START)
+  end <- .fmt_date_long(PE_DATA_END)
+  ov <- lib[[study$outcome$variable %||% ""]]
+  if (is.null(ov)) {
+    return(sprintf("Enrollment window: %s to %s, minus the follow-up period of the outcome you choose in step 5.", start, end))
+  }
+  h <- timing_horizon(ov)
+  lab <- .text_label(ov$label)
+  if (identical(ov$anchor %||% "t0", "discharge")) {
+    return(sprintf("Enrollment window: %s to %s; the admission must also end at least %d days before %s so %s can be followed.",
+      start, end, h, end, tolower(lab)))
+  }
+  if (h == 0L) return(sprintf("Enrollment window: %s to %s (%s is followed to discharge).", start, end, tolower(lab)))
+  sprintf("Enrollment window: %s to %s (the data end, %s, minus the %d-day follow-up of %s).",
+    start, .fmt_date_long(timing_t0_bounds(h)[2]), end, h, tolower(lab))
 }

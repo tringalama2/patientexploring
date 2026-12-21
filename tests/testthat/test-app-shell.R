@@ -12,7 +12,7 @@ test_that("a step is locked, with a plain reason, until the steps before it are 
   expect_match(app_step_ready("eligibility", st, list(loaded = FALSE)), "Load a data folder")
   expect_true(isTRUE(app_step_ready("load", st, list(loaded = FALSE))))
   expect_true(isTRUE(app_step_ready("eligibility", st, list(loaded = TRUE))))
-  expect_match(app_step_ready("timezero", st, list(loaded = TRUE)), "index condition")
+  expect_match(app_step_ready("timezero", st, list(loaded = TRUE)), "qualifying diagnosis")
   st$eligibility$index_codeset <- "pe_i26_v1"
   expect_true(isTRUE(app_step_ready("exposure", st, list(loaded = TRUE))))
   expect_match(app_step_ready("outcome", st, list(loaded = TRUE)), "exposure")

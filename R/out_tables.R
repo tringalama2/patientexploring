@@ -54,9 +54,9 @@ out_table1 <- function(t1, exact_counts = FALSE) {
 # makes it infinite or zero; a cell of 1 to 10 lets it be inverted.
 .est_note <- function(min_cell, exact_counts) {
   ifelse(is.na(min_cell), "",
-    ifelse(min_cell == 0, "Not estimated: no patients with (or without) the outcome in this group or the reference group.",
+    ifelse(min_cell == 0, "Not estimated: no patients with (or without) the outcome in this group or the comparison group.",
       ifelse(!exact_counts & .sup_small(min_cell, PE_SMALL_CELL_MAX),
-        "Not shown: fewer than 11 patients with or without the outcome in this group or the reference group.", "")))
+        "Not shown: fewer than 11 patients with or without the outcome in this group or the comparison group.", "")))
 }
 
 #' Regression table for export
@@ -94,7 +94,7 @@ out_sensitivity <- function(sens, exact_counts = FALSE) {
     ev[(d_n | d_e | small(sens$n - sens$events)) & adm != "<11" & ev != "<11"] <- PE_SECONDARY_MARK
   }
   note <- .est_note(if ("min_cell" %in% names(sens)) sens$min_cell else rep(NA_real_, nrow(sens)), exact_counts)
-  data.frame(Analysis = sens$analysis, `Cohort rule` = sens$rule, Comparison = ifelse(is.na(sens$label), "", sens$label),
+  data.frame(Analysis = sens$analysis, `Diagnosis rule` = sens$rule, Comparison = ifelse(is.na(sens$label), "", sens$label),
     Admissions = adm, Events = ev,
     `Adjusted estimate (95% CI)` = ifelse(note == "", .fmt_est(sens$estimate, sens$conf_low, sens$conf_high), ""),
     Note = ifelse(note == "", sens$note, note), check.names = FALSE)

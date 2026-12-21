@@ -30,6 +30,7 @@
 #'   `kinds` and `labels` (named by variable id)
 #' @keywords internal
 an_prepare <- function(df, study, lib) {
+  if (identical(study$pathway, "tte")) return(.an_prepare_tte(df, study, lib))
   exposure <- study$exposure$variable
   outcome <- study$outcome$variable
   covariates <- setdiff(as.character(unlist(study$covariates)), c(exposure, outcome))
@@ -44,6 +45,37 @@ an_prepare <- function(df, study, lib) {
   if (!is.null(eg$g)) df$.group <- eg$g
   list(
     df = df, exposure = exposure, exposure_kind = kinds[[exposure]], groups = eg$levels,
+    outcome = outcome, outcome_kind = kinds[[outcome]], covariates = covariates, describe = describe,
+    kinds = kinds, labels = labels
+  )
+}
+
+# The treatment's short name: its code set title without the bracketed codes.
+.strategy_label <- function(study) {
+  cs <- .codesets_for(study)
+  t <- cs$title[cs$id == study$strategies$treat]
+  if (!length(t)) return("Treatment")
+  trimws(sub("\\s*\\([^)]*\\)\\s*$", "", t[1]))
+}
+
+# "1 day", "2 days".
+.n_days <- function(n) sprintf("%d day%s", as.integer(n), if (as.integer(n) == 1L) "" else "s")
+
+# Pathway B: the groups are the arms, "No treatment" first (the reference).
+.an_prepare_tte <- function(df, study, lib) {
+  outcome <- study$outcome$variable
+  covariates <- setdiff(as.character(unlist(study$covariates)), outcome)
+  describe <- setdiff(as.character(unlist(study$describe)), c(outcome, covariates))
+  vars <- c(covariates, describe, outcome)
+  kinds <- vapply(vars, function(v) lib[[v]]$kind, "")
+  labels <- vapply(vars, function(v) lib[[v]]$label, "")
+  for (v in vars[kinds == "categorical"]) {
+    df[[v]] <- ifelse(is.na(df[[v]]), "Unknown", as.character(df[[v]]))
+  }
+  lv <- c("No treatment", .strategy_label(study))
+  df$.group <- factor(ifelse(df$treated %in% TRUE, lv[2], lv[1]), levels = lv)
+  list(
+    df = df, exposure = "treated", exposure_kind = "binary", groups = lv,
     outcome = outcome, outcome_kind = kinds[[outcome]], covariates = covariates, describe = describe,
     kinds = kinds, labels = labels
   )

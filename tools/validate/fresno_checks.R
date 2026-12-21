@@ -30,6 +30,11 @@
 #  17 PE (I26) cohort sizes under both cohort rules
 #  18 where a specified insurance class can be found (check 14 showed almost
 #     every admission's own coverage row is "*Unspecified")
+# v1 milestone 5 (pathway B):
+#  19 (removed 2026-12-21 with TAVR)
+#  20 whether billed CPT service dates are real procedure dates (they are not)
+#  21 which fields procedure orders fill and how they link to admissions
+#  22, 23 medication order timing; CAP cohort and steroid orders (M5b)
 
 .fc_small <- function(n) {
   out <- format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
@@ -443,6 +448,188 @@ fresno_checks <- function(con, data_dir = NULL) {
     "WITH %s SELECT c.coverage_benefit_plan_product_type AS label, count(DISTINCT a.encounter_id)::DOUBLE AS n
      FROM dadm a JOIN std_coverage c ON c.coverage_encounter_id = a.encounter_id GROUP BY 1", dadm
   )))
+
+  # 19. (Removed 2026-12-21 with TAVR: Fresno billing can't time procedures.)
+
+  # 20. Are billed CPT service dates real procedure dates? (Steve, 2026-12-21,
+  # after check 19 put every TAVR on day 0.) Two views, aggregates only:
+  # (a) days from admission to the service date of every CPT billed on an
+  # admission; if inpatient billing stamps the admission date, nearly all
+  # fall on day 0. (b) For billed CPTs with a procedure order for the same
+  # code on the same encounter, days from the order date to the service date.
+  bins <- function(x) sprintf(
+    "count(*)::DOUBLE AS n,
+     count(*) FILTER (WHERE %1$s IS NULL)::DOUBLE AS undated,
+     count(*) FILTER (WHERE %1$s < 0)::DOUBLE AS neg,
+     count(*) FILTER (WHERE %1$s = 0)::DOUBLE AS d0,
+     count(*) FILTER (WHERE %1$s = 1)::DOUBLE AS d1,
+     count(*) FILTER (WHERE %1$s = 2)::DOUBLE AS d2,
+     count(*) FILTER (WHERE %1$s BETWEEN 3 AND 7)::DOUBLE AS d37,
+     count(*) FILTER (WHERE %1$s >= 8)::DOUBLE AS d8", x)
+  bin_tbl <- function(r, first, neg_label) tibble::tibble(
+    measure = c(first, "No date", neg_label, "Day 0", "Day 1", "Day 2", "Days 3 to 7", "Day 8 or later"),
+    value = c(.fc_small(r$n), vapply(c(r$undated, r$neg, r$d0, r$d1, r$d2, r$d37, r$d8),
+      function(x) if (x >= 1 && x <= 10) "<11" else .fc_share(x, r$n), ""))
+  )
+  cpt <- .fc_q(con, sprintf(
+    "WITH %s, b AS (
+       SELECT date_diff('day', a.t0, b.billing_service_date) AS d
+       FROM dadm a JOIN std_billing b ON b.billing_encounter_id = a.encounter_id
+       WHERE nullif(trim(b.billing_procedure_code), '') IS NOT NULL)
+     SELECT %s FROM b", dadm, bins("d")))
+  adm_any <- .fc_q(con, sprintf(
+    "WITH %s, b AS (
+       SELECT a.encounter_id, bool_or(b.billing_service_date > a.t0) AS later
+       FROM dadm a JOIN std_billing b ON b.billing_encounter_id = a.encounter_id
+       WHERE nullif(trim(b.billing_procedure_code), '') IS NOT NULL GROUP BY 1)
+     SELECT count(*)::DOUBLE AS n, count(*) FILTER (WHERE later)::DOUBLE AS later FROM b", dadm))
+  out$cpt_service_days <- rbind(
+    bin_tbl(cpt, "CPT lines billed on admissions in window", "Before admission"),
+    tibble::tibble(measure = c("Admissions with any CPT billed", "... with any service date after day 0"),
+      value = c(.fc_small(adm_any$n), .fc_share(adm_any$later, adm_any$n)))
+  )
+  ord <- .fc_q(con, sprintf(
+    "WITH %s, b AS (
+       SELECT b.billing_encounter_id AS enc, trim(b.billing_procedure_code) AS code, min(b.billing_service_date) AS svc
+       FROM dadm a JOIN std_billing b ON b.billing_encounter_id = a.encounter_id
+       WHERE nullif(trim(b.billing_procedure_code), '') IS NOT NULL GROUP BY 1, 2),
+     o AS (
+       SELECT p.procedure_orders_encounter_id AS enc, trim(p.procedure_cpt_code) AS code, min(p.procedure_order_date) AS od
+       FROM std_procedure_orders p WHERE nullif(trim(p.procedure_cpt_code), '') IS NOT NULL GROUP BY 1, 2),
+     m AS (SELECT b.*, o.od, date_diff('day', o.od, b.svc) AS d FROM b LEFT JOIN o USING (enc, code))
+     SELECT (SELECT count(*) FROM m)::DOUBLE AS billed, (SELECT count(od) FROM m)::DOUBLE AS matched, %s
+     FROM m WHERE od IS NOT NULL", dadm, bins("d")))
+  out$cpt_vs_order <- rbind(
+    tibble::tibble(measure = c("Billed CPT codes on admissions (one per code per admission)",
+      "... with an order for the same CPT on the same encounter"),
+      value = c(.fc_small(ord$billed), .fc_share(ord$matched, ord$billed))),
+    bin_tbl(ord, "Matched codes: days from order date to service date", "Service date before order date")
+  )
+
+  # 21. Where can a real procedure date come from? (Steve, 2026-12-21: check
+  # 20 showed every CPT billed on an admission is stamped with the admission
+  # date.) Aggregates only: which code fields procedure orders fill and how
+  # they link to admissions. (Its TAVR tables were removed 2026-12-21.)
+  po <- .fc_q(con, sprintf(
+    "WITH %s SELECT count(*)::DOUBLE AS n,
+       count(*) FILTER (WHERE nullif(trim(procedure_cpt_code), '') IS NOT NULL)::DOUBLE AS cpt,
+       count(*) FILTER (WHERE nullif(trim(procedure_hcpcs_code), '') IS NOT NULL)::DOUBLE AS hcpcs,
+       count(*) FILTER (WHERE nullif(trim(procedure_code), '') IS NOT NULL)::DOUBLE AS code,
+       count(*) FILTER (WHERE nullif(trim(procedure_ord_code), '') IS NOT NULL)::DOUBLE AS ord,
+       count(*) FILTER (WHERE procedure_order_date IS NOT NULL)::DOUBLE AS dated,
+       count(*) FILTER (WHERE procedure_orders_encounter_id IN (SELECT encounter_id FROM d_admissions))::DOUBLE AS on_adm,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM dadm a WHERE a.patient_id = p.patient_id
+         AND p.procedure_order_date BETWEEN a.t0 AND coalesce(a.discharge_date, a.t0)))::DOUBLE AS in_stay
+     FROM std_procedure_orders p", dadm))
+  out$procedure_order_fields <- tibble::tibble(
+    measure = c("Procedure order rows", "with a CPT code", "with a HCPCS code", "with a procedure code",
+      "with an order code", "with an order date", "on an admission's encounter id",
+      "dated inside one of the patient's inpatient stays in window"),
+    value = c(.fc_small(po$n), .fc_share(c(po$cpt, po$hcpcs, po$code, po$ord, po$dated, po$on_adm, po$in_stay), rep(po$n, 7)))
+  )
+
+  # 22. Can medication orders time a treatment within the stay? (Steve,
+  # 2026-12-21: Fresno has no surgical procedures, so pathway B may use
+  # medication strategies.) Aggregates only: linkage of orders to inpatient
+  # stays, days from admission to the order start date, whether times are
+  # filled, and the order modes, classes and pharmaceutical classes seen.
+  mo <- "m AS (
+    SELECT a.encounter_id, a.t0, a.discharge_date, o.*
+    FROM dadm a JOIN std_medication_orders o ON o.medication_orders_encounter_id = a.encounter_id)"
+  mlink <- .fc_q(con, sprintf(
+    "WITH %s, %s SELECT (SELECT count(*) FROM dadm)::DOUBLE AS n_adm,
+       count(DISTINCT encounter_id)::DOUBLE AS adm_with,
+       count(*)::DOUBLE AS rows,
+       count(*) FILTER (WHERE medication_order_start_date IS NOT NULL)::DOUBLE AS start_dated,
+       count(*) FILTER (WHERE nullif(trim(medication_order_start_time), '') IS NOT NULL)::DOUBLE AS start_timed,
+       count(*) FILTER (WHERE nullif(trim(medication_order_ordered_time), '') IS NOT NULL)::DOUBLE AS ord_timed
+     FROM m", dadm, mo))
+  mdays <- .fc_q(con, sprintf(
+    "WITH %s, %s, d AS (SELECT date_diff('day', t0, medication_order_start_date) AS d FROM m)
+     SELECT %s FROM d", dadm, mo, bins("d")))
+  out$med_order_timing <- rbind(
+    tibble::tibble(measure = c("Inpatient admissions in window", "... with any medication order on the admission",
+      "Medication order rows on those admissions", "... with a start date", "... with a start time", "... with an ordered time"),
+      value = c(.fc_small(mlink$n_adm), .fc_share(mlink$adm_with, mlink$n_adm), .fc_small(mlink$rows),
+        .fc_share(c(mlink$start_dated, mlink$start_timed, mlink$ord_timed), rep(mlink$rows, 3)))),
+    bin_tbl(mdays, "Orders: days from admission to start date", "Started before admission")
+  )
+  out$med_order_modes <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s, %s SELECT concat_ws(' / ', coalesce(medication_order_mode, '(no mode)'), coalesce(medication_order_class, '(no class)')) AS label,
+            count(DISTINCT encounter_id)::DOUBLE AS n FROM m GROUP BY 1", dadm, mo)))
+  out$med_pharm_classes <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s, %s SELECT medication_pharmaceutical_class AS label, count(DISTINCT encounter_id)::DOUBLE AS n
+     FROM m GROUP BY 1", dadm, mo)))
+
+  # 23. CAP and corticosteroids (plan M5b task 1): the new T5 is systemic
+  # corticosteroids within the grace period vs none in community-acquired
+  # pneumonia admissions. Aggregates only. CAP = J13, J14, J15, J16, J18, and
+  # J12 except J12.82 (COVID-19 pneumonia); COVID = U07.1.
+  cap_cte <- sprintf("%s, capdx AS (
+      SELECT x.encounter_id,
+             bool_or(x.poa_not_no) AS poa,
+             bool_or(x.is_principal) AS princ
+      FROM d_admission_dx x
+      WHERE (regexp_matches(x.icd10_norm, '^J1[34568]') OR (x.icd10_norm LIKE 'J12%%' AND x.icd10_norm NOT LIKE 'J1282%%'))
+      GROUP BY 1),
+    covid AS (SELECT DISTINCT encounter_id FROM d_admission_dx WHERE icd10_norm LIKE 'U071%%'),
+    cap AS (
+      SELECT a.*, c.poa, c.princ, a.encounter_id IN (SELECT encounter_id FROM covid) AS has_covid,
+             row_number() OVER (PARTITION BY a.patient_id ORDER BY a.t0, a.encounter_id) AS rn
+      FROM dadm a JOIN capdx c USING (encounter_id) WHERE c.poa AND a.encounter_id NOT IN (SELECT encounter_id FROM covid)),
+    capi AS (SELECT * FROM cap WHERE rn = 1),
+    gc AS (
+      SELECT o.*, upper(trim(o.medication_route)) AS route_u
+      FROM std_medication_orders o
+      WHERE upper(trim(o.medication_pharmaceutical_class)) = 'GLUCOCORTICOIDS')", dadm)
+  cs <- .fc_q(con, sprintf(
+    "WITH %s SELECT
+       (SELECT count(DISTINCT a.patient_id) FROM dadm a JOIN capdx c USING (encounter_id) WHERE c.poa)::DOUBLE AS pts_poa_any,
+       (SELECT count(DISTINCT a.patient_id) FROM dadm a JOIN capdx c USING (encounter_id) WHERE c.poa
+          AND a.encounter_id IN (SELECT encounter_id FROM covid))::DOUBLE AS pts_covid,
+       (SELECT count(*) FROM capi)::DOUBLE AS pts,
+       (SELECT count(*) FROM capi WHERE princ)::DOUBLE AS pts_princ,
+       (SELECT count(*) FROM capi WHERE inhospital_death)::DOUBLE AS died", cap_cte))
+  out$cap_cohort <- tibble::tibble(
+    measure = c("Patients: CAP present on admission (any admission in window)", "... of those, with COVID-19 on that admission",
+      "Patients: first CAP admission without COVID-19 (T5 cohort)", "... with CAP as the principal diagnosis",
+      "... died in hospital"),
+    value = c(.fc_small(c(cs$pts_poa_any, cs$pts_covid, cs$pts)), .fc_share(c(cs$pts_princ, cs$died), rep(cs$pts, 2)))
+  )
+  out$cap_steroid_routes <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s SELECT coalesce(g.medication_route, '(no route)') AS label, count(DISTINCT i.encounter_id)::DOUBLE AS n
+     FROM capi i JOIN gc g ON g.medication_orders_encounter_id = i.encounter_id GROUP BY 1", cap_cte)))
+  out$cap_steroid_drugs <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s SELECT coalesce(g.medication_generic_name, '(no name)') AS label, count(DISTINCT i.encounter_id)::DOUBLE AS n
+     FROM capi i JOIN gc g ON g.medication_orders_encounter_id = i.encounter_id GROUP BY 1", cap_cte)))
+  ct <- .fc_q(con, sprintf(
+    "WITH %s, f AS (
+       SELECT i.encounter_id, min(date_diff('day', i.t0, g.medication_order_start_date)) AS d
+       FROM capi i JOIN gc g ON g.medication_orders_encounter_id = i.encounter_id
+       WHERE upper(trim(g.medication_order_mode)) = 'INPATIENT' AND g.medication_order_start_date >= i.t0
+       GROUP BY 1)
+     SELECT %s FROM f", cap_cte, bins("d")))
+  pr <- .fc_q(con, sprintf(
+    "WITH %s SELECT count(*)::DOUBLE AS n,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM gc g WHERE g.patient_id = i.patient_id
+         AND g.medication_order_start_date BETWEEN i.t0 - 90 AND i.t0 - 1))::DOUBLE AS p90,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM gc g WHERE g.patient_id = i.patient_id
+         AND g.medication_order_start_date BETWEEN i.t0 - 365 AND i.t0 - 1))::DOUBLE AS p365
+     FROM capi i", cap_cte))
+  dc <- .fc_q(con, sprintf(
+    "WITH %s SELECT count(*)::DOUBLE AS n,
+       count(*) FILTER (WHERE g.medication_order_discontinued_date < g.medication_order_start_date)::DOUBLE AS before,
+       count(*) FILTER (WHERE g.medication_order_discontinued_date = g.medication_order_start_date)::DOUBLE AS same
+     FROM capi i JOIN gc g ON g.medication_orders_encounter_id = i.encounter_id", cap_cte))
+  out$cap_steroid_timing <- rbind(
+    bin_tbl(ct, "T5 admissions with an inpatient glucocorticoid order started in the stay: first start day", "Before admission"),
+    tibble::tibble(
+      measure = c("T5 admissions with any glucocorticoid order in the 90 days before admission",
+        "... in the 365 days before admission", "Glucocorticoid orders on T5 admissions",
+        "... discontinued before their start date", "... discontinued on their start date"),
+      value = c(.fc_share(c(pr$p90, pr$p365), rep(pr$n, 2)), .fc_small(dc$n), .fc_share(c(dc$before, dc$same), rep(dc$n, 2)))
+    )
+  )
 
   out
 }

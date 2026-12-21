@@ -1,6 +1,17 @@
 # Screen 5: outcome (design spec 6, Fourati component 5). Outcomes come after
 # time zero; the follow-up rule is shown for the one chosen.
 
+#' Outcomes offered on screen 5: pathway B reports risks, so yes/no only
+#' @keywords internal
+outcome_choices <- function(lib, study) {
+  ch <- lib_choices(lib, "outcome")
+  if (identical(study$pathway, "tte")) {
+    treat <- study$strategies$treat %||% ""
+    ch <- ch[vapply(ch$id, function(v) identical(lib[[v]]$kind, "binary") && !identical(lib[[v]]$params$codeset, treat), TRUE), ]
+  }
+  ch
+}
+
 mod_outcome_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
@@ -13,8 +24,8 @@ mod_outcome_ui <- function(id) {
 mod_outcome_server <- function(id, state) {
   shiny::moduleServer(id, function(input, output, session) {
     lib <- lib_load()
-    ch <- lib_choices(lib, "outcome")
     output$choices <- shiny::renderUI({
+      ch <- outcome_choices(lib, list(pathway = state$study$pathway))
       shiny::radioButtons(session$ns("outcome"), "Outcome", choiceNames = ch$label, choiceValues = ch$id,
         selected = shiny::isolate(state$study$outcome$variable) %||% character(0), width = "100%")
     })

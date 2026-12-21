@@ -70,3 +70,29 @@ pe_test_server <- function(app, expr, ...) {
     }
   )
 }
+
+# T5 (design spec 8, plan M5b): systemic corticosteroids ordered within 1 day
+# vs. none in community-acquired pneumonia admissions (COVID-19 excluded),
+# 30-day death, 90-day washout, pathway B. Target trial: STEP (Blum, Lancet
+# 2015). A software test, not a study.
+t5_study <- function() {
+  s <- study_new("tte")
+  s$title <- "Steroids vs none in community-acquired pneumonia"
+  s$eligibility$index_codeset <- "cap_v1"
+  s$eligibility$exclusions <- list("covid19_v1", "pneumonia_not_cap_v1")
+  s$strategies$treat <- "glucocorticoid_systemic_v1"
+  s$strategies$grace_days <- 1L
+  s$strategies$new_user_days <- 90L
+  s$outcome$variable <- "death_30d"
+  s$covariates <- list("age", "sex", "race", "insurance", "elix_count")
+  s
+}
+
+# One T5 run per test session (it takes a few seconds).
+.t5_cache <- new.env()
+t5_results <- function() {
+  if (is.null(.t5_cache$r)) .t5_cache$r <- pe_run_study(pe_t5_con(), t5_study(), lib_load())
+  .t5_cache$r
+}
+
+within_study <- function(s, ...) { a <- list(...); for (k in names(a)) s[[k]] <- a[[k]]; s }

@@ -1,6 +1,6 @@
 # Keep a study consistent as the resident moves back and forth between screens
 # (plan M4 task 5, review focus 1): a variable can't be both the exposure and
-# an adjustment variable, and choices the library no longer allows are dropped.
+# a covariate, and choices the library no longer allows are dropped.
 # Every change comes with one plain sentence for the screen.
 
 #' The 38 AHRQ Elixhauser condition flags in the library
@@ -11,7 +11,7 @@ elix_condition_ids <- function(lib) {
 }
 
 #' A new study as the app starts it: the engine defaults, the suggested
-#' adjustment variables, and the 38 Elixhauser conditions described in
+#' covariates, and the 38 Elixhauser conditions described in
 #' Table 1 without adjusting for them (Steve, 2026-12-20)
 #' @keywords internal
 app_new_study <- function() {
@@ -30,6 +30,32 @@ app_new_study <- function() {
 study_reconcile <- function(study, lib) {
   notes <- character(0)
   lab <- function(id) trimws(sub("\\s*\\([^)]*\\)\\s*$", "", lib[[id]]$label %||% id))
+  # Pathway switch (plan M5 task 5, review focus 3).
+  if (identical(study$pathway, "tte")) {
+    d <- study_new("tte")
+    study$strategies <- utils::modifyList(d$strategies, study$strategies %||% list(), keep.null = TRUE)
+    study$analysis <- study$analysis %||% d$analysis
+    if (!is.null(study$exposure$variable)) {
+      notes <- c(notes, sprintf("%s was cleared as the exposure: a treatment-decision study compares a treatment with no treatment instead.",
+        lab(study$exposure$variable)))
+      study$exposure["variable"] <- list(NULL)
+    }
+    if (!identical(study$unit, "index_admission")) {
+      notes <- c(notes, "A treatment-decision study uses each patient's first qualifying admission only, so the unit was changed.")
+      study$unit <- "index_admission"
+    }
+    oc <- study$outcome$variable
+    if (!is.null(oc) && !identical(lib[[oc]]$kind, "binary")) {
+      notes <- c(notes, sprintf("%s was cleared as the outcome: a treatment-decision study needs a yes/no outcome.", lab(oc)))
+      study$outcome["variable"] <- list(NULL)
+    }
+  } else if (!is.null(study$strategies) || !is.null(study$analysis)) {
+    if (!is.null(study$strategies$treat)) {
+      notes <- c(notes, "The treatment comparison was cleared: an association study has an exposure instead.")
+    }
+    study["strategies"] <- list(NULL)
+    study["analysis"] <- list(NULL)
+  }
   ex <- study$exposure$variable
   if (!is.null(ex) && (is.null(lib[[ex]]) || !"exposure_a" %in% lib[[ex]]$roles)) {
     notes <- c(notes, sprintf("%s can't be the exposure in this kind of study, so the exposure was cleared.", lab(ex)))
@@ -45,9 +71,9 @@ study_reconcile <- function(study, lib) {
   keep <- character(0)
   for (cv in as.character(unlist(study$covariates))) {
     why <- if (identical(cv, ex)) "it is now the exposure" else if (identical(cv, oc)) "it is now the outcome" else
-      if (is.null(lib[[cv]]) || !"covariate" %in% lib[[cv]]$roles) "it can't be an adjustment variable" else NA
+      if (is.null(lib[[cv]]) || !"covariate" %in% lib[[cv]]$roles) "it can't be a covariate" else NA
     if (is.na(why)) keep <- c(keep, cv) else
-      notes <- c(notes, sprintf("%s was removed from the adjustment variables because %s.", lab(cv), why))
+      notes <- c(notes, sprintf("%s was removed from the covariates because %s.", lab(cv), why))
   }
   study$covariates <- as.list(unique(keep))
   study$describe <- as.list(setdiff(as.character(unlist(study$describe)), c(ex, oc, keep)))
