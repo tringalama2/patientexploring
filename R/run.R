@@ -82,7 +82,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
     fit <- tryCatch(an_iptw(d, study, lib), error = function(e) NULL)
     feas <- if (is.null(fit)) {
       rbind(feas, .feas_row("weights", 0, 1, "hard_fail",
-        "The chance of treatment could not be estimated from these adjustment variables; try fewer or different ones."))
+        "The chance of treatment could not be estimated from these covariates; try fewer or different ones."))
     } else {
       feas_check(d, study, lib, iptw = fit)
     }
@@ -118,7 +118,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
   sens_grace <- .analyse_tte(b, study, lib, drop_grace_deaths = TRUE)
   rule_text <- function(s) if (identical(s$eligibility$dx_position, "principal")) "Principal diagnosis" else "Coded and present on admission"
   step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L,
-    step = "Outcome and adjustment variables recorded (analysed)",
+    step = "Outcome and covariates recorded (analysed)",
     n_units = as.double(main$n), n_patients = as.double(main$n))
   flow <- rbind(b$flow, step[names(b$flow)])
   cs <- .codesets_for(study)

@@ -49,3 +49,20 @@ test_that("choices per role say what is allowed and why not", {
   expect_true("insurance" %in% cov$id)
   expect_true(cov$draft[cov$id == "insurance"])
 })
+
+test_that("a variable that uses a date's place in the calendar (season, month, weekday) is refused", {
+  expect_null(.calendar_part_used("select year(a.t0) as v from d_admissions a"))
+  expect_null(.calendar_part_used("where d.start between u.t0 - 365 and u.t0 + interval 30 day"))
+  for (bad in c("month(a.t0)", "quarter(a.t0)", "dayofweek(a.t0)", "isodow(a.t0)", "dayname(a.t0)",
+                "date_part('month', a.t0)", "extract(dow from a.t0)", "strftime(a.t0, '%m')",
+                "date_trunc('week', a.t0)", "weekofyear(a.t0)", "dayofyear(a.t0)")) {
+    expect_false(is.null(.calendar_part_used(paste("select", bad, "from d_admissions a"))), label = bad)
+  }
+  lib <- lib_load()
+  lib$admission_season <- list(id = "admission_season", label = "Admission season", kind = "categorical",
+    roles = list("covariate"), window = "at_t0", template = "admission_year", params = list(), version = 1L)
+  orig <- .lib_template_sql
+  local_mocked_bindings(.lib_template_sql = function(t, ...) if (identical(t, "admission_year"))
+    "select u.unit_id, case when month(u.t0) in (12, 1, 2) then 'Winter' else 'Other' end as v from s_units u" else orig(t, ...))
+  expect_error(.lib_validate(lib), "admission_season.*shifted")
+})

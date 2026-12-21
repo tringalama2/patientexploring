@@ -36,7 +36,7 @@ out_word <- function(results, path, exact_counts = FALSE) {
     doc <- par(doc, sprintf("p for linear trend across admission years: %s", .fmt_p(results$model$p_trend)))
   }
   if (identical(results$model$se_type, "cluster (patient)")) doc <- par(doc, "Standard errors are clustered by patient.")
-  doc <- par(doc, "Sensitivity analysis: the other cohort rule", "heading 2")
+  doc <- par(doc, "Sensitivity analysis: the other diagnosis rule", "heading 2")
   doc <- flextable::body_add_flextable(doc, .ft(out_sensitivity(results$sensitivity, exact_counts)))
   notes <- results$feasibility[results$feasibility$status != "pass", ]
   doc <- par(doc, "Checks and cautions", "heading 2")

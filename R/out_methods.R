@@ -87,7 +87,7 @@ out_methods <- function(study, lib, results = list()) {
     exposure_text = if (!tte) .text_label(lib[[study$exposure$variable]]$label) else "",
     outcome_text = .text_label(ov$label),
     covariate_sentence = if (length(covs)) sprintf("Adjusted models included %s. ", .fmt_list(cov_labels)) else
-      "No adjustment variables were chosen, so adjusted and unadjusted estimates are the same. ",
+      "No covariates were chosen, so adjusted and unadjusted estimates are the same. ",
     describe_sentence = .describe_sentence(study, lib, covs),
     comorbidity_sentence = if (length(comorb)) {
       paste0(sprintf("Comorbidities were identified with %s, using secondary diagnoses on the index stay (not its principal diagnosis) and diagnoses recorded in the %d days before admission.",
@@ -102,7 +102,7 @@ out_methods <- function(study, lib, results = list()) {
       "Admissions with an unknown outcome were left out of the models. ",
     trend_sentence = if (identical(study$exposure$variable, "admission_year")) "A test for linear trend entered admission year as a continuous term. " else "",
     sensitivity_rule = rule_other,
-    draft_sentence = if (length(drafts)) sprintf("Code sets not yet reviewed by the study team: %s. ", paste(drafts, collapse = "; ")) else "",
+    draft_sentence = if (length(drafts)) sprintf("Code sets not yet signed off by the PatientExploring Build Team: %s. ", paste(drafts, collapse = "; ")) else "",
     r_version = paste(R.version$major, R.version$minor, sep = "."),
     app_version = .pe_version()
   )
@@ -116,9 +116,9 @@ out_methods <- function(study, lib, results = list()) {
     vals$ps_sentence <- if (length(covs)) {
       sprintf("The propensity score model (logistic regression of treatment) included %s. ", .fmt_list(cov_labels))
     } else {
-      "No adjustment variables were chosen, so the propensity score model had no covariates and the weights are 1. "
+      "No covariates were chosen, so the propensity score model had no covariates and the weights are 1. "
     }
-    vals$missing_sentence <- "Admissions with an unknown outcome or a missing continuous adjustment variable were left out. "
+    vals$missing_sentence <- "Admissions with an unknown outcome or a missing continuous covariate were left out. "
     vals$weightit_version <- as.character(utils::packageVersion("WeightIt"))
     vals$me_version <- as.character(utils::packageVersion("marginaleffects"))
   }

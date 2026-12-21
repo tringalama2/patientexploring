@@ -53,6 +53,33 @@ lib_load <- function() {
   .lib_validate(structure(lib, class = "pe_library"))
 }
 
+# The SQL text of a variable template, or "" when it is missing.
+.lib_template_sql <- function(template, tdir = system.file("sql", "var", package = "patientexploring")) {
+  f <- file.path(tdir, paste0(template %||% "", ".sql"))
+  if (!file.exists(f)) return("")
+  paste(readLines(f, warn = FALSE), collapse = "\n")
+}
+
+# PEDB shifts every patient's dates by 0 to 364 days (field dictionary, DATE
+# SHIFT), so a date's place in the calendar is not real: no variable may use
+# season, month, quarter, week, weekday or day of year. Year is the only
+# calendar part allowed (with its off-by-one caveat). Returns the offending
+# SQL fragment, or NULL. Source: Steve, 2026-12-21 (CONTEXT.md "Shifted date").
+.calendar_part_used <- function(sql) {
+  parts <- "month|quarter|week|weekofyear|yearweek|dayofweek|dow|isodow|dayofyear|doy|dayofmonth|day|monthname|dayname|weekday|season"
+  pats <- c(
+    sprintf("\\b(%s)\\s*\\(", parts),
+    sprintf("(date_part|datepart|date_trunc|datetrunc)\\s*\\(\\s*'(%s)'", parts),
+    sprintf("extract\\s*\\(\\s*(%s)\\s+from", parts),
+    "strftime\\s*\\([^)]*%[mbBaAdjUWuwV]"
+  )
+  for (p in pats) {
+    m <- regmatches(sql, regexpr(p, sql, ignore.case = TRUE, perl = TRUE))
+    if (length(m)) return(m)
+  }
+  NULL
+}
+
 # Every problem is collected, then reported together (dev spec 6.1: a bad
 # entry stops the app in development and fails CI).
 .lib_validate <- function(lib) {
@@ -67,8 +94,11 @@ lib_load <- function() {
     if (!(e$kind %||% "") %in% c("binary", "continuous", "categorical")) {
       probs <- c(probs, sprintf("%s: unknown kind", id))
     }
-    if (!file.exists(file.path(tdir, paste0(e$template %||% "", ".sql")))) {
+    sql <- .lib_template_sql(e$template, tdir)
+    if (!nzchar(sql)) {
       probs <- c(probs, sprintf("%s: template %s not found", id, e$template %||% ""))
+    } else if (!is.null(bad <- .calendar_part_used(sql))) {
+      probs <- c(probs, sprintf("%s: uses a date's place in the calendar (%s), but PEDB dates are shifted by up to a year; only admission year is allowed", id, bad))
     }
     if (!(e$anchor %||% "t0") %in% c("t0", "discharge")) probs <- c(probs, sprintf("%s: anchor must be t0 or discharge", id))
     if (!is.null(e$needs) && !identical(e$needs, "comorb")) probs <- c(probs, sprintf("%s: unknown needs %s", id, e$needs))

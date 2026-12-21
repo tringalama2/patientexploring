@@ -75,7 +75,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     err <- c(err, check_set(e$index_codeset, "The cohort diagnosis"))
   }
   if (!(e$dx_position %||% "") %in% c("poa_any", "principal")) {
-    err <- c(err, "Choose the cohort rule: coded and present on admission, or principal diagnosis only.")
+    err <- c(err, "Choose the diagnosis rule: present on admission, or principal diagnosis only.")
   }
   ok_age <- function(x) is.null(x) || (is.numeric(x) && length(x) == 1L && x == round(x) && x >= 0 && x <= PE_AGE_CAP)
   if (!ok_age(e$age_min) || !ok_age(e$age_max)) {
@@ -108,7 +108,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     } else {
       used_sets <- c(used_sets, st$treat)
     }
-    if (!identical(st$control %||% "none", "none")) err <- c(err, "The comparison arm must be no treatment in this version.")
+    if (!identical(st$control %||% "none", "none")) err <- c(err, "The comparison group must be no treatment in this version.")
     err <- c(err, timing_check_strategy(st$grace_days, st$new_user_days))
     ov <- lib[[study$outcome$variable %||% ""]]
     if (!is.null(ov) && !identical(ov$kind, "binary")) {

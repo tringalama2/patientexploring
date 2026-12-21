@@ -67,6 +67,7 @@ mod_exposure_server <- function(id, state) {
       if (!tte()) {
         return(shiny::tagList(
           shiny::p(help_text("exposure.what")),
+          shiny::p(class = "small text-muted", help_text("elig.no_season")),
           shiny::selectInput(session$ns("exposure"), "Exposure", choices = c(list("Choose an exposure" = ""), .grouped_choices(ch)),
             selected = s$exposure$variable %||% "", width = "100%")))
       }

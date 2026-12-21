@@ -33,10 +33,10 @@ mod_eligibility_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
     shiny::uiOutput(ns("unit_ui")),
-    shiny::selectInput(ns("index_set"), "Index condition", choices = c("Choose a condition" = ""), width = "100%"),
+    shiny::selectInput(ns("index_set"), "Qualifying diagnosis", choices = c("Choose a qualifying diagnosis" = ""), width = "100%"),
     shiny::p(class = "small text-muted", help_text("elig.index")),
     bslib::accordion(open = FALSE,
-      bslib::accordion_panel("Make your own list of codes", mod_codepicker_ui(ns("pick_index")))),
+      bslib::accordion_panel("Make a custom code set", mod_codepicker_ui(ns("pick_index")))),
     shiny::radioButtons(ns("dx_position"), "The condition must be",
       choiceNames = c("Coded and present on admission (any position)", "The principal diagnosis"),
       choiceValues = c("poa_any", "principal"), width = "100%"),
@@ -48,8 +48,9 @@ mod_eligibility_ui <- function(id) {
     shiny::selectizeInput(ns("exclusions"), "Leave out admissions with (present on admission)", choices = NULL,
       multiple = TRUE, width = "100%", options = list(placeholder = "No exclusions")),
     bslib::accordion(open = FALSE,
-      bslib::accordion_panel("Make your own exclusion list", mod_codepicker_ui(ns("pick_excl")))),
-    shiny::p(class = "small text-muted mt-2", help_text("elig.window")),
+      bslib::accordion_panel("Make a custom exclusion code set", mod_codepicker_ui(ns("pick_excl")))),
+    shiny::p(class = "small mt-2 mb-0", shiny::strong(shiny::textOutput(ns("window"), inline = TRUE))),
+    shiny::p(class = "small text-muted", help_text("elig.window")),
     shiny::uiOutput(ns("count"))
   )
 }
@@ -137,6 +138,7 @@ mod_eligibility_server <- function(id, state) {
       state$count <- if (r$ok) r$value else NULL
       count_message(if (r$ok) NULL else r$message)
     })
+    output$window <- shiny::renderText(enrollment_window_text(state$study, lib))
     output$count <- shiny::renderUI({
       if (!is.null(count_message())) return(shiny::div(class = "alert alert-warning", count_message()))
       n <- state$count
@@ -147,4 +149,29 @@ mod_eligibility_server <- function(id, state) {
         if (n[["units"]] == 0) shiny::p(class = "mb-0", help_text("elig.empty")))
     })
   })
+}
+
+.fmt_date_long <- function(d) paste0(format(d, "%B "), as.integer(format(d, "%d")), format(d, ", %Y"))
+
+#' The study's enrollment window in words (screen 2)
+#'
+#' Time zero runs from PE_ENROLL_START to PE_DATA_END minus the outcome's
+#' follow-up period, the same bounds the compiled study uses.
+#' @keywords internal
+enrollment_window_text <- function(study, lib) {
+  start <- .fmt_date_long(PE_ENROLL_START)
+  end <- .fmt_date_long(PE_DATA_END)
+  ov <- lib[[study$outcome$variable %||% ""]]
+  if (is.null(ov)) {
+    return(sprintf("Enrollment window: %s to %s, minus the follow-up period of the outcome you choose in step 5.", start, end))
+  }
+  h <- timing_horizon(ov)
+  lab <- .text_label(ov$label)
+  if (identical(ov$anchor %||% "t0", "discharge")) {
+    return(sprintf("Enrollment window: %s to %s; the admission must also end at least %d days before %s so %s can be followed.",
+      start, end, h, end, tolower(lab)))
+  }
+  if (h == 0L) return(sprintf("Enrollment window: %s to %s (%s is followed to discharge).", start, end, tolower(lab)))
+  sprintf("Enrollment window: %s to %s (the data end, %s, minus the %d-day follow-up of %s).",
+    start, .fmt_date_long(timing_t0_bounds(h)[2]), end, h, tolower(lab))
 }

@@ -64,8 +64,8 @@ feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
     dfree <- model$df_adjusted %||% .feas_df(p)
     epv <- min(ev, nonev) / max(dfree, 1)
     out$epv <- .feas_row("epv", round(epv, 1), PE_MIN_EPV, if (epv < PE_MIN_EPV) "soft_fail" else "pass",
-      if (epv < PE_MIN_EPV) sprintf("There are fewer than %d outcome events per adjustment variable; consider fewer covariates.",
-        PE_MIN_EPV) else sprintf("At least %d outcome events per adjustment variable.", PE_MIN_EPV))
+      if (epv < PE_MIN_EPV) sprintf("There are fewer than %d outcome events per covariate; consider fewer covariates.",
+        PE_MIN_EPV) else sprintf("At least %d outcome events per covariate.", PE_MIN_EPV))
   }
   if (!is.null(iptw)) out <- c(out, .feas_iptw(iptw, study, lib))
   do.call(rbind, unname(out))
@@ -82,7 +82,7 @@ feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
     min(ps[g]) < 1 - 1e-6 && max(ps[!g]) > 1e-6
   out$overlap <- .feas_row("overlap", as.numeric(overlap), 1, if (overlap) "pass" else "hard_fail",
     if (overlap) "The treated and untreated patients overlap in their chance of treatment." else
-      "The treated and untreated patients don't overlap in their chance of treatment, so they can't be compared fairly. Narrow the cohort or change the adjustment variables.")
+      "The treated and untreated patients don't overlap in their chance of treatment, so they can't be compared fairly. Narrow the cohort or change the covariates.")
   w <- fit$w$weights
   mw <- max(w)
   out$max_weight <- .feas_row("max_weight", round(mw, 1), PE_MAX_STAB_WEIGHT,
@@ -93,8 +93,8 @@ feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
     bal <- an_balance(fit, study, lib)$table
     worst <- if (nrow(bal)) max(bal$smd_after) else 0
     out$balance <- .feas_row("balance", round(worst, 3), PE_MAX_SMD, if (worst > PE_MAX_SMD) "soft_fail" else "pass",
-      if (worst > PE_MAX_SMD) sprintf("After weighting, at least one adjustment variable still differs between the arms (standardized difference over %.2f).",
-        PE_MAX_SMD) else sprintf("After weighting, every adjustment variable is balanced (standardized difference under %.2f).", PE_MAX_SMD))
+      if (worst > PE_MAX_SMD) sprintf("After weighting, at least one covariate still differs between the intervention and comparison groups (standardized difference over %.2f).",
+        PE_MAX_SMD) else sprintf("After weighting, every covariate is balanced (standardized difference under %.2f).", PE_MAX_SMD))
   }
   ess <- vapply(c(TRUE, FALSE), function(k) {
     ww <- w[g == k]
@@ -103,8 +103,8 @@ feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
   }, 0)
   low <- min(ess)
   out$ess <- .feas_row("ess", round(100 * low, 1), 100 * PE_ESS_MIN_SHARE, if (low < PE_ESS_MIN_SHARE) "soft_fail" else "pass",
-    if (low < PE_ESS_MIN_SHARE) sprintf("Weighting leaves one arm with the information of fewer than %d%% of its patients; the estimate is less precise than the counts suggest.",
-      as.integer(100 * PE_ESS_MIN_SHARE)) else sprintf("Each arm keeps the information of at least %d%% of its patients after weighting.",
+    if (low < PE_ESS_MIN_SHARE) sprintf("Weighting leaves the intervention or comparison group with the information of fewer than %d%% of its patients; the estimate is less precise than the counts suggest.",
+      as.integer(100 * PE_ESS_MIN_SHARE)) else sprintf("The intervention and comparison groups each keep the information of at least %d%% of its patients after weighting.",
       as.integer(100 * PE_ESS_MIN_SHARE)))
   out
 }

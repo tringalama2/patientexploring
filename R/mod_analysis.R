@@ -23,7 +23,7 @@
   shiny::tags$dl(class = "row small",
     shiny::tags$dt(class = "col-sm-4", "Admissions"), shiny::tags$dd(class = "col-sm-8",
       if (identical(study$unit, "all_admissions")) "Every qualifying admission" else "First qualifying admission per patient"),
-    shiny::tags$dt(class = "col-sm-4", "Index condition"), shiny::tags$dd(class = "col-sm-8",
+    shiny::tags$dt(class = "col-sm-4", "Qualifying diagnosis"), shiny::tags$dd(class = "col-sm-8",
       sprintf("%s, %s", cs$title[match(e$index_codeset %||% "", cs$id)] %||% "not chosen",
         if (identical(e$dx_position, "principal")) "principal diagnosis" else "coded and present on admission")),
     if (identical(study$pathway, "tte")) {

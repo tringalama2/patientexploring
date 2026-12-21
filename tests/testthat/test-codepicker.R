@@ -50,7 +50,7 @@ test_that("a custom list is stored in the study, validates, survives a save, and
 test_that("the methods name a custom list as made in the app and not reviewed", {
   txt <- out_methods(custom_pe(), lib_load())
   expect_match(txt, "My PE list")
-  expect_match(txt, "custom list made in the app", fixed = TRUE)
+  expect_match(txt, "custom code set made in the app", fixed = TRUE)
   expect_match(txt, "I26.0 (and its subcodes), I26.99", fixed = TRUE)
 })
 

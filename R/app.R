@@ -13,7 +13,7 @@ app_steps <- function() {
     id = c("load", "question", "eligibility", "timezero", "exposure", "outcome", "covariates", "analysis", "results"),
     number = 0:8,
     title = c("Load data", "Question type", "Who is in the study", "Time zero", "Exposure",
-      "Outcome", "Adjustment variables", "Check and run", "Results"),
+      "Outcome", "Covariates", "Check and run", "Results"),
     tte_component = c(NA, NA, "1", "4", "2", "5", "3", "6, 7", NA)
   )
 }
@@ -28,7 +28,7 @@ app_step_ready <- function(step, study, st) {
   if (step == "load") return(TRUE)
   if (!isTRUE(st$loaded)) return("Load a data folder first (step 0).")
   if (step %in% c("question", "eligibility")) return(TRUE)
-  if (is.null(study$eligibility$index_codeset)) return("Choose the index condition first (step 2).")
+  if (is.null(study$eligibility$index_codeset)) return("Choose the qualifying diagnosis first (step 2).")
   if (step %in% c("timezero", "exposure")) return(TRUE)
   if (identical(study$pathway, "tte")) {
     if (is.null(study$strategies$treat)) return("Choose the treatment first (step 4).")

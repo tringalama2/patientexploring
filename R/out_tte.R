@@ -36,7 +36,7 @@ out_protocol_table <- function(study, lib) {
       sprintf("From admission (time zero) until the outcome or %s.", if (timing_horizon(ov) > 0) sprintf("%d days", timing_horizon(ov)) else "discharge"),
       ov$label,
       "Intention-to-treat effect: the average treatment effect in everyone eligible.",
-      "Risk in each arm, risk difference and risk ratio, by intention to treat."
+      "Risk in the intervention and comparison groups, risk difference and risk ratio, by intention to treat."
     ),
     Emulation = c(
       sprintf("Each patient's first admission in the study window with a code %s, from the PEDB export; new users only (no billed %s in the %d days before admission).", rule, tolower(treat), nu),
@@ -61,7 +61,7 @@ out_effect <- function(effect, exact_counts = FALSE) {
   if (is.null(effect$risks)) return(data.frame(Note = effect$reason %||% "No effect was estimated."))
   a <- effect$arms
   small <- !exact_counts && any(.sup_small(c(a$events, a$n - a$events), PE_SMALL_CELL_MAX))
-  note <- if (small) "Not shown: fewer than 11 patients with or without the outcome in an arm." else ""
+  note <- if (small) "Not shown: fewer than 11 patients with or without the outcome in the intervention or comparison group." else ""
   hide <- function(x) if (small) "" else x
   rbind(
     data.frame(Measure = paste("Risk,", effect$risks$arm), Patients = .fmt_n(a$n, exact_counts),
@@ -136,6 +136,6 @@ out_sensitivity_tte <- function(sens, exact_counts = FALSE) {
     `Risk, treatment` = ifelse(hide, "", .pct(sens$risk_treated)),
     `Risk difference, points (95% CI)` = ifelse(hide, "", .pp_ci(sens$rd, sens$rd_lo, sens$rd_hi)),
     `Risk ratio (95% CI)` = ifelse(hide, "", .fmt_est(sens$rr, sens$rr_lo, sens$rr_hi)),
-    Note = ifelse(hide, "Not shown: fewer than 11 patients with or without the outcome in an arm.", sens$note),
+    Note = ifelse(hide, "Not shown: fewer than 11 patients with or without the outcome in the intervention or comparison group.", sens$note),
     check.names = FALSE)
 }

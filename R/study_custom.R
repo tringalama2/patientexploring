@@ -83,7 +83,7 @@ study_custom_codesets <- function(study) {
   parts <- vapply(names(sets), function(id) {
     df <- sets[[id]]
     codes <- paste0(icd_dot(df$code), ifelse(df$match == "prefix", " (and its subcodes)", ""))
-    sprintf("\u201c%s\u201d is a custom list made in the app and not reviewed by the study team: %s.", titles[[id]], paste(codes, collapse = ", "))
+    sprintf("\u201c%s\u201d is a custom code set made in the app and not signed off by the PatientExploring Build Team: %s.", titles[[id]], paste(codes, collapse = ", "))
   }, "")
   paste0(" ", paste(parts, collapse = " "))
 }

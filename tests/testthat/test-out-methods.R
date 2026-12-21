@@ -28,7 +28,7 @@ test_that("methods text names code sets, rules, model and sources", {
   expect_match(a, "as the principal diagnosis") # sensitivity
   expect_match(a, "logistic regression")
   expect_match(a, "linear trend")
-  expect_match(a, "not yet reviewed")
+  expect_match(a, "not yet signed off")
   b <- out_methods(st$b, lib_load())
   expect_match(b, "clustered by patient")
   expect_match(b, "ratios of geometric means")

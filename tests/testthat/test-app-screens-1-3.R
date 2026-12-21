@@ -54,3 +54,21 @@ test_that("the time-zero picture builds for every outcome without warnings", {
     expect_no_warning(ggplot2::ggplot_build(p))
   }
 })
+
+test_that("screen 2 shows the study's actual enrollment window for the chosen outcome", {
+  lib <- lib_load()
+  s <- t1_study("death_90d")
+  txt <- enrollment_window_text(s, lib)
+  expect_match(txt, "June 1, 2020 to March 2, 2025")
+  expect_match(txt, "90-day")
+  expect_match(enrollment_window_text(t1_study("inhospital_death"), lib), "June 1, 2020 to May 31, 2025")
+  s$outcome$variable <- NULL
+  expect_match(enrollment_window_text(s, lib), "outcome you choose")
+})
+
+test_that("the exposure and covariate screens explain why there is no season, month or weekday", {
+  expect_match(as.character(mod_covariates_ui("c")), "season")
+  pe_test_server(mod_exposure_server, args = list(state = app_test_state(t1_study())), {
+    expect_match(paste(as.character(output$body$html), collapse = ""), "season")
+  })
+})

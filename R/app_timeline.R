@@ -12,7 +12,7 @@ timeline_plot <- function(study, lib) {
   stay_end <- 60 # schematic discharge position
   bars <- data.frame(
     row = c(3, 2), start = c(-120, 0), end = c(0, stay_end),
-    label = c(sprintf("Adjustment variables: %d days before admission, plus conditions present on admission", PE_LOOKBACK_DAYS),
+    label = c(sprintf("Covariates: %d days before admission, plus conditions present on admission", PE_LOOKBACK_DAYS),
       "Index admission (time zero to discharge)"),
     fill = c("#8DA0CB", "#66C2A5")
   )
