@@ -16,6 +16,10 @@ _Avoid_: study team, developer, Steve
 
 ### Admissions and time zero
 
+**Time zero**:
+The moment eligibility, the exposure (or treatment strategy), and the start of follow-up line up. Always the study admission's admission date.
+_Avoid_: T0 (outside code), index date, baseline date
+
 **Qualifying admission**:
 Any admission that meets the study's eligibility rules.
 _Avoid_: eligible admission, index event
@@ -67,7 +71,7 @@ Known at or before time zero: recorded in the lookback, or present on admission 
 _Avoid_: pre-admission, prior
 
 **Comorbidity**:
-A baseline diagnosis. A diagnosis coded on the study admission is a comorbidity unless its POA flag is "No".
+A baseline diagnosis. A diagnosis coded on the study admission is a comorbidity unless its POA flag is "No". Comorbidity scores (Elixhauser, Charlson, HFRS) follow their source's own POA rule instead.
 
 **Complication**:
 A diagnosis on the study admission whose POA flag is "No". It can only be an outcome. Counts are conservative, since blank or "Unknown" flags count as present on admission.
@@ -98,6 +102,10 @@ _Avoid_: causal question, TTE question, pathway B
 **Exposure**:
 In an association question, the characteristic the cohort is compared by. It must be known at time zero.
 _Avoid_: using it for treatment strategies
+
+**Outcome**:
+What happens to a study admission after time zero, within its follow-up period (e.g., in-hospital death, LOS, 30-day readmission, a complication).
+_Avoid_: endpoint, result
 
 **Comparison group**:
 The group the exposure group is compared against (the C in PICO); odds ratios are measured relative to it. In a treatment-decision question, it is the arm of the comparator strategy.
