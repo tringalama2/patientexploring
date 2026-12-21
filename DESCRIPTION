@@ -13,6 +13,7 @@ Roxygen: list(markdown = TRUE)
 Depends: R (>= 4.4)
 Imports:
     bslib,
+    cobalt,
     cardx,
     DBI,
     duckdb (>= 2.0.0),
@@ -23,6 +24,7 @@ Imports:
     gtsummary,
     jsonlite,
     lmtest,
+    marginaleffects,
     mirai,
     officer,
     parallel,
@@ -31,8 +33,10 @@ Imports:
     shinyFiles,
     smd,
     stats,
+    survey,
     tibble,
     utils,
+    WeightIt,
     tools,
     yaml
 Suggests:
