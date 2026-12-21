@@ -50,6 +50,26 @@ timing_check <- function(var, role, lookback = PE_LOOKBACK_DAYS) {
   NULL
 }
 
+#' Check a pathway B strategy's grace period and new-user washout
+#'
+#' The strategy must start in `[0, grace_days]` after T0, and the patient
+#' must have had none in `[-new_user_days, -1]` (dev spec 4.5 and 5.2;
+#' Hernan & Robins 2016 on grace periods, Ray 2003 on new users).
+#' @param grace_days days after T0 a strategy may start and still count
+#' @param new_user_days days before T0 with no use allowed
+#' @return `NULL` when allowed, otherwise a plain-language reason
+#' @keywords internal
+timing_check_strategy <- function(grace_days, new_user_days) {
+  whole <- function(x) is.numeric(x) && length(x) == 1L && !is.na(x) && x == round(x)
+  if (!whole(grace_days) || grace_days < 0 || grace_days > PE_GRACE_MAX) {
+    return(sprintf("The grace period must be a whole number of days from 0 to %d.", PE_GRACE_MAX))
+  }
+  if (!whole(new_user_days) || new_user_days < 1 || new_user_days > PE_LOOKBACK_DAYS * 5) {
+    return(sprintf("The new-user washout must be a whole number of days from 1 to %d.", PE_LOOKBACK_DAYS * 5))
+  }
+  NULL
+}
+
 #' Days of follow-up after T0 a variable needs
 #' @param var a library entry
 #' @return integer: 0 for the index stay, otherwise the window end

@@ -73,11 +73,23 @@ CREATE OR REPLACE MACRO enc_pe2(e) AS
 CREATE OR REPLACE MACRO enc_sepsis(e) AS
   enc_inpt(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND u(e, 'sepsis') < {{sepsis_rate}};
 CREATE OR REPLACE MACRO enc_cirrh(e) AS enc_sepsis(e) AND u(e, 'cirrh') < 0.25;
--- Aortic stenosis (T2): {{as_rate}} of the remaining admissions bill I35.0
--- present on admission; 30% of them have TAVR (CPT 33361) billed.
+-- Aortic stenosis (T2, T5): {{as_rate}} of the remaining admissions bill I35.0
+-- present on admission. TAVR (CPT 33361) is billed on 45% of AS admissions
+-- in patients under 80 and 15% at 80 or over, so age confounds TAVR vs.
+-- death (T5): AS in-hospital death is 15% at 80+ and 5% under 80, with no
+-- TAVR effect, so the true risk difference is 0 and the crude one is not.
 CREATE OR REPLACE MACRO enc_as(e) AS
   enc_inpt(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND NOT enc_sepsis(e) AND u(e, 'as') < {{as_rate}};
-CREATE OR REPLACE MACRO enc_tavr(e) AS enc_as(e) AND u(e, 'tavr') < 0.30;
+CREATE OR REPLACE MACRO enc_old(e) AS age_at(enc_pat(e), enc_date(e)) >= 80;
+CREATE OR REPLACE MACRO enc_tavr(e) AS
+  enc_as(e) AND u(e, 'tavr') < CASE WHEN enc_old(e) THEN 0.15 ELSE 0.45 END;
+-- TAVR service day relative to admission (T5 grace period): 75% on days
+-- 0 to 2 (in the arm), 20% on days 3 to 6 (after the grace period: control
+-- under ITT), 5% 30 days before admission (a prevalent user: dropped).
+CREATE OR REPLACE MACRO tavr_day(e) AS
+  CASE WHEN u(e, 'tavrd') < 0.75 THEN floor(u(e, 'tavrd0') * 3)::INTEGER
+       WHEN u(e, 'tavrd') < 0.95 THEN 3 + floor(u(e, 'tavrd1') * 4)::INTEGER
+       ELSE -30 END;
 -- Repeated principal: 10% of flagged non-PE, non-sepsis, non-AS admissions have a second flagged
 -- Hospital Problem (slot 2) starting a day later; the rule must pick it.
 CREATE OR REPLACE MACRO enc_princ2(e) AS
@@ -87,6 +99,7 @@ CREATE OR REPLACE MACRO enc_died(e) AS
   enc_inpt(e) AND u(e, 'died') < CASE WHEN enc_pe(e) THEN 0.10
                                        WHEN enc_cirrh(e) THEN 0.18182
                                        WHEN enc_sepsis(e) THEN 0.10
+                                       WHEN enc_as(e) THEN CASE WHEN enc_old(e) THEN 0.15 ELSE 0.05 END
                                        ELSE 0.04 END;
 -- quirk: 0.1% of encounterdate values are 'N/A'
 CREATE OR REPLACE MACRO enc_bad_date(e) AS u(e, 'baddate') < 0.001;

@@ -30,6 +30,9 @@
 #  17 PE (I26) cohort sizes under both cohort rules
 #  18 where a specified insurance class can be found (check 14 showed almost
 #     every admission's own coverage row is "*Unspecified")
+# v1 milestone 5 (pathway B):
+#  19 when TAVR (CPT 33361-33366) is billed relative to admission: decides
+#     whether the 2-day grace period fits T5
 
 .fc_small <- function(n) {
   out <- format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
@@ -443,6 +446,35 @@ fresno_checks <- function(con, data_dir = NULL) {
     "WITH %s SELECT c.coverage_benefit_plan_product_type AS label, count(DISTINCT a.encounter_id)::DOUBLE AS n
      FROM dadm a JOIN std_coverage c ON c.coverage_encounter_id = a.encounter_id GROUP BY 1", dadm
   )))
+
+  # 19. TAVR timing (plan M5): days from admission to the billed service date
+  # of a TAVR CPT on the admission, in bins. Pathway B assigns the arm by
+  # this date within the grace period (2 days by default).
+  tv <- .fc_q(con, sprintf(
+    "WITH %s, tv AS (
+       SELECT a.encounter_id, min(date_diff('day', a.t0, b.billing_service_date)) AS d,
+              bool_or(b.billing_service_date > a.discharge_date) AS after_dc,
+              bool_and(b.billing_service_date IS NULL) AS undated
+       FROM dadm a JOIN std_billing b ON b.billing_encounter_id = a.encounter_id
+       WHERE trim(b.billing_procedure_code) IN ('33361', '33362', '33363', '33364', '33365', '33366')
+       GROUP BY 1)
+     SELECT count(*)::DOUBLE AS n,
+       count(*) FILTER (WHERE d < 0)::DOUBLE AS pre,
+       count(*) FILTER (WHERE d = 0)::DOUBLE AS d0,
+       count(*) FILTER (WHERE d = 1)::DOUBLE AS d1,
+       count(*) FILTER (WHERE d = 2)::DOUBLE AS d2,
+       count(*) FILTER (WHERE d BETWEEN 3 AND 7 AND NOT coalesce(after_dc, false))::DOUBLE AS d37,
+       count(*) FILTER (WHERE d >= 8 AND NOT coalesce(after_dc, false))::DOUBLE AS d8,
+       count(*) FILTER (WHERE d >= 3 AND coalesce(after_dc, false))::DOUBLE AS post,
+       count(*) FILTER (WHERE undated)::DOUBLE AS undated
+     FROM tv", dadm
+  ))
+  out$tavr_timing <- tibble::tibble(
+    measure = c("Admissions with TAVR billed on them", "Service date before admission", "Day 0", "Day 1",
+      "Day 2", "Days 3 to 7", "Day 8 or later, before discharge", "After discharge", "No service date"),
+    value = c(.fc_small(tv$n), vapply(c(tv$pre, tv$d0, tv$d1, tv$d2, tv$d37, tv$d8, tv$post, tv$undated),
+      function(x) if (x >= 1 && x <= 10) "<11" else .fc_share(x, tv$n), ""))
+  )
 
   out
 }

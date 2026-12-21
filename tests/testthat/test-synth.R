@@ -71,7 +71,7 @@ test_that("synthetic diagnoses use the real Fresno spellings and types", {
   enc <- utils::read.csv(file.path(d, "encounters.csv"), colClasses = "character")
   expect_true(all(enc$is_inpatient_admission %in% c("0", "1")))
   m <- pe_test_manifest()
-  expect_equal(m$generator_version, 3L)
+  expect_equal(m$generator_version, 4L)
   expect_gt(m$n_pe_index_poa_in_window, m$n_pe_index_principal_in_window)
   expect_lt(m$n_admissions_with_principal, m$n_admissions_fresno)
 })

@@ -1,4 +1,5 @@
--- BILLING: one row per encounter. TAVR admissions (enc_tavr) bill CPT 33361.
+-- BILLING: one row per encounter. TAVR admissions (enc_tavr) bill CPT 33361,
+-- dated tavr_day(e) days from admission.
 SELECT
   e AS rid,
   'BT' || e::VARCHAR AS billing_transaction_id,
@@ -6,7 +7,7 @@ SELECT
   pat_id(enc_pat(e)) AS patient_id,
   enc_id(e) AS billing_encounter_id,
   in_out(enc_inpt(e)) AS billing_encounter_is_inpatient,
-  iso(enc_date(e)) AS billing_service_date,
+  iso(enc_date(e) + CASE WHEN enc_tavr(e) THEN tavr_day(e) ELSE 0 END) AS billing_service_date,
   year(enc_date(e))::VARCHAR AS billing_year,
   age_at(enc_pat(e), enc_date(e))::VARCHAR AS billing_age,
   CASE WHEN enc_tavr(e) THEN '33361'

@@ -2,7 +2,7 @@ source(file.path(pe_repo_root(), "tools", "validate", "fresno_checks.R"), local 
 
 test_that("Fresno checks run on synthetic data and return aggregates only", {
   res <- fresno_checks(pe_test_con(), pe_test_dir())
-  expect_length(res, 18 + 2 + 2) # check 18 has three tables # check 4 and check 8 have two tables each
+  expect_length(res, 19 + 2 + 2) # check 18 has three tables # check 4 and check 8 have two tables each
   expect_true(nrow(res$principal_dx_candidate) > 0)
   # the synthetic set has unparseable encounter dates; their shapes are listed
   expect_true("encounterdate" %in% res$failed_value_shapes$column_name)
@@ -61,4 +61,13 @@ test_that("check 18 shows where a specified insurance class can be found", {
   expect_s3_class(res$financial_classes_lookback, "tbl_df")
   expect_s3_class(res$benefit_plan_types, "tbl_df")
   expect_false("*Unspecified" %in% res$financial_classes_lookback$label)
+})
+
+test_that("check 19 shows when TAVR is billed relative to admission, in bins, with no small counts", {
+  res <- fresno_checks(pe_test_con(), pe_test_dir())
+  tt <- res$tavr_timing
+  expect_equal(tt$measure, c("Admissions with TAVR billed on them", "Service date before admission", "Day 0", "Day 1",
+    "Day 2", "Days 3 to 7", "Day 8 or later, before discharge", "After discharge", "No service date"))
+  expect_true(all(grepl("^(<11|[0-9,]+|[0-9.]+%)$", tt$value)))
+  expect_false(any(grepl("^([1-9]|10)$", tt$value)))
 })

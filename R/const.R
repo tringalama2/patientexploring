@@ -90,6 +90,11 @@ PE_MIN_EXPOSED <- 50L
 PE_MIN_EPV <- 10
 PE_MAX_SMD <- 0.10
 PE_MAX_STAB_WEIGHT <- 10
+# Pathway B (plan M5): the grace slider's upper end, and the share of each
+# arm's n the effective sample size after weighting should keep (a soft
+# flag below it; Austin & Stuart 2015, Stat Med 34:3661, on checking IPTW).
+PE_GRACE_MAX <- 30L
+PE_ESS_MIN_SHARE <- 0.5
 PE_SMALL_CELL_MAX <- 10L
 
 # Hospital Frailty Risk Score group cut points: low < 5, intermediate 5-15,

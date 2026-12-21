@@ -57,3 +57,17 @@ pe_real_shaped_dir <- function() {
   writeLines(c("patient_id,allergen,allergy_id,allergy_status", "X,Y,1,Active"), file.path(d, "allergies.csv"))
   d
 }
+
+# A larger export with many aortic stenosis admissions, for T5 (pathway B):
+# enough TAVR and no-TAVR admissions in the enrollment window for both arms.
+pe_t5_dir <- function() {
+  if (is.null(.synth_cache$t5)) {
+    d <- file.path(tempdir(), "pe data t5")
+    unlink(d, recursive = TRUE)
+    dir.create(d)
+    synth_generate(d, n_patients = 8000, seed = 7, profile = "light", overrides = list(as_rate = 0.9))
+    .synth_cache$t5 <- d
+  }
+  .synth_cache$t5
+}
+pe_t5_con <- function() pe_build_db(pe_t5_dir())

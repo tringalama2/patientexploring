@@ -70,3 +70,15 @@ pe_test_server <- function(app, expr, ...) {
     }
   )
 }
+
+# T5 (design spec 8): TAVR vs. no TAVR within 2 days of the index aortic
+# stenosis admission, 90-day death, pathway B.
+t5_study <- function() {
+  s <- study_new("tte")
+  s$title <- "TAVR vs no TAVR in aortic stenosis"
+  s$eligibility$index_codeset <- "aortic_stenosis_v1"
+  s$strategies$treat <- "tavr_cpt_v1"
+  s$outcome$variable <- "death_90d"
+  s$covariates <- list("age", "sex", "race", "insurance", "elix_count")
+  s
+}

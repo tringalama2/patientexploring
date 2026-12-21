@@ -3,7 +3,8 @@
 # and every export that uses it says so. Steve signs off by filling in
 # signed_off_by and signed_off_date in a pull request. methods_note (optional)
 # is a sentence added to the methods paragraph when a study uses the set.
-# role: condition marks the sets offered as an index condition on screen 2.
+# role: condition marks the sets offered as an index condition on screen 2;
+# role: strategy marks the procedure sets offered as a treatment in pathway B.
 - id: pe_i26_v1
   role: condition
   title: Pulmonary embolism (ICD-10-CM I26)
@@ -96,6 +97,7 @@
   signed_off_by: Steve
   signed_off_date: 2026-12-20
 - id: tavr_cpt_v1
+  role: strategy
   title: Transcatheter aortic valve replacement (CPT 33361 to 33366)
   kind: codes
   file: tavr_cpt_v1.csv

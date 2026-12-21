@@ -42,7 +42,8 @@ PE_COMORB_CODESETS <- c(
 .study_codesets <- function(study, lib) {
   vs <- unlist(lapply(.study_vars(study), function(v) lib[[v]]$params$codeset))
   cm <- if (.study_needs_comorb(study, lib)) unname(PE_COMORB_CODESETS)
-  unique(c(study$eligibility$index_codeset, as.character(unlist(study$eligibility$exclusions)), vs, cm))
+  unique(c(study$eligibility$index_codeset, as.character(unlist(study$eligibility$exclusions)), vs, cm,
+    if (identical(study$pathway, "tte")) study$strategies$treat))
 }
 
 # Follow-up rule for the outcome (plan M3, decision 9): outcomes anchored at
@@ -84,6 +85,9 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
     "select null::varchar as encounter_id where false"
   }
   index_only <- identical(study$unit, "index_admission")
+  tte <- identical(study$pathway, "tte")
+  strat <- study$strategies
+  match_b <- .cs_match("upper(trim(b.billing_procedure_code))")
 
   out <- c(
     cand = .fill(.pe_sql("cand", "study"), list(
@@ -94,16 +98,28 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       t0_min = format(bounds[1]), t0_max = format(bounds[2]), followup = .followup_sql(ovar),
       age_min = as.integer(e$age_min %||% 0L), age_max = as.integer(e$age_max %||% 999L)
     )),
-    units = .fill(.pe_sql("units", "study"), list(index_filter = if (index_only) "rn = 1" else "true")),
-    flow = .fill(.pe_sql("flow", "study"), list(
-      type_label = if (isTRUE(e$include_observation)) "Admission or observation stay" else "Inpatient admission",
-      last_step = if (index_only) {
-        "union all\nselect 7, 'First qualifying admission per patient', count(*), count(distinct patient_id)\nfrom s_units"
-      } else {
-        ""
-      }
-    ))
+    units = .fill(.pe_sql("units", "study"), list(index_filter = if (index_only) "rn = 1" else "true"))
   )
+  if (tte) {
+    # Pathway B: new users only (dev spec 4.5), counted as flow step 8.
+    out[["units_all"]] <- "create or replace temp table s_units_all as select * from s_units"
+    out[["new_user"]] <- .fill(.pe_sql("new_user", "study"), list(
+      treat_set = .cs_table(strat$treat), match_b = match_b, new_user_days = as.integer(strat$new_user_days)
+    ))
+  }
+  out[["flow"]] <- .fill(.pe_sql("flow", "study"), list(
+    type_label = if (isTRUE(e$include_observation)) "Admission or observation stay" else "Inpatient admission",
+    last_step = if (tte) {
+      sprintf(paste0(
+        "union all\nselect 7, 'First qualifying admission per patient', count(*), count(distinct patient_id)\nfrom s_units_all\n",
+        "union all\nselect 8, 'New users: no treatment in the %d days before admission', count(*), count(distinct patient_id)\nfrom s_units"
+      ), as.integer(strat$new_user_days))
+    } else if (index_only) {
+      "union all\nselect 7, 'First qualifying admission per patient', count(*), count(distinct patient_id)\nfrom s_units"
+    } else {
+      ""
+    }
+  ))
 
   if (.study_needs_comorb(study, lib)) {
     cs <- as.list(vapply(PE_COMORB_CODESETS, .cs_table, ""))
@@ -122,13 +138,22 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       elix_measures = .cs_table(PE_COMORB_CODESETS[["elix_measures"]]),
       charlson_weights = .cs_table(PE_COMORB_CODESETS[["charlson_weights"]]),
       match_x = .cs_match("x.icd10_norm"), match_d = .cs_match("d.icd10_norm"),
-      match_b = .cs_match("upper(trim(b.billing_procedure_code))")
+      match_b = match_b
     ))
     out[[paste0("var_", id)]] <- sprintf("create or replace temp table s_var_%s as\n%s", id, body)
   }
 
+  if (tte) {
+    out[["var_strategy"]] <- .fill(.pe_sql("strategy", "study"), list(
+      treat_set = .cs_table(strat$treat), match_b = match_b, grace_days = as.integer(strat$grace_days)
+    ))
+  }
   cols <- vapply(ids, function(id) sprintf('v_%s.value as "%s"', id, id), "")
   joins <- vapply(ids, function(id) sprintf("left join s_var_%s v_%s using (unit_id)", id, id), "")
+  if (tte) {
+    cols <- c("v_strategy.treated", "v_strategy.treated_day", "v_strategy.died_in_grace", cols)
+    joins <- c("left join s_var_strategy v_strategy using (unit_id)", joins)
+  }
   out[["analytic"]] <- paste0(
     "create or replace temp table s_analytic as\nselect u.unit_id, u.patient_id, u.t0,\n       ",
     paste(cols, collapse = ",\n       "), "\nfrom s_units u\n", paste(joins, collapse = "\n")
