@@ -18,6 +18,20 @@ _Avoid_: using it for any admission that sets a time zero
 A qualifying admission that becomes a row in the analysis. Its admission date is its time zero. Under "first admission only" it is the patient's index admission; under "every qualifying admission" every qualifying admission is one.
 _Avoid_: unit, analysis unit, row
 
+**Qualifying diagnosis**:
+The code set an admission must carry to qualify.
+_Avoid_: index diagnosis, index event, index condition, condition list
+
+**Diagnosis rule**:
+How the qualifying diagnosis must appear on the admission: *present on admission* (any position, and not marked as arising during the stay) or *principal diagnosis*. Whichever rule is not chosen runs as the sensitivity analysis.
+_Avoid_: cohort rule, dx position
+
+**Present on admission (POA)**:
+A diagnosis counts as present on admission unless its POA flag says it arose during the stay ("No"). A blank or "Exempt" flag counts as present. For a treatment-decision question, a qualifying diagnosis marked "No" never qualifies the admission, even as the principal diagnosis. For an association question, it may qualify the admission as the principal diagnosis.
+
+**Admission type**:
+Inpatient admissions only, or inpatient admissions plus observation stays.
+
 ### Studies
 
 **Study**:
