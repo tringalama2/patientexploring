@@ -640,6 +640,76 @@ fresno_checks <- function(con, data_dir = NULL) {
     "WITH %s, %s SELECT medication_pharmaceutical_class AS label, count(DISTINCT encounter_id)::DOUBLE AS n
      FROM m GROUP BY 1", dadm, mo)))
 
+  # 23. CAP and corticosteroids (plan M5b task 1): the new T5 is systemic
+  # corticosteroids within the grace period vs none in community-acquired
+  # pneumonia admissions. Aggregates only. CAP = J13, J14, J15, J16, J18, and
+  # J12 except J12.82 (COVID-19 pneumonia); COVID = U07.1.
+  cap_cte <- sprintf("%s, capdx AS (
+      SELECT x.encounter_id,
+             bool_or(x.poa_not_no) AS poa,
+             bool_or(x.is_principal) AS princ
+      FROM d_admission_dx x
+      WHERE (regexp_matches(x.icd10_norm, '^J1[34568]') OR (x.icd10_norm LIKE 'J12%%' AND x.icd10_norm NOT LIKE 'J1282%%'))
+      GROUP BY 1),
+    covid AS (SELECT DISTINCT encounter_id FROM d_admission_dx WHERE icd10_norm LIKE 'U071%%'),
+    cap AS (
+      SELECT a.*, c.poa, c.princ, a.encounter_id IN (SELECT encounter_id FROM covid) AS has_covid,
+             row_number() OVER (PARTITION BY a.patient_id ORDER BY a.t0, a.encounter_id) AS rn
+      FROM dadm a JOIN capdx c USING (encounter_id) WHERE c.poa AND a.encounter_id NOT IN (SELECT encounter_id FROM covid)),
+    capi AS (SELECT * FROM cap WHERE rn = 1),
+    gc AS (
+      SELECT o.*, upper(trim(o.medication_route)) AS route_u
+      FROM std_medication_orders o
+      WHERE upper(trim(o.medication_pharmaceutical_class)) = 'GLUCOCORTICOIDS')", dadm)
+  cs <- .fc_q(con, sprintf(
+    "WITH %s SELECT
+       (SELECT count(DISTINCT a.patient_id) FROM dadm a JOIN capdx c USING (encounter_id) WHERE c.poa)::DOUBLE AS pts_poa_any,
+       (SELECT count(DISTINCT a.patient_id) FROM dadm a JOIN capdx c USING (encounter_id) WHERE c.poa
+          AND a.encounter_id IN (SELECT encounter_id FROM covid))::DOUBLE AS pts_covid,
+       (SELECT count(*) FROM capi)::DOUBLE AS pts,
+       (SELECT count(*) FROM capi WHERE princ)::DOUBLE AS pts_princ,
+       (SELECT count(*) FROM capi WHERE inhospital_death)::DOUBLE AS died", cap_cte))
+  out$cap_cohort <- tibble::tibble(
+    measure = c("Patients: CAP present on admission (any admission in window)", "... of those, with COVID-19 on that admission",
+      "Patients: first CAP admission without COVID-19 (T5 cohort)", "... with CAP as the principal diagnosis",
+      "... died in hospital"),
+    value = c(.fc_small(c(cs$pts_poa_any, cs$pts_covid, cs$pts)), .fc_share(c(cs$pts_princ, cs$died), rep(cs$pts, 2)))
+  )
+  out$cap_steroid_routes <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s SELECT coalesce(g.medication_route, '(no route)') AS label, count(DISTINCT i.encounter_id)::DOUBLE AS n
+     FROM capi i JOIN gc g ON g.medication_orders_encounter_id = i.encounter_id GROUP BY 1", cap_cte)))
+  out$cap_steroid_drugs <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s SELECT coalesce(g.medication_generic_name, '(no name)') AS label, count(DISTINCT i.encounter_id)::DOUBLE AS n
+     FROM capi i JOIN gc g ON g.medication_orders_encounter_id = i.encounter_id GROUP BY 1", cap_cte)))
+  ct <- .fc_q(con, sprintf(
+    "WITH %s, f AS (
+       SELECT i.encounter_id, min(date_diff('day', i.t0, g.medication_order_start_date)) AS d
+       FROM capi i JOIN gc g ON g.medication_orders_encounter_id = i.encounter_id
+       WHERE upper(trim(g.medication_order_mode)) = 'INPATIENT' AND g.medication_order_start_date >= i.t0
+       GROUP BY 1)
+     SELECT %s FROM f", cap_cte, bins("d")))
+  pr <- .fc_q(con, sprintf(
+    "WITH %s SELECT count(*)::DOUBLE AS n,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM gc g WHERE g.patient_id = i.patient_id
+         AND g.medication_order_start_date BETWEEN i.t0 - 90 AND i.t0 - 1))::DOUBLE AS p90,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM gc g WHERE g.patient_id = i.patient_id
+         AND g.medication_order_start_date BETWEEN i.t0 - 365 AND i.t0 - 1))::DOUBLE AS p365
+     FROM capi i", cap_cte))
+  dc <- .fc_q(con, sprintf(
+    "WITH %s SELECT count(*)::DOUBLE AS n,
+       count(*) FILTER (WHERE g.medication_order_discontinued_date < g.medication_order_start_date)::DOUBLE AS before,
+       count(*) FILTER (WHERE g.medication_order_discontinued_date = g.medication_order_start_date)::DOUBLE AS same
+     FROM capi i JOIN gc g ON g.medication_orders_encounter_id = i.encounter_id", cap_cte))
+  out$cap_steroid_timing <- rbind(
+    bin_tbl(ct, "T5 admissions with an inpatient glucocorticoid order started in the stay: first start day", "Before admission"),
+    tibble::tibble(
+      measure = c("T5 admissions with any glucocorticoid order in the 90 days before admission",
+        "... in the 365 days before admission", "Glucocorticoid orders on T5 admissions",
+        "... discontinued before their start date", "... discontinued on their start date"),
+      value = c(.fc_share(c(pr$p90, pr$p365), rep(pr$n, 2)), .fc_small(dc$n), .fc_share(c(dc$before, dc$same), rep(dc$n, 2)))
+    )
+  )
+
   out
 }
 

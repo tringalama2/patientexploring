@@ -2,7 +2,7 @@ source(file.path(pe_repo_root(), "tools", "validate", "fresno_checks.R"), local 
 
 test_that("Fresno checks run on synthetic data and return aggregates only", {
   res <- fresno_checks(pe_test_con(), pe_test_dir())
-  expect_length(res, 19 + 2 + 2 + 3 + 4 + 3) # check 22 has three tables; check 21 has four; check 20 has three; check 18 has three tables # check 4 and check 8 have two tables each
+  expect_length(res, 19 + 2 + 2 + 3 + 4 + 3 + 4) # check 23 has four tables; check 22 has three; check 21 has four; check 20 has three; check 18 has three tables # check 4 and check 8 have two tables each
   expect_true(nrow(res$principal_dx_candidate) > 0)
   # the synthetic set has unparseable encounter dates; their shapes are listed
   expect_true("encounterdate" %in% res$failed_value_shapes$column_name)
