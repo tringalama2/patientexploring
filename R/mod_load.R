@@ -132,19 +132,18 @@ mod_load_server <- function(id, state) {
       if (!r$ok) load_msg(r$message)
     })
 
-    progress <- shiny::reactivePoll(500, session,
-      checkFunc = function() {
-        d <- state$data_dir
-        f <- if (is.null(d)) "" else file.path(d, ".patientexploring", "logs", "progress.json")
-        if (file.exists(f)) file.mtime(f) else NULL
-      },
-      valueFunc = function() {
-        d <- state$data_dir
-        f <- if (is.null(d)) "" else file.path(d, ".patientexploring", "logs", "progress.json")
-        if (!file.exists(f)) return(NULL)
-        tryCatch(jsonlite::read_json(f), error = function(e) NULL)
-      }
-    )
+    # Read the progress file every 0.5 s only while a load runs: a poll that
+    # never stops keeps the app from ever settling (the end-to-end test's
+    # wait for idle timed out on CI, M5).
+    progress <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      if (!identical(load_task$status(), "running")) return()
+      shiny::invalidateLater(500, session)
+      d <- shiny::isolate(state$data_dir)
+      f <- if (is.null(d)) "" else file.path(d, ".patientexploring", "logs", "progress.json")
+      pr <- if (file.exists(f)) tryCatch(jsonlite::read_json(f), error = function(e) NULL)
+      if (!identical(pr, shiny::isolate(progress()))) progress(pr)
+    })
 
     output$progress <- shiny::renderUI({
       st <- load_task$status()
