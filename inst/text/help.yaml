@@ -23,3 +23,8 @@ exposure.what: "The characteristic you want to compare groups by. It must be kno
 outcome.what: "What happened after time zero. Each outcome has a follow-up rule, shown below once you choose it."
 covariates.what: "Variables to adjust for. They are measured in the 365 days before admission or present on admission, so nothing from after time zero can bias the comparison. The suggested ones are ticked; untick any you don't want."
 covariates.describe: "These rows show how common each condition is in each group. They are not put in the model, which would need far more outcome events; the model uses the Elixhauser count (or a condition you tick above)."
+analysis.what: "Check your choices, then run. The app checks that there are enough outcome events and exposed patients for a trustworthy estimate before it fits the model."
+analysis.done: "The analysis ran. Go to Results to see and export it."
+analysis.blocked: "A check failed, so the regression wasn't fitted. Table 1 and the flow diagram are still on the Results screen. Try a broader cohort or fewer adjustment variables."
+results.sensitivity: "The same analysis with the other cohort rule (present on admission vs principal diagnosis). Similar results make the main finding more convincing."
+results.export: "Writes a Word document, a CSV of each table, and the study file to the folder shown. On screen you see exact numbers; the export shows counts of 1 to 10 as \"<11\" unless you tick the box below."
