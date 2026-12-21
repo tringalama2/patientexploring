@@ -11,14 +11,13 @@ How much review each kind of set needs:
 | Kind | Sets | What to check |
 |---|---|---|
 | Published comorbidity software | Elixhauser (AHRQ Refined v2025.1), Charlson (Quan 2005), HFRS (Gilbert 2018) | That the version is the one to cite. The code lists are copied from the source and cross-checked against independent packages (see `tools/codesets/build_comorbidity.R`), so they don't need to be read code by code. |
-| Clinical condition and procedure lists | PE, sepsis, cirrhosis, aortic stenosis, TAVR | Read every code. |
+| Clinical condition lists | PE, sepsis, cirrhosis, aortic stenosis, CAP, COVID-19 | Read every code. |
 | Local mappings | Insurance groups | Confirm each row. |
 
 ## Roles
 
-Some sets have a `role` in the index (the comorbidity, insurance and outcome sets have none). `condition` sets define who is eligible (screen 2). `strategy` sets define a treatment that pathway B compares against no treatment (screen 4). A strategy set has one of two kinds:
+Some sets have a `role` in the index (the comorbidity, insurance and outcome sets have none). `condition` sets define who is eligible (screen 2). `strategy` sets define a treatment that pathway B compares against no treatment (screen 4). Every strategy set is a medication set. Procedure (CPT) strategies were removed on 2026-12-21 with the TAVR set (Steve): on the Fresno exports every inpatient CPT carries the admission date (check 20), so billing can't show when a procedure was done.
 
-- `codes` (CPT procedures, e.g. TAVR `tavr_cpt_v1`): matched on the billed CPT's service date. Use these only on exports whose billing dates are real. On the Fresno exports every inpatient CPT carries the admission date (check 20), so the app warns when billing dates can't time the treatment.
 - `medication` (M5b): matched on inpatient medication orders whose start date falls in the grace period. Each row is a `field` (`pharm_class`, `generic_name` or `route`), a `value`, and `match` (always `exact`; values are trimmed and upper-cased on both sides). An order qualifies when it matches at least one `pharm_class`/`generic_name` row and, if the set has `route` rows, one of them. The export has orders, not administrations, so the methods say "ordered", not "received". The first set is `glucocorticoid_systemic_v1`: class GLUCOCORTICOIDS by oral, intravenous, intramuscular, injection or feeding-tube route, so inhaled, topical and ophthalmic orders don't count. Check 23 showed the Fresno export labels systemic routes "Oral" and "Injection", so a joint or soft-tissue injection labelled "Injection" also counts. An order with no route never counts. The washout drops anyone with a matching order running in the washout window, including a long-standing order that started earlier and is still open.
 
 ## Status

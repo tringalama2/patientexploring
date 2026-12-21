@@ -40,8 +40,8 @@ test_that("screen 1 offers pathway B and switching clears old results", {
 test_that("screen 4 in pathway B picks the treatment, grace period and washout, and refuses a bad grace", {
   s <- t5_study(); s$strategies$treat <- NULL
   pe_test_server(mod_exposure_server, args = list(state = tte_state(s)), {
-    session$setInputs(treat = "tavr_cpt_v1", grace = 3, new_user = 180)
-    expect_equal(state$study$strategies$treat, "tavr_cpt_v1")
+    session$setInputs(treat = "glucocorticoid_systemic_v1", grace = 3, new_user = 180)
+    expect_equal(state$study$strategies$treat, "glucocorticoid_systemic_v1")
     expect_equal(state$study$strategies$grace_days, 3L)
     expect_equal(state$study$strategies$new_user_days, 180L)
     session$setInputs(grace = 40)
@@ -84,7 +84,7 @@ test_that("the live count works in pathway B before and after the treatment is c
     before <<- state$count
     expect_gt(before[["units"]], 0)
   })
-  s$strategies$treat <- "tavr_cpt_v1"
+  s$strategies$treat <- "glucocorticoid_systemic_v1"
   pe_test_server(mod_eligibility_server, args = list(state = tte_state(s, con = con)), {
     session$flushReact()
     expect_null(count_message())
@@ -93,11 +93,10 @@ test_that("the live count works in pathway B before and after the treatment is c
   })
 })
 
-test_that("screen 4 lists medication strategies before procedure strategies (plan M5b task 6)", {
+test_that("screen 4 lists only medication strategies (TAVR removed, 2026-12-21)", {
   ch <- strategy_choices(t5_study())
   cs <- lib_codesets()
-  kinds <- cs$kind[match(ch, cs$id)]
-  expect_equal(kinds[1], "medication")
-  expect_true(all(diff(kinds != "medication") >= 0))
-  expect_true(all(c("glucocorticoid_systemic_v1", "tavr_cpt_v1") %in% ch))
+  expect_true(all(cs$kind[match(ch, cs$id)] == "medication"))
+  expect_true("glucocorticoid_systemic_v1" %in% ch)
+  expect_false("tavr_cpt_v1" %in% cs$id)
 })

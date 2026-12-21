@@ -31,8 +31,10 @@
 #  18 where a specified insurance class can be found (check 14 showed almost
 #     every admission's own coverage row is "*Unspecified")
 # v1 milestone 5 (pathway B):
-#  19 when TAVR (CPT 33361-33366) is billed relative to admission: decides
-#     whether the 2-day grace period fits T5
+#  19 (removed 2026-12-21 with TAVR)
+#  20 whether billed CPT service dates are real procedure dates (they are not)
+#  21 which fields procedure orders fill and how they link to admissions
+#  22, 23 medication order timing; CAP cohort and steroid orders (M5b)
 
 .fc_small <- function(n) {
   out <- format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
@@ -447,42 +449,14 @@ fresno_checks <- function(con, data_dir = NULL) {
      FROM dadm a JOIN std_coverage c ON c.coverage_encounter_id = a.encounter_id GROUP BY 1", dadm
   )))
 
-  # 19. TAVR timing (plan M5): days from admission to the billed service date
-  # of a TAVR CPT on the admission, in bins. Pathway B assigns the arm by
-  # this date within the grace period (2 days by default).
-  tv <- .fc_q(con, sprintf(
-    "WITH %s, tv AS (
-       SELECT a.encounter_id, min(date_diff('day', a.t0, b.billing_service_date)) AS d,
-              bool_or(b.billing_service_date > a.discharge_date) AS after_dc,
-              bool_and(b.billing_service_date IS NULL) AS undated
-       FROM dadm a JOIN std_billing b ON b.billing_encounter_id = a.encounter_id
-       WHERE trim(b.billing_procedure_code) IN ('33361', '33362', '33363', '33364', '33365', '33366')
-       GROUP BY 1)
-     SELECT count(*)::DOUBLE AS n,
-       count(*) FILTER (WHERE d < 0)::DOUBLE AS pre,
-       count(*) FILTER (WHERE d = 0)::DOUBLE AS d0,
-       count(*) FILTER (WHERE d = 1)::DOUBLE AS d1,
-       count(*) FILTER (WHERE d = 2)::DOUBLE AS d2,
-       count(*) FILTER (WHERE d BETWEEN 3 AND 7 AND NOT coalesce(after_dc, false))::DOUBLE AS d37,
-       count(*) FILTER (WHERE d >= 8 AND NOT coalesce(after_dc, false))::DOUBLE AS d8,
-       count(*) FILTER (WHERE d >= 3 AND coalesce(after_dc, false))::DOUBLE AS post,
-       count(*) FILTER (WHERE undated)::DOUBLE AS undated
-     FROM tv", dadm
-  ))
-  out$tavr_timing <- tibble::tibble(
-    measure = c("Admissions with TAVR billed on them", "Service date before admission", "Day 0", "Day 1",
-      "Day 2", "Days 3 to 7", "Day 8 or later, before discharge", "After discharge", "No service date"),
-    value = c(.fc_small(tv$n), vapply(c(tv$pre, tv$d0, tv$d1, tv$d2, tv$d37, tv$d8, tv$post, tv$undated),
-      function(x) if (x >= 1 && x <= 10) "<11" else .fc_share(x, tv$n), ""))
-  )
+  # 19. (Removed 2026-12-21 with TAVR: Fresno billing can't time procedures.)
 
   # 20. Are billed CPT service dates real procedure dates? (Steve, 2026-12-21,
-  # after check 19 put every TAVR on day 0.) Three views, aggregates only:
+  # after check 19 put every TAVR on day 0.) Two views, aggregates only:
   # (a) days from admission to the service date of every CPT billed on an
   # admission; if inpatient billing stamps the admission date, nearly all
   # fall on day 0. (b) For billed CPTs with a procedure order for the same
   # code on the same encounter, days from the order date to the service date.
-  # (c) Days from admission to the order date of a TAVR order on the admission.
   bins <- function(x) sprintf(
     "count(*)::DOUBLE AS n,
      count(*) FILTER (WHERE %1$s IS NULL)::DOUBLE AS undated,
@@ -531,24 +505,11 @@ fresno_checks <- function(con, data_dir = NULL) {
       value = c(.fc_small(ord$billed), .fc_share(ord$matched, ord$billed))),
     bin_tbl(ord, "Matched codes: days from order date to service date", "Service date before order date")
   )
-  tvo <- .fc_q(con, sprintf(
-    "WITH %s, t AS (
-       SELECT a.encounter_id, min(date_diff('day', a.t0, p.procedure_order_date)) AS d
-       FROM dadm a JOIN std_procedure_orders p ON p.procedure_orders_encounter_id = a.encounter_id
-       WHERE trim(p.procedure_cpt_code) IN ('33361', '33362', '33363', '33364', '33365', '33366')
-       GROUP BY 1)
-     SELECT %s FROM t", dadm, bins("d")))
-  out$tavr_order_timing <- bin_tbl(tvo, "Admissions with a TAVR order on them", "Ordered before admission")
 
   # 21. Where can a real procedure date come from? (Steve, 2026-12-21: check
   # 20 showed every CPT billed on an admission is stamped with the admission
-  # date.) Aggregates only. (a) Which code fields procedure orders fill and
-  # how they link to admissions. (b) TAVR found in orders by code (CPT,
-  # HCPCS, procedure or order code) or by name (TAVR / TAVI / transcatheter
-  # aortic), with days from admission to the order date for orders dated
-  # inside a stay. (c) TAVR CPTs billed on encounters other than the
-  # admission (for example professional fees), dated inside a stay.
-  tavr_codes <- "('33361', '33362', '33363', '33364', '33365', '33366')"
+  # date.) Aggregates only: which code fields procedure orders fill and how
+  # they link to admissions. (Its TAVR tables were removed 2026-12-21.)
   po <- .fc_q(con, sprintf(
     "WITH %s SELECT count(*)::DOUBLE AS n,
        count(*) FILTER (WHERE nullif(trim(procedure_cpt_code), '') IS NOT NULL)::DOUBLE AS cpt,
@@ -565,46 +526,6 @@ fresno_checks <- function(con, data_dir = NULL) {
       "with an order code", "with an order date", "on an admission's encounter id",
       "dated inside one of the patient's inpatient stays in window"),
     value = c(.fc_small(po$n), .fc_share(c(po$cpt, po$hcpcs, po$code, po$ord, po$dated, po$on_adm, po$in_stay), rep(po$n, 7)))
-  )
-  tavr_match <- sprintf(
-    "(trim(p.procedure_cpt_code) IN %1$s OR trim(p.procedure_hcpcs_code) IN %1$s OR trim(p.procedure_code) IN %1$s
-      OR trim(p.procedure_ord_code) IN %1$s
-      OR regexp_matches(upper(concat_ws(' ', p.procedure_name, p.procedure_cpt_name, p.procedure_ord_name, p.procedure_hcpcs_name)),
-         '\\bTAVR\\b|\\bTAVI\\b|TRANSCATHETER AORTIC'))", tavr_codes)
-  tvp <- .fc_q(con, sprintf(
-    "WITH %s, t AS (
-       SELECT p.patient_id, p.procedure_order_date AS od,
-              trim(p.procedure_cpt_code) IN %s AS by_cpt
-       FROM std_procedure_orders p WHERE %s),
-     s AS (
-       SELECT a.encounter_id, min(date_diff('day', a.t0, t.od)) AS d
-       FROM dadm a JOIN t ON t.patient_id = a.patient_id
-         AND t.od BETWEEN a.t0 AND coalesce(a.discharge_date, a.t0)
-       GROUP BY 1)
-     SELECT (SELECT count(*) FROM t)::DOUBLE AS rows, (SELECT count(*) FILTER (WHERE by_cpt) FROM t)::DOUBLE AS rows_cpt,
-            (SELECT count(DISTINCT patient_id) FROM t)::DOUBLE AS pts, %s FROM s", dadm, tavr_codes, tavr_match, bins("d")))
-  out$tavr_orders <- rbind(
-    tibble::tibble(measure = c("TAVR order rows (by code or name)", "... matched by CPT code", "Patients with a TAVR order"),
-      value = c(.fc_small(tvp$rows), .fc_share(tvp$rows_cpt, tvp$rows), .fc_small(tvp$pts))),
-    bin_tbl(tvp, "Admissions in window with a TAVR order dated inside the stay", "Before admission")
-  )
-  out$tavr_order_status <- .fc_labels(.fc_q(con, sprintf(
-    "SELECT concat_ws(' / ', coalesce(p.procedure_status, '(no status)'), coalesce(p.procedure_category, '(no category)')) AS label,
-            count(*)::DOUBLE AS n FROM std_procedure_orders p WHERE %s GROUP BY 1", tavr_match)))
-  names(out$tavr_order_status)[2] <- "order_rows"
-  tvb <- .fc_q(con, sprintf(
-    "WITH %s, b AS (
-       SELECT b.patient_id, b.billing_service_date AS sd, b.billing_encounter_id AS enc
-       FROM std_billing b WHERE trim(b.billing_procedure_code) IN %s
-         AND b.billing_encounter_id NOT IN (SELECT encounter_id FROM d_admissions)),
-     s AS (
-       SELECT a.encounter_id, min(date_diff('day', a.t0, b.sd)) AS d
-       FROM dadm a JOIN b ON b.patient_id = a.patient_id AND b.sd BETWEEN a.t0 AND coalesce(a.discharge_date, a.t0)
-       GROUP BY 1)
-     SELECT (SELECT count(*) FROM b)::DOUBLE AS rows, %s FROM s", dadm, tavr_codes, bins("d")))
-  out$tavr_billed_elsewhere <- rbind(
-    tibble::tibble(measure = "TAVR CPT lines billed on encounters that are not admissions", value = .fc_small(tvb$rows)),
-    bin_tbl(tvb, "Admissions in window with such a line dated inside the stay", "Before admission")
   )
 
   # 22. Can medication orders time a treatment within the stay? (Steve,

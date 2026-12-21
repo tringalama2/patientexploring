@@ -59,15 +59,14 @@ pe_real_shaped_dir <- function() {
 }
 
 # A larger export for pathway B (plan M5b task 5): many CAP admissions with
-# steroid orders (T5) and aortic stenosis admissions with TAVR (the CPT-path
-# test), enough of each arm in the enrollment window.
+# steroid orders (T5), enough of each arm in the enrollment window.
 pe_t5_dir <- function() {
   if (is.null(.synth_cache$t5)) {
     d <- file.path(tempdir(), "pe data t5")
     unlink(d, recursive = TRUE)
     dir.create(d)
-    synth_generate(d, n_patients = 100000, seed = 7, profile = "light",
-      overrides = list(as_rate = 0.45, cap_rate = 0.9))
+    synth_generate(d, n_patients = 60000, seed = 7, profile = "light",
+      overrides = list(cap_rate = 0.9))
     .synth_cache$t5 <- d
   }
   .synth_cache$t5

@@ -40,44 +40,23 @@ test_that("an older or hand-made pathway B file gets default strategy settings, 
   expect_equal(f$analysis$method, "iptw_stabilized")
   s <- unclass(t5_study()); s$strategies$grace_days <- "two"
   expect_null(study_fill_defaults(s))
-  s <- unclass(t5_study()); s$strategies <- "tavr"
+  s <- unclass(t5_study()); s$strategies <- "steroids"
   expect_null(study_fill_defaults(s))
-})
-
-test_that("T5 compiles to the same SQL as last time", {
-  expect_snapshot(cat(compile_study(tavr_study(), lib_load()), sep = "\n\n"))
 })
 
 test_that("the medication T5 compiles to the same SQL as last time", {
   expect_snapshot(cat(compile_study(t5_study(), lib_load()), sep = "\n\n"))
 })
 
-test_that("the arm is set by the procedure date within the grace period, and prevalent users are dropped", {
-  r <- build_analytic(pe_t5_con(), tavr_study(), lib_load())
-  d <- r$data
-  expect_true(all(c("treated", "treated_day", "died_in_grace") %in% names(d)))
-  expect_true(all(d$treated_day[d$treated] %in% 0:2))
-  late <- !d$treated & !is.na(d$treated_day)
-  expect_gt(sum(late), 0) # treated after the grace period stays in the control arm (ITT)
-  expect_true(all(d$treated_day[late] > 2))
-  expect_gt(sum(d$treated), 50)
-  expect_gt(sum(!d$treated), 50)
-  nu <- r$flow[grepl("new user|before admission", r$flow$step, ignore.case = TRUE), ]
-  expect_equal(nrow(nu), 1L)
-  prev <- r$flow$n_units[nrow(r$flow) - 1L]
-  expect_lt(nu$n_units, prev) # some prevalent users were dropped
-  expect_equal(nu$n_units, nrow(d))
-})
-
 test_that("the outcome can't be the treatment itself (review I3)", {
   lib <- lib_load()
-  tavr_out <- names(Filter(function(v) identical(v$params$codeset, "tavr_cpt_v1") && "outcome" %in% v$roles, lib))
-  expect_gt(length(tavr_out), 0)
-  s <- tavr_study(); s$outcome$variable <- tavr_out[1]
+  lib$steroid_out <- utils::modifyList(lib$inhospital_death, list(id = "steroid_out", label = "Steroids ordered",
+    params = list(codeset = "glucocorticoid_systemic_v1")))
+  s <- t5_study(); s$outcome$variable <- "steroid_out"
   v <- study_validate(s, lib)
   expect_false(v$ok)
   expect_match(paste(v$errors, collapse = " "), "the treatment itself")
-  expect_false(tavr_out[1] %in% outcome_choices(lib, tavr_study())$id)
+  expect_false("steroid_out" %in% outcome_choices(lib, t5_study())$id)
 })
 
 # Hand-built medication orders for the medication strategy SQL (plan M5b
@@ -159,30 +138,9 @@ test_that("any matching order in the washout drops the unit, whatever its mode o
   expect_equal(r$unit_id, "u2")
 })
 
-test_that("a CPT strategy warns when every billed date sits on the admission day (focus 5)", {
-  d <- tibble::tibble(x = 1)
-  attr(d, "billing_dates") <- c(lines = 120, off_day0 = 0)
-  r <- patientexploring:::.feas_billing_dates(d)
-  expect_equal(r$check, "billing_dates")
-  expect_equal(r$status, "soft_fail")
-  expect_match(r$message, "billing dates")
-  attr(d, "billing_dates") <- c(lines = 120, off_day0 = 30)
-  expect_equal(patientexploring:::.feas_billing_dates(d)$status, "pass")
-  attr(d, "billing_dates") <- NULL # a medication strategy: no check
-  expect_null(patientexploring:::.feas_billing_dates(d))
-})
-
-test_that("the billing-date counts come with a CPT strategy's analytic data", {
-  r <- build_analytic(pe_t5_con(), tavr_study(), lib_load())
-  bd <- attr(r$data, "billing_dates")
-  expect_named(bd, c("lines", "off_day0"))
-  expect_gt(bd[["lines"]], 0)
-})
-
 test_that("the medication T5 sets arms from orders in the 1-day grace period and drops prevalent users", {
   r <- build_analytic(pe_t5_con(), t5_study(), lib_load())
   d <- r$data
-  expect_null(attr(d, "billing_dates"))
   expect_true(all(d$treated_day[d$treated] %in% 0:1))
   late <- !d$treated & !is.na(d$treated_day)
   expect_gt(sum(late), 0) # ordered after the grace period: comparison group (ITT)

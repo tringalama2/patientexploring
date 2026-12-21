@@ -71,22 +71,6 @@ feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
   do.call(rbind, unname(out))
 }
 
-# A CPT strategy needs real billing dates (plan M5b, Review Focus 5). On the
-# Fresno exports every inpatient CPT carries the admission date (check 20), so
-# billing can't say whether the procedure fell in the grace period. Soft fail
-# when the cohort's admissions have billed lines and none is off day 0. NULL
-# when there are no counts (a medication strategy or pathway A).
-.feas_billing_dates <- function(d) {
-  bd <- attr(d, "billing_dates")
-  if (is.null(bd) || !bd[["lines"]]) return(NULL)
-  bad <- bd[["off_day0"]] == 0
-  .feas_row("billing_dates", round(100 * bd[["off_day0"]] / bd[["lines"]], 1), 0,
-    if (bad) "soft_fail" else "pass",
-    if (bad) paste("Every billed procedure on these admissions is dated on the admission day, so billing dates can't",
-      "show when the treatment was given; the intervention and comparison groups may be wrong. Use a medication strategy instead.") else
-      "Billed procedure dates vary within the stay, so they can time the treatment.")
-}
-
 # Pathway B checks after weighting (plan M5 call 7; Fourati 2026 p.11):
 # no overlap is a hard fail; extreme weights, imbalance after weighting and
 # a low effective sample size are soft fails.

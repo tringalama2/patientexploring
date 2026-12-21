@@ -24,7 +24,7 @@ test_that("search is quick enough to run as the resident types", {
 test_that("the picker offers the signed-off condition sets, not the comorbidity scores", {
   x <- lib_condition_sets()
   expect_true(all(c("pe_i26_v1", "sepsis_v1", "cirrhosis_v1", "aortic_stenosis_v1") %in% x$id))
-  expect_false(any(c("elix_ahrq_v2025", "charlson_quan2005", "hfrs_gilbert2018", "tavr_cpt_v1", "insurance_benefit_plan_v1") %in% x$id))
+  expect_false(any(c("elix_ahrq_v2025", "charlson_quan2005", "hfrs_gilbert2018", "insurance_benefit_plan_v1") %in% x$id))
 })
 
 custom_pe <- function() {

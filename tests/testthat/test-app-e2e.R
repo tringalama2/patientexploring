@@ -118,7 +118,7 @@ test_that("a resident can run T5 (steroids vs none in CAP) through all nine scre
   d <- file.path(tempdir(), "pe e2e t5")
   unlink(d, recursive = TRUE)
   dir.create(d)
-  synth_generate(d, n_patients = 100000, seed = 7, profile = "light", overrides = list(as_rate = 0.45, cap_rate = 0.9))
+  synth_generate(d, n_patients = 60000, seed = 7, profile = "light", overrides = list(cap_rate = 0.9))
   e <- .e2e_start(d)
   app <- e$app
   nxt <- e$nxt

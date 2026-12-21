@@ -206,7 +206,7 @@ One JSON file per study. `study_validate()` checks it in plain R. *Why not a JSO
 }
 ```
 
-Pathway B swaps `exposure` for `strategies` (`{ "treat": "tavr_cpt", "control": "no_tavr", "grace_days": 2, "new_user_days": 365 }`) and adds `"analysis": { "estimand": "ATE", "method": "iptw_stabilized" }`. A study spec holds codes, choices, and version numbers only. It never holds a patient ID, date, or count.
+Pathway B swaps `exposure` for `strategies` (`{ "treat": "glucocorticoid_systemic_v1", "control": "none", "grace_days": 1, "new_user_days": 90 }`) and adds `"analysis": { "estimand": "ATE", "method": "iptw_stabilized" }`. A study spec holds codes, choices, and version numbers only. It never holds a patient ID, date, or count.
 
 Functions (`R/study_*.R`):
 - `study_new(pathway) -> pe_study` (an S3 list with defaults filled in)
@@ -339,7 +339,7 @@ Every exported object is aggregate. `out_bundle()` refuses any table that has a 
 | Unit | timing rules, suppression, spec validation, library validation, methods-text wording | none or tiny in-memory frames | every push (CI, all three OSs) |
 | SQL snapshot | `compile_study()` output for T1 to T3, T5 specs | none | every push (`testthat::expect_snapshot`) |
 | Integration | loader + engine + analysis on `tests/synthetic/tiny/` | tiny synthetic (committed, ~2,000 patients) | every push |
-| Planted-effect | the generator plants known associations (e.g. cirrhosis OR = 2.0 for in-hospital death in sepsis, a TAVR risk difference of −5 points). Tests assert the estimate's 95% CI covers the planted value. | medium synthetic (~50,000 patients, generated in CI) | every pull request, Linux only |
+| Planted-effect | the generator plants known associations (e.g. cirrhosis OR = 2.0 for in-hospital death in sepsis, a steroid risk difference of 0 in CAP). Tests assert the estimate's 95% CI covers the planted value. | medium synthetic (~50,000 patients, generated in CI) | every pull request, Linux only |
 | UI | `shinytest2` happy path through pathway A for T1 | tiny synthetic | every pull request, Linux only |
 | Acceptance | T1 to T3 and T5 (design §8) on medium synthetic, compared with `tests/golden/` | medium synthetic | before each release |
 | Performance | `tools/bench/` load and Table 1 timings vs. design §10 targets | full synthetic (~4 GB) | spike, then before each release, on Steve's Mac and a Windows laptop |

@@ -13,7 +13,8 @@ sim_tte <- function(n = 4000, seed = 1, split = FALSE) {
     age = age, sex = sample(c("Female", "Male"), n, TRUE), death_90d = death)
 }
 sim_study <- function() {
-  s <- tavr_study()
+  s <- t5_study()
+  s$outcome$variable <- "death_90d"
   s$covariates <- list("age", "sex")
   s
 }
@@ -84,5 +85,5 @@ test_that("an arm under 50 is a hard fail; good data passes every B check", {
 
 test_that("pathway B Table 1 groups are No treatment vs the treatment", {
   t1 <- an_table1(sim_tte(), sim_study(), lib_load())
-  expect_equal(t1$groups, c("No treatment", "Transcatheter aortic valve replacement"))
+  expect_equal(t1$groups, c("No treatment", "Systemic corticosteroids"))
 })

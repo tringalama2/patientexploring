@@ -30,7 +30,7 @@ test_that("T5 weighting moves the planted confounded risk difference toward the 
 
 test_that("a pathway B study that fails a hard check returns checks and flow but no effect", {
   s <- t5_study()
-  s$eligibility$age_min <- 89L
+  s$eligibility$age_max <- 25L # few deaths and few treated at these ages
   r <- pe_run_study(pe_t5_con(), s, lib_load())
   expect_false(pe_feasible(r$feasibility))
   expect_null(r$effect$risks)

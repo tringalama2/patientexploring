@@ -38,8 +38,11 @@ test_that("POA blank, exempt and U qualify; principal with POA = N qualifies for
                   pe_adm("E5", "P5", "2021-03-01", poa = "Y", princ = TRUE)))
   expect_equal(sort(run(con, t1_study())$data$patient_id), c("P1", "P2", "P3", "P5"))
   expect_equal(sort(run(con, t1_study(dx_position = "principal"))$data$patient_id), c("P4", "P5"))
-  DBI::dbExecute(con, "create table std_billing (patient_id varchar, billing_procedure_code varchar, billing_service_date date)")
-  b <- tavr_study(); b$eligibility$index_codeset <- "pe_i26_v1"
+  DBI::dbExecute(con, paste("create table std_medication_orders (patient_id varchar, medication_orders_encounter_id varchar,",
+    "medication_order_mode varchar, medication_pharmaceutical_class varchar, medication_generic_name varchar,",
+    "medication_route varchar, medication_order_start_date date, medication_order_discontinued_date date,",
+    "medication_order_end_date date)"))
+  b <- t5_study(); b$eligibility$index_codeset <- "pe_i26_v1"; b$eligibility$exclusions <- list()
   expect_equal(count_units(con, b, lib_load())[["units"]], 4)
   b$eligibility$dx_position <- "principal"
   expect_equal(count_units(con, b, lib_load())[["units"]], 1)

@@ -96,15 +96,6 @@
     congenital codes (Steve, 2026-12-20).
   signed_off_by: Steve
   signed_off_date: 2026-12-20
-- id: tavr_cpt_v1
-  role: strategy
-  title: Transcatheter aortic valve replacement (CPT 33361 to 33366)
-  kind: codes
-  file: tavr_cpt_v1.csv
-  version: 1
-  source_citation: "AMA CPT 2025, codes 33361-33366 (transcatheter aortic valve replacement, by access)"
-  signed_off_by: Steve
-  signed_off_date: 2026-12-20
 - id: sepsis_v1
   role: condition
   title: Sepsis, explicit codes (ICD-10-CM A40, A41, R65.2 and organism-specific sepsis)

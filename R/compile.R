@@ -20,29 +20,20 @@
   ), set)
 }
 
-# The new-user and arm SQL for a pathway B strategy, by the treatment code
-# set's kind: billed CPT (`codes`) or medication orders (`medication`).
+# The new-user and arm SQL for a pathway B strategy. Strategies are medication
+# sets only: Fresno billing dates are all the admission day, so a billed
+# procedure can't be timed (checks 19-20; TAVR removed, Steve 2026-12-21).
 .strategy_sql <- function(strat) {
   cs <- lib_codesets()
-  kind <- cs$kind[match(strat$treat, cs$id)]
+  if (!identical(cs$kind[match(strat$treat, cs$id)], "medication")) stop("not a medication strategy set: ", strat$treat)
   set <- .cs_table(strat$treat)
-  if (identical(kind, "medication")) {
-    m <- .med_match(set)
-    list(
-      new_user = .fill(.pe_sql("new_user_med", "study"), list(
-        treat_set = set, med_match = m, new_user_days = as.integer(strat$new_user_days))),
-      var_strategy = .fill(.pe_sql("strategy_med", "study"), list(
-        treat_set = set, med_match = m, grace_days = as.integer(strat$grace_days)))
-    )
-  } else {
-    match_b <- .cs_match("upper(trim(b.billing_procedure_code))")
-    list(
-      new_user = .fill(.pe_sql("new_user", "study"), list(
-        treat_set = set, match_b = match_b, new_user_days = as.integer(strat$new_user_days))),
-      var_strategy = .fill(.pe_sql("strategy", "study"), list(
-        treat_set = set, match_b = match_b, grace_days = as.integer(strat$grace_days)))
-    )
-  }
+  m <- .med_match(set)
+  list(
+    new_user = .fill(.pe_sql("new_user_med", "study"), list(
+      treat_set = set, med_match = m, new_user_days = as.integer(strat$new_user_days))),
+    var_strategy = .fill(.pe_sql("strategy_med", "study"), list(
+      treat_set = set, med_match = m, grace_days = as.integer(strat$grace_days)))
+  )
 }
 
 # Join condition between a registered code set (alias c) and a code column.
@@ -127,7 +118,6 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   index_only <- identical(study$unit, "index_admission")
   tte <- identical(study$pathway, "tte")
   strat <- study$strategies
-  match_b <- .cs_match("upper(trim(b.billing_procedure_code))")
 
   out <- c(
     cand = .fill(.pe_sql("cand", "study"), list(
@@ -177,8 +167,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       measure = .param_ok(p$measure, "^[A-Z_]+$"), weight = .param_ok(p$weight, "^[a-z][a-z0-9_]*$"),
       elix_measures = .cs_table(PE_COMORB_CODESETS[["elix_measures"]]),
       charlson_weights = .cs_table(PE_COMORB_CODESETS[["charlson_weights"]]),
-      match_x = .cs_match("x.icd10_norm"), match_d = .cs_match("d.icd10_norm"),
-      match_b = match_b
+      match_x = .cs_match("x.icd10_norm"), match_d = .cs_match("d.icd10_norm")
     ))
     out[[paste0("var_", id)]] <- sprintf("create or replace temp table s_var_%s as\n%s", id, body)
   }

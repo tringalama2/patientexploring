@@ -76,7 +76,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
 .analyse_tte <- function(b, study, lib, drop_grace_deaths = FALSE) {
   d <- b$data
   if (drop_grace_deaths) d <- d[!(d$died_in_grace %in% TRUE), , drop = FALSE]
-  feas <- rbind(feas_check(d, study, lib), .feas_billing_dates(b$data))
+  feas <- feas_check(d, study, lib)
   fit <- NULL
   if (pe_feasible(feas)) {
     fit <- tryCatch(an_iptw(d, study, lib), error = function(e) NULL)
@@ -84,7 +84,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
       rbind(feas, .feas_row("weights", 0, 1, "hard_fail",
         "The chance of treatment could not be estimated from these covariates; try fewer or different ones."))
     } else {
-      rbind(feas_check(d, study, lib, iptw = fit), .feas_billing_dates(b$data))
+      feas_check(d, study, lib, iptw = fit)
     }
   }
   used <- if (!is.null(fit)) fit$data else an_prepare(d, study, lib)$df

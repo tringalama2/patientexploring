@@ -104,7 +104,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     if (is.null(st$treat)) {
       err <- c(err, "Choose the treatment to compare against no treatment.")
     } else if (!st$treat %in% cs$id[cs$role == "strategy"]) {
-      err <- c(err, "That code set can't define a treatment; choose a procedure set from the list.")
+      err <- c(err, "That code set can't define a treatment; choose a medication from the list.")
     } else {
       used_sets <- c(used_sets, st$treat)
     }

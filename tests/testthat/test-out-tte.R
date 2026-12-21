@@ -13,9 +13,8 @@ test_that("pathway B methods use conditional causal wording and name the design 
   expect_match(txt, "died within the grace period")
   expect_match(txt, "glucocorticoid_systemic_v1")
   expect_false(grepl("\\{\\{", txt))
-  cpt <- out_methods(tavr_study(), lib_load())
-  expect_match(cpt, "billed procedure codes in the tavr_cpt_v1, version 1 code set")
-  expect_match(cpt, "within 2 days of admission")
+  s2 <- t5_study(); s2$strategies$grace_days <- 2L
+  expect_match(out_methods(s2, lib_load()), "within 2 days of admission")
 })
 
 test_that("the protocol table has the seven target trial components", {
@@ -27,9 +26,6 @@ test_that("the protocol table has the seven target trial components", {
   expect_match(p$Emulation[1], "no systemic corticosteroids order running in the 90 days")
   expect_match(p$`Target trial`[2], "within 1 day of admission")
   expect_match(p$`Target trial`[4], "30 days")
-  q <- out_protocol_table(tavr_study(), lib_load())
-  expect_match(q$Emulation[2], "billed procedure codes")
-  expect_match(q$Emulation[1], "no billed")
 })
 
 test_that("the effect table shows risks first, then RD and RR", {

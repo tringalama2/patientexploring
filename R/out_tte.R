@@ -22,7 +22,6 @@ out_protocol_table <- function(study, lib) {
   nu <- as.integer(st$new_user_days)
   idx <- cs$title[cs$id == e$index_codeset]
   treat <- .strategy_label(study)
-  med <- .strategy_is_med(study)
   ov <- lib[[study$outcome$variable]]
   covs <- vapply(as.character(unlist(study$covariates)), function(v) .text_label(lib[[v]]$label), "")
   rule <- if (identical(e$dx_position, "principal")) "as the principal diagnosis, not marked as arising during the stay (POA = N)" else
@@ -42,12 +41,8 @@ out_protocol_table <- function(study, lib) {
     ),
     Emulation = c(
       sprintf("Each patient's first admission in the study window with a code %s, from the PEDB export; new users only (%s in the %d days before admission).",
-        rule, if (med) sprintf("no %s order running", tolower(treat)) else sprintf("no billed %s", tolower(treat)), nu),
-      if (med) {
-        sprintf("Same, from inpatient medication orders for the admission (orders, not administrations), by start date. An order starting after day %d counts as no treatment.", g)
-      } else {
-        sprintf("Same, from billed procedure codes and their service dates. Treatment after day %d counts as no treatment.", g)
-      },
+        rule, sprintf("no %s order running", tolower(treat)), nu),
+      sprintf("Same, from inpatient medication orders for the admission (orders, not administrations), by start date. An order starting after day %d counts as no treatment.", g),
       sprintf("Assumed random given %s (no unmeasured confounding), handled with inverse probability of treatment weights.",
         if (length(covs)) .fmt_list(covs) else "no measured characteristics"),
       sprintf("Same. Eligibility, assignment (within the %d-day grace period) and the start of follow-up are aligned at admission.", g),

@@ -10,7 +10,7 @@ mod_question_ui <- function(id) {
     shiny::radioButtons(ns("pathway"), "What kind of question is it?",
       choiceNames = list(
         shiny::HTML("<b>How does a characteristic relate to an outcome?</b> For example: is cirrhosis associated with death in sepsis, or how did PE mortality change by year?"),
-        shiny::HTML("<b>Does choosing treatment X over no treatment change outcomes?</b> For example: TAVR vs. no TAVR in aortic stenosis admissions (target trial emulation).")
+        shiny::HTML("<b>Does choosing treatment X over no treatment change outcomes?</b> For example: steroids vs. no steroids in pneumonia admissions (target trial emulation).")
       ),
       choiceValues = list("association", "tte"), selected = "association", width = "100%"),
     shiny::div(class = "alert alert-light mt-3 small", help_text("question.helper"))

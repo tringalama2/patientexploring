@@ -1,5 +1,5 @@
 {
-  "generator_version": 5,
+  "generator_version": 6,
   "seed": 42,
   "n_patients": 2000,
   "profile": "light",

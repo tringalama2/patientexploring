@@ -51,8 +51,6 @@ mod_exposure_ui <- function(id) {
 strategy_choices <- function(study) {
   cs <- .codesets_for(study)
   cs <- cs[cs$role == "strategy", ]
-  # Medication sets first: on Fresno exports billing can't time a procedure (plan M5b).
-  cs <- cs[order(cs$kind != "medication"), ]
   stats::setNames(cs$id, cs$title)
 }
 
