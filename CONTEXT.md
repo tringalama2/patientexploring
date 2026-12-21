@@ -106,6 +106,30 @@ _Avoid_: exposure, treatment group
 **Arm**:
 The group of study admissions assigned to one treatment strategy.
 
+### Windows and periods
+
+**Enrollment window**:
+The dates a study admission's time zero may fall in: from June 1, 2020 to the data end minus the outcome's follow-up period. It depends on the outcome chosen, and the app shows the study's actual window.
+_Avoid_: data window, study period
+
+**Data end**:
+The last date the Fresno export covers (May 31, 2025). The export holds history from well before the enrollment window.
+_Avoid_: data window
+
+**Lookback**:
+The 365 days before time zero in which baseline is measured.
+_Avoid_: using it for the washout
+
+**Washout**:
+In a treatment-decision question, the 365 days before time zero in which a study admission must show no use of either treatment strategy (the new-user rule).
+_Avoid_: new-user lookback
+
+**Grace period**:
+The days after time zero (default 0 to 2) in which a treatment strategy must start.
+
+**Follow-up period**:
+From time zero to the outcome's horizon (e.g., 30 or 90 days), or to discharge for in-hospital outcomes.
+
 ### Studies
 
 **Study**:

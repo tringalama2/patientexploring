@@ -8,10 +8,11 @@ Guidance for AI coding agents (and humans) working in this repository.
 basic research questions (Table 1 + regression, framed with target trial emulation)
 from PatientExploreR (PEDB) CSV exports. Read these before changing anything:
 
-1. `docs/superpowers/specs/2026-12-16-patientexploring-design.md` (what and why)
-2. `docs/superpowers/specs/2026-12-16-patientexploring-dev-spec.md` (how)
-3. `docs/dev-environment.md` (machines, CI, packaging)
-4. `docs/superpowers/plans/2026-12-20-v1-m4-screens.md` (current work; earlier plans sit beside it)
+1. `CONTEXT.md` (the glossary: use its terms in code, screen text and docs)
+2. `docs/superpowers/specs/2026-12-16-patientexploring-design.md` (what and why)
+3. `docs/superpowers/specs/2026-12-16-patientexploring-dev-spec.md` (how)
+4. `docs/dev-environment.md` (machines, CI, packaging)
+5. `docs/superpowers/plans/2026-12-20-v1-m4-screens.md` (current work; earlier plans sit beside it)
 
 ## PHI rules (non-negotiable)
 
