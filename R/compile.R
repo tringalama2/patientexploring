@@ -5,6 +5,46 @@
   if (!.lib_id_ok(id)) stop("bad code set id: ", id)
   paste0("codeset_", id)
 }
+# Where-clause for medication orders (alias m) that match a medication code
+# set (plan M5b): a class or generic-name row, and a route row when the set has
+# any; labels trimmed and upper-cased; a start date; not cancelled (discontinued
+# before its start date).
+.med_match <- function(set) {
+  sprintf(paste0(
+    "m.medication_order_start_date is not null\n",
+    "    and (m.medication_order_discontinued_date is null or m.medication_order_discontinued_date >= m.medication_order_start_date)\n",
+    "    and exists (select 1 from %1$s c where (c.field = 'pharm_class' and c.value = upper(trim(m.medication_pharmaceutical_class)))\n",
+    "      or (c.field = 'generic_name' and c.value = upper(trim(m.medication_generic_name))))\n",
+    "    and (not exists (select 1 from %1$s c where c.field = 'route')\n",
+    "      or exists (select 1 from %1$s c where c.field = 'route' and c.value = upper(trim(m.medication_route))))"
+  ), set)
+}
+
+# The new-user and arm SQL for a pathway B strategy, by the treatment code
+# set's kind: billed CPT (`codes`) or medication orders (`medication`).
+.strategy_sql <- function(strat) {
+  cs <- lib_codesets()
+  kind <- cs$kind[match(strat$treat, cs$id)]
+  set <- .cs_table(strat$treat)
+  if (identical(kind, "medication")) {
+    m <- .med_match(set)
+    list(
+      new_user = .fill(.pe_sql("new_user_med", "study"), list(
+        treat_set = set, med_match = m, new_user_days = as.integer(strat$new_user_days))),
+      var_strategy = .fill(.pe_sql("strategy_med", "study"), list(
+        treat_set = set, med_match = m, grace_days = as.integer(strat$grace_days)))
+    )
+  } else {
+    match_b <- .cs_match("upper(trim(b.billing_procedure_code))")
+    list(
+      new_user = .fill(.pe_sql("new_user", "study"), list(
+        treat_set = set, match_b = match_b, new_user_days = as.integer(strat$new_user_days))),
+      var_strategy = .fill(.pe_sql("strategy", "study"), list(
+        treat_set = set, match_b = match_b, grace_days = as.integer(strat$grace_days)))
+    )
+  }
+}
+
 # Join condition between a registered code set (alias c) and a code column.
 .cs_match <- function(col) {
   sprintf("((c.match = 'prefix' and starts_with(%s, c.code)) or (c.match = 'exact' and %s = c.code))", col, col)
@@ -104,9 +144,8 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   if (tte) {
     # Pathway B: new users only (dev spec 4.5), counted as flow step 8.
     out[["units_all"]] <- "create or replace temp table s_units_all as select * from s_units"
-    out[["new_user"]] <- .fill(.pe_sql("new_user", "study"), list(
-      treat_set = .cs_table(strat$treat), match_b = match_b, new_user_days = as.integer(strat$new_user_days)
-    ))
+    strat_sql <- .strategy_sql(strat)
+    out[["new_user"]] <- strat_sql[["new_user"]]
   }
   out[["flow"]] <- .fill(.pe_sql("flow", "study"), list(
     type_label = if (isTRUE(e$include_observation)) "Admission or observation stay" else "Inpatient admission",
@@ -145,9 +184,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   }
 
   if (tte) {
-    out[["var_strategy"]] <- .fill(.pe_sql("strategy", "study"), list(
-      treat_set = .cs_table(strat$treat), match_b = match_b, grace_days = as.integer(strat$grace_days)
-    ))
+    out[["var_strategy"]] <- strat_sql[["var_strategy"]]
   }
   cols <- vapply(ids, function(id) sprintf('v_%s.value as "%s"', id, id), "")
   joins <- vapply(ids, function(id) sprintf("left join s_var_%s v_%s using (unit_id)", id, id), "")
