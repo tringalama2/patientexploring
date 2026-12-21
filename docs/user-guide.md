@@ -1,0 +1,200 @@
+# PatientExploring user guide
+
+**Status:** first draft (2026-12-21). Written for investigators with no coding experience. Words in **bold** on first use are defined in the glossary, `CONTEXT.md`.
+
+PatientExploring turns a PatientExploreR (PEDB) download into a study of hospital admissions. You answer one question per screen. At the end you get a flow diagram, a Table 1, a regression (or, for a treatment question, weighted risks), a methods paragraph, and a Word export ready for an abstract. The app runs on your own laptop and never sends data anywhere.
+
+## Contents
+
+1. [Before you start: the download is your pool](#1-before-you-start-the-download-is-your-pool)
+2. [Pick your question type](#2-pick-your-question-type)
+3. [The screens at a glance](#3-the-screens-at-a-glance)
+4. [Study ideas](#4-study-ideas)
+5. [Worked examples](#5-worked-examples)
+6. [Things that trip people up](#6-things-that-trip-people-up)
+
+---
+
+## 1. Before you start: the download is your pool
+
+The app can only study patients who are in your download. Think of the download as the **pool**, and the app's screens as the way you carve the pool into P, I and C:
+
+| PICO | Where it comes from |
+|---|---|
+| Pool | Your PatientExploreR download: everyone who ever had the code you searched for, with their full history |
+| **P** (population) | Screen 2 narrows the pool to the admissions that qualify (diagnosis, age, admission type, exclusions) |
+| **I** (exposure or intervention) | Screen 4: the characteristic or treatment you are interested in |
+| **C** (comparison group) | Everyone else in P. You never pick it; it is what is left |
+| **O** (outcome) | Screen 5 |
+
+**The one rule that matters most:** your download must include the comparison patients, not just the exposed ones. If you want myxedema coma compared with other hypothyroidism, download *all* hypothyroidism. If you download only myxedema coma, there is no one left to compare with.
+
+How to download:
+
+- In PatientExploreR, build the cohort by ICD-10 code (and age if you like). Make the codes **broad enough to cover P, I and C**; you narrow it in the app.
+- Choose the Fresno data source. The app keeps Fresno rows only, and its dates run from June 1, 2020 to May 31, 2025 (the **data end**).
+- Export every table PatientExploreR offers for the cohort. The app reads patients, encounters, diagnoses, billing, coverage, medication orders, labs, vitals, procedure orders and race. It recognises each file by its columns, so file names don't matter, and split files (e.g. `diagnoses1of2.csv`) are fine.
+- Put all the CSVs in one folder on your laptop, outside any shared drive. That folder is what you choose on screen 0.
+
+## 2. Pick your question type
+
+Ask: **could a clinician decide to give this?**
+
+- **No** (a diagnosis, age, sex, race, insurance, frailty, the year): it is an **association question**. "Is cirrhosis associated with death in sepsis?" Trends over time are association questions too, with admission year as the exposure.
+- **Yes** (a drug, a procedure), and you want to know what would happen if patients got it versus not: it is a **treatment-decision question (target trial emulation)**. "Does giving steroids in the first day of a pneumonia admission change 30-day death?" The app then sets up a target trial: new users only, a short grace period to start treatment, intention to treat, and inverse probability weighting.
+
+If you are unsure, start with an association question. It is simpler to read and harder to over-interpret.
+
+## 3. The screens at a glance
+
+| # | Screen | What you choose | Tip |
+|---|---|---|---|
+| 0 | Load data | The folder with your CSVs, or a saved study file | The first load takes a few minutes; after that it opens in seconds |
+| 1 | Question type | Title; association or treatment decision | See section 2 |
+| 2 | Who is in the study | **Qualifying diagnosis** (a signed-off code set or your own **custom code set**), the **diagnosis rule**, observation stays, age range, exclusions, first or every admission | Watch the live admission count. The other diagnosis rule runs automatically as a sensitivity analysis |
+| 3 | Time zero | Nothing to choose: **time zero** is the admission date | Eligibility, exposure and the start of follow-up all line up here, which avoids immortal time bias |
+| 4 | Exposure or intervention | Association: one library variable. Treatment decision: the **treatment strategy**, **grace period** and **washout** | The exposure must be known at admission |
+| 5 | Outcome | In-hospital death, LOS, death at 30 or 90 days, 30-day readmission, a procedure during the stay | Outcomes with follow-up shrink the **enrollment window** (see section 6) |
+| 6 | Covariates | What the model adjusts for | Suggested ones are ticked. Fewer is often better: about 10 outcome events per covariate |
+| 7 | Check and run | Review, then **Run the analysis** | The app blocks the regression if there are fewer than 10 outcome events or under 50 patients in a group |
+| 8 | Results | Look, then **Export results** | The export shows counts of 1 to 10 as "<11" unless you tick the box |
+
+Save your study (screen 0) whenever you like. A **study file** holds your choices, never patient data, so you can email it to a co-investigator who has their own download.
+
+**Comparison groups the app picks for you.** For a Yes/No exposure, the comparison group is "No". For admission year, it is the earliest year. For other categories (race, insurance), it is the largest group. For a continuous exposure like age, the result is "per 10 years" (or per unit).
+
+## 4. Study ideas
+
+These are the kinds of questions the app handles well, modelled on National Inpatient Sample (NIS) papers.
+
+**Association questions (works today)**
+
+- *Trends:* how did admissions, in-hospital death or LOS for a condition change by year? (Exposure: admission year.)
+- *Disparities:* does a procedure or outcome differ by insurance, race, ethnicity or sex? (Exposure: one of those.)
+- *A comorbidity and an outcome:* does cirrhosis, diabetes, heart failure or frailty change death, LOS or readmission in a condition? (Exposure: an Elixhauser condition, the Charlson index or the Hospital Frailty Risk Score.)
+- *Age:* how does risk change per 10 years of age? (Exposure: age.)
+
+**Treatment-decision questions (being built)**
+
+- A drug started in the first day or two of an admission versus not starting it: steroids in pneumonia, for example. On Fresno data the treatment must be a **medication order**, because billed procedure dates are all stamped on the admission day.
+
+**Not yet**
+
+- An exposure, covariate or outcome made from your own ICD-10 codes (today custom code sets work only for who is in the study and exclusions). Planned next (plan M6).
+- Two active treatments compared with each other (IV vs. oral), or eligibility defined by a lab value. Being planned.
+- Anything by season, month or weekday. PEDB dates are shifted, so these can never be studied.
+
+## 5. Worked examples
+
+Each example lists what to download and what to pick on each screen. Screens not listed keep their defaults. Examples 1 to 5 run in the app today; 6 to 8 say what is still missing.
+
+### Example 1: Trends in pulmonary embolism mortality
+
+*Question:* did in-hospital death among adults admitted with PE change from year to year?
+
+- **Download:** everyone with ICD-10 I26.
+- **Screen 1:** association.
+- **Screen 2:** qualifying diagnosis *Pulmonary embolism (I26)*; present on admission; age 18 and over; first admission only.
+- **Screen 4:** exposure *Admission year*.
+- **Screen 5:** *In-hospital death*.
+- **Screen 6:** age, sex, race, insurance.
+- **Read it as:** odds ratios for each year against the earliest year. Table 1 by year doubles as the trend in admission counts.
+- **Watch for:** shifted dates can move an admission into the neighbouring year, so read year-to-year swings with care and trust the overall direction more.
+
+### Example 2: Disparities in TAVR use
+
+*Question:* among adults admitted with aortic stenosis, does the chance of getting TAVR differ by insurance?
+
+- **Download:** everyone with aortic stenosis (I35.0, I35.2, I06.0, I06.2, Q23.0).
+- **Screen 1:** association.
+- **Screen 2:** *Aortic stenosis*; present on admission; age 18 and over; first admission only.
+- **Screen 4:** *Insurance*.
+- **Screen 5:** *TAVR during the stay*.
+- **Screen 6:** age, sex, race, number of Elixhauser comorbidities.
+- **Read it as:** odds of TAVR in each insurance group against the largest group.
+- **Watch for:** TAVR comes from billed CPT codes. "HMO" mixes Medi-Cal managed care and commercial plans (the caveat shows on screen 4).
+
+### Example 3: Cirrhosis and death in sepsis
+
+*Question:* among adults admitted with sepsis, is cirrhosis associated with in-hospital death?
+
+- **Download:** everyone with sepsis codes (A40, A41, R65.2 and organism-specific sepsis). Cirrhosis patients and those without it are both in there.
+- **Screen 1:** association.
+- **Screen 2:** *Sepsis, explicit codes*; present on admission; age 18 and over; first admission only.
+- **Screen 4:** *Cirrhosis* (from the admission or the year before).
+- **Screen 5:** *In-hospital death*.
+- **Screen 6:** age, sex, Hospital Frailty Risk Score.
+- **Read it as:** odds ratio for cirrhosis vs. no cirrhosis, adjusted.
+- **Try next:** swap the exposure to *Hospital Frailty Risk Score group* for a frailty question on the same cohort.
+
+### Example 4: Race and death in coccidioidomycosis admissions (your own code set)
+
+*Question:* among adults admitted with cocci, does in-hospital death differ by race? This is close to the cohort the app was checked against the cocci-cohort study with (test T4).
+
+- **Download:** everyone with B38.
+- **Screen 1:** association.
+- **Screen 2:** open **Make a custom code set**, search "B38", add *B38 (and all its subcodes)*, save it, and choose it as the qualifying diagnosis; present on admission; age 18 and over; first admission only.
+- **Screen 4:** *Race*.
+- **Screen 5:** *In-hospital death*.
+- **Screen 6:** age, sex, Charlson comorbidity index.
+- **Read it as:** odds of death in each race group against the largest group.
+- **Watch for:** the methods paragraph lists your codes and labels the set as yours, not signed off. If a race group has under 50 patients, the app stops at screen 7; combining groups isn't possible yet, so try a broader question or describe the cohort with Table 1 alone.
+
+### Example 5: Heart failure and death in hypertrophic cardiomyopathy (NIS-style, Ismail 2024)
+
+Based on Ismail et al., *Curr Probl Cardiol* 2024;49:102665 ([doi](https://doi.org/10.1016/j.cpcardiol.2024.102665)): among HCM admissions, is heart failure associated with in-hospital death?
+
+- **Download:** everyone with HCM (I42.1, I42.2). Heart failure is decided in the app, so don't add it to the download.
+- **Screen 1:** association.
+- **Screen 2:** custom code set with I42.1 and I42.2; present on admission; age 18 and over; **every qualifying admission** (NIS counts admissions, not patients; the app then corrects the confidence intervals for patients with several stays).
+- **Screen 4:** *Heart failure* (Elixhauser).
+- **Screen 5:** *In-hospital death*.
+- **Screen 6:** age, sex, race, insurance, and either the Charlson index or a few Elixhauser conditions.
+- **Read it as:** odds of death with vs. without heart failure.
+- **Not yet like the paper:** no non-elective admission filter; no flags for atrial fibrillation, prior MI, hyperlipidemia or smoking (the AHRQ Elixhauser set has none of these); no age or Charlson groups. All are in plan M6. The paper's own covariates were measured on the NIS record; here they come from the admission plus the year before.
+
+### Example 6: Myxedema coma vs. other hypothyroidism (NIS-style, Chen 2024)
+
+Based on Chen et al., *Thyroid* 2024;34(4):419-28 ([doi](https://doi.org/10.1089/thy.2023.0559)): among admissions for hypothyroidism, how do death and LOS compare for myxedema coma?
+
+- **Download:** **all** hypothyroidism (E03 and E89.0), not just myxedema coma (E03.5). The other hypothyroidism admissions are your comparison group.
+- **Screen 1:** association.
+- **Screen 2:** custom code set E03 (all subcodes) and E89.0; **principal diagnosis**; age 18 and over; first admission only.
+- **Screen 4:** a custom exposure *Myxedema coma* (E03.5 as the principal diagnosis). **Not possible yet:** an exposure must be a library variable today, and the library's *Hypothyroidism* flag covers every patient in P, which leaves no comparison group. Plan M6 adds a code set builder on screen 4.
+- **Screen 5:** *In-hospital death* (then rerun with *Length of stay*).
+- **Screen 6:** age, sex, race, insurance, Charlson index.
+- **Watch for:** when the exposure overlaps the qualifying diagnosis, the app will show P, I and C counts live and warn if C is empty.
+
+### Example 7: Steroids in community-acquired pneumonia (treatment decision, STEP trial)
+
+Emulates the STEP trial (Blum et al., *Lancet* 2015;385:1511-8, [doi](https://doi.org/10.1016/S0140-6736(14)62447-8)): in adults admitted with CAP, does starting systemic steroids within a day of admission change death at 30 days? This is the app's own test study. It is in review (PR 21), and its code sets are DRAFT until signed off.
+
+- **Download:** everyone with pneumonia codes (J12 to J18) and COVID-19 (U07.1), so the app can recognise and leave out COVID.
+- **Screen 1:** treatment decision.
+- **Screen 2:** *Community-acquired pneumonia*; present on admission; age 18 and over; exclusion *COVID-19*. Each patient's first qualifying admission is used automatically.
+- **Screen 4:** treatment *Systemic corticosteroids*; grace period **1 day** (STEP randomised within 24 hours); washout **90 days** (365 would drop anyone with one past steroid burst).
+- **Screen 5:** *Death within 30 days*.
+- **Screen 6:** keep the suggested covariates; they feed the treatment model behind the weights.
+- **Read it as:** weighted risk of death in each group first, then the risk difference and risk ratio. Check the balance table: every standardized difference should be under 0.10 after weighting.
+- **Watch for:** the data hold orders, not doses given. Patients who start steroids after day 1 stay in the comparison group (intention to treat), just as in a trial. The STEP trial did not have mortality as its primary endpoint, so treat this as a method example, not a finding.
+
+### Example 8: IV vs. oral iron in heart failure with iron deficiency (planned)
+
+*Question:* in adults admitted with heart failure who have iron deficiency but not anemia, does IV iron compared with oral iron change 30-day readmission?
+
+- **Download:** everyone with heart failure (I50).
+- **Screen 2:** heart failure qualifying diagnosis; exclude anemia; include iron deficiency (by ICD-10 today, by ferritin and transferrin saturation later).
+- **Screen 4:** IV iron vs. oral iron.
+- **Screen 5:** *Readmission within 30 days of discharge*.
+- **Not possible yet:** the app compares one treatment with *no* treatment, so two active treatments need new work, and lab-based eligibility is not built. Both are being planned as the next treatment-decision test.
+
+## 6. Things that trip people up
+
+- **Season, month and weekday don't exist here.** Each patient's dates are shifted back by up to a year. Intervals within a patient (LOS, days to readmission) are exact; calendar position is not. Admission year can be off by one.
+- **Present on admission.** A diagnosis counts as present on admission unless its flag says it arose during the stay ("No"). Blank, exempt and unknown count as present.
+- **Outcomes with follow-up shorten the enrollment window.** For death at 30 days, admissions must start at least 30 days before the data end so everyone can be followed. Screen 2 shows the study's actual window.
+- **Deaths and readmissions are CHS only.** Deaths after discharge outside CHS Epic, and readmissions to other hospitals, are missed.
+- **Too few events.** The app wants at least 10 outcome events and 50 patients in each exposure group, and about 10 events per covariate. If it blocks you, broaden the cohort or drop covariates. Table 1 and the flow diagram are still produced.
+- **The sensitivity analysis.** The app reruns everything with the other diagnosis rule. If the two answers agree, your finding is sturdier.
+- **Small numbers in exports.** Counts of 1 to 10 show as "<11" in exported files. Keep it that way for anything you share.
+- **Treatment questions use orders.** A medication order counts as treatment; the methods paragraph says "ordered", not "received".
