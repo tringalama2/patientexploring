@@ -175,18 +175,28 @@ app_server <- function(data_dir = NULL) {
   }
 }
 
-#' Open the PatientExploring app
-#' @param data_dir optional data folder to open straight away
-#' @param launch.browser passed to [shiny::runApp()]
+#' The PatientExploring app as a Shiny app object
+#'
+#' Used by `inst/app/app.R` (the packaged desktop app and the end-to-end
+#' test). Starts the background worker the load runs in, and stops it with
+#' the app.
+#' @param data_dir optional data folder to preselect
 #' @export
-pe_app <- function(data_dir = NULL, launch.browser = TRUE) {
-  old <- options(.app_options())
-  on.exit(options(old), add = TRUE)
+pe_app_object <- function(data_dir = NULL) {
+  options(.app_options())
+  if (!is.null(data_dir) && !nzchar(data_dir)) data_dir <- NULL
   if (!mirai::daemons_set()) {
     .app_share_libpaths()
     mirai::daemons(1)
-    on.exit(mirai::daemons(0), add = TRUE)
+    shiny::onStop(function() mirai::daemons(0))
   }
-  app <- shiny::shinyApp(app_ui(), app_server(data_dir))
-  shiny::runApp(app, host = "127.0.0.1", launch.browser = launch.browser)
+  shiny::shinyApp(app_ui(), app_server(data_dir))
+}
+
+#' Open the PatientExploring app
+#' @param data_dir optional data folder to preselect
+#' @param launch.browser passed to [shiny::runApp()]
+#' @export
+pe_app <- function(data_dir = NULL, launch.browser = TRUE) {
+  shiny::runApp(pe_app_object(data_dir), host = "127.0.0.1", launch.browser = launch.browser)
 }

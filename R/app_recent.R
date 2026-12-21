@@ -2,7 +2,8 @@
 # in the user's config folder (dev spec 9). No patient data, no study content.
 
 .app_config_dir <- function() {
-  getOption("patientexploring.config_dir", tools::R_user_dir("patientexploring", "config"))
+  d <- Sys.getenv("PE_CONFIG_DIR")
+  getOption("patientexploring.config_dir", if (nzchar(d)) d else tools::R_user_dir("patientexploring", "config"))
 }
 
 #' Recently opened data folders, newest first

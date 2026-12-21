@@ -1,4 +1,5 @@
-# Spike Task 6: package the spike app as a desktop app with shinyelectron,
+# Package the app as a desktop app with shinyelectron (spike Task 6, then v1
+# milestone 4),
 # "bundled" runtime strategy (dev-environment 3.1, Option A).
 #
 # Why "bundled": it ships a portable R inside the app, so residents need no R
@@ -10,7 +11,7 @@
 #   Rscript tools/package/build_electron.R [--out dist] [--platform mac|win] [--arch arm64|x64]
 #
 # What it does:
-#   1. stages the app (spike/app.R, cohort.R, table1.R) in <out>/app-src/,
+#   1. stages the app (inst/app/app.R) in <out>/app-src/,
 #      because shinyelectron copies everything in the app folder into the app;
 #   2. writes _shinyelectron.yml there: bundled strategy, the app's CRAN
 #      packages, and this repo as a local package (installed from source into
@@ -31,27 +32,28 @@ platform <- get_arg("--platform", NULL)
 arch <- get_arg("--arch", NULL)
 
 root <- normalizePath(".", winslash = "/")
-stopifnot(file.exists(file.path(root, "DESCRIPTION")), file.exists(file.path(root, "spike", "app.R")))
+stopifnot(file.exists(file.path(root, "DESCRIPTION")), file.exists(file.path(root, "inst", "app", "app.R")))
 version <- read.dcf(file.path(root, "DESCRIPTION"), fields = "Version")[1, 1]
 
 app_src <- file.path(out, "app-src")
 unlink(app_src, recursive = TRUE)
 dir.create(app_src, recursive = TRUE)
-file.copy(file.path(root, "spike", c("app.R", "cohort.R", "table1.R")), app_src)
+file.copy(file.path(root, "inst", "app", "app.R"), app_src)
 
 # Packages the app needs at run time (besides patientexploring itself).
 # Listed explicitly (auto_detect off) so the bundle holds exactly these.
-pkgs <- c(
-  "shiny", "bslib", "shinyFiles", "mirai", "gtsummary", "gt", "cardx", "smd",
-  "jsonlite", "DBI", "duckdb", "glue", "tibble"
-)
+# Every Imports package of patientexploring, so the bundled library can load it.
+imports <- read.dcf(file.path(root, "DESCRIPTION"), fields = "Imports")[1, 1]
+imports <- trimws(sub("\\(.*", "", strsplit(imports, ",")[[1]]))
+base_pkgs <- rownames(installed.packages(priority = "base"))
+pkgs <- setdiff(imports[nzchar(imports)], base_pkgs)
 
 yml <- c(
   "app:",
   '  name: "PatientExploring"',
   '  slug: "patientexploring"',
   sprintf('  version: "%s"', sub("\\.9000$", "", version)),
-  '  description: "Local, no-code research questions from PatientExploreR exports (platform spike)"',
+  '  description: "Local, no-code research questions from PatientExploreR exports "',
   "build:",
   '  runtime_strategy: "bundled"',
   "dependencies:",

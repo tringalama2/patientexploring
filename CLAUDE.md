@@ -11,7 +11,7 @@ from PatientExploreR (PEDB) CSV exports. Read these before changing anything:
 1. `docs/superpowers/specs/2026-12-16-patientexploring-design.md` (what and why)
 2. `docs/superpowers/specs/2026-12-16-patientexploring-dev-spec.md` (how)
 3. `docs/dev-environment.md` (machines, CI, packaging)
-4. `docs/superpowers/plans/2026-12-16-platform-spike.md` (current work)
+4. `docs/superpowers/plans/2026-12-20-v1-m4-screens.md` (current work; earlier plans sit beside it)
 
 ## PHI rules (non-negotiable)
 
@@ -38,7 +38,8 @@ inst/dictionary/  pedb_v1_columns.csv (table, column, type), pedb_excluded_colum
 inst/sql/load/    SQL templates used by the loader
 tests/testthat/   tests; tests/synthetic/tiny/ = committed synthetic PEDB export
 tools/            data guard, pre-commit hook, synthetic generator, bench, validate, packaging
-spike/            throwaway spike app (deleted after the spike)
+inst/app/app.R    Shiny entry point used by the packaged desktop app
+inst/text/        screen help text (help.yaml)
 ```
 
 ## Commands
@@ -49,7 +50,7 @@ Rscript -e 'renv::restore()'                 # install pinned packages
 Rscript -e 'testthat::test_local()'          # all tests
 Rscript -e 'testthat::test_local(filter = "load")'   # one test file
 Rscript tools/synth/generate.R --size tiny --out /tmp/pe-tiny   # synthetic data
-Rscript -e 'pkgload::load_all(); source("spike/app.R"); spike_run_app()'  # spike app
+Rscript -e 'shiny::runApp("inst/app", launch.browser = TRUE)'   # run the app locally
 ```
 
 ## Conventions
