@@ -108,6 +108,10 @@ The group of study admissions assigned to one treatment strategy.
 
 ### Windows and periods
 
+**Shifted date**:
+Every date in PEDB, moved back by a fixed 0 to 364 days per patient for de-identification. Intervals between one patient's dates are real; a date's place in the calendar is not. So no variable may depend on season, month, week, weekday, weekend, or holiday. Admission year is the only calendar variable allowed, and it carries an off-by-up-to-one-year caveat.
+_Avoid_: calendar date, real date
+
 **Enrollment window**:
 The dates a study admission's time zero may fall in: from June 1, 2020 to the data end minus the outcome's follow-up period. It depends on the outcome chosen, and the app shows the study's actual window.
 _Avoid_: data window, study period
