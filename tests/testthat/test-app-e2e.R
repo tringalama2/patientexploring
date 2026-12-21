@@ -19,7 +19,15 @@ test_that("a resident can run T1 through all nine screens and export, leaving no
   app <- shinytest2::AppDriver$new(file.path(pe_repo_root(), "inst", "app"),
     name = "e2e", load_timeout = 90 * 1000, timeout = 60 * 1000)
   withr::defer(app$stop())
-  nxt <- function() { app$click("next_step"); app$wait_for_idle() }
+  # Slow CI runners need longer than the 30 s default once the adjusted model
+  # renders; on failure print the app's own log (synthetic data only).
+  nxt <- function() {
+    app$click("next_step")
+    tryCatch(app$wait_for_idle(timeout = 120 * 1000), error = function(e) {
+      print(app$get_logs())
+      stop(e)
+    })
+  }
 
   app$click("step_load-load")
   app$wait_for_js("document.querySelector('#n_patients') !== null", timeout = 180 * 1000)
