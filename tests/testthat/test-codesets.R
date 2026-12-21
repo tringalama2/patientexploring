@@ -62,12 +62,12 @@ test_that("comorbidity code sets are upper case without dots and signed off", {
   expect_false(any(cs$draft[cs$id %in% ids]))
 })
 
-test_that("medication strategy sets match on fields and are drafts until signed off (M5b task 2)", {
+test_that("medication strategy sets match on fields and are signed off (Steve, 2026-12-21)", {
   cs <- lib_codesets()
   g <- cs[cs$id == "glucocorticoid_systemic_v1", ]
   expect_equal(g$kind, "medication")
   expect_equal(g$role, "strategy")
-  expect_true(g$draft)
+  expect_false(g$draft)
   x <- lib_codeset("glucocorticoid_systemic_v1")
   expect_setequal(names(x), c("field", "value", "match", "description"))
   expect_true(all(x$field %in% c("pharm_class", "generic_name", "route")))
@@ -81,7 +81,7 @@ test_that("medication strategy sets match on fields and are drafts until signed 
 test_that("the CAP set (v2) has influenza, J17 and Legionnaires', COVID-19 and non-CAP pneumonia are exclusion sets", {
   cs <- lib_codesets()
   expect_equal(cs$role[cs$id == "cap_v1"], "condition")
-  expect_true(cs$draft[cs$id == "cap_v1"])
+  expect_false(cs$draft[cs$id == "cap_v1"])
   cap <- .normalize_codeset(lib_codeset("cap_v1"))
   hit <- function(code) any((cap$match == "prefix" & startsWith(code, cap$code)) | (cap$match == "exact" & cap$code == code))
   for (code in c("J13", "J14", "J159", "J150", "J160", "J189", "J181", "J120", "J129", "J1289",

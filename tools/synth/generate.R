@@ -227,7 +227,7 @@ synth_generate <- function(out_dir, n_patients, seed = 42L, sf_fraction = 0.05,
   n_pe_princ <- pe_index("enc_pe(e) AND enc_princ(e)")
 
   manifest <- list(
-    generator_version = 6L,
+    generator_version = 7L,
     seed = as.integer(seed),
     n_patients = as.integer(n_patients),
     profile = profile,
