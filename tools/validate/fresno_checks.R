@@ -476,6 +476,70 @@ fresno_checks <- function(con, data_dir = NULL) {
       function(x) if (x >= 1 && x <= 10) "<11" else .fc_share(x, tv$n), ""))
   )
 
+  # 20. Are billed CPT service dates real procedure dates? (Steve, 2026-12-21,
+  # after check 19 put every TAVR on day 0.) Three views, aggregates only:
+  # (a) days from admission to the service date of every CPT billed on an
+  # admission; if inpatient billing stamps the admission date, nearly all
+  # fall on day 0. (b) For billed CPTs with a procedure order for the same
+  # code on the same encounter, days from the order date to the service date.
+  # (c) Days from admission to the order date of a TAVR order on the admission.
+  bins <- function(x) sprintf(
+    "count(*)::DOUBLE AS n,
+     count(*) FILTER (WHERE %1$s IS NULL)::DOUBLE AS undated,
+     count(*) FILTER (WHERE %1$s < 0)::DOUBLE AS neg,
+     count(*) FILTER (WHERE %1$s = 0)::DOUBLE AS d0,
+     count(*) FILTER (WHERE %1$s = 1)::DOUBLE AS d1,
+     count(*) FILTER (WHERE %1$s = 2)::DOUBLE AS d2,
+     count(*) FILTER (WHERE %1$s BETWEEN 3 AND 7)::DOUBLE AS d37,
+     count(*) FILTER (WHERE %1$s >= 8)::DOUBLE AS d8", x)
+  bin_tbl <- function(r, first, neg_label) tibble::tibble(
+    measure = c(first, "No date", neg_label, "Day 0", "Day 1", "Day 2", "Days 3 to 7", "Day 8 or later"),
+    value = c(.fc_small(r$n), vapply(c(r$undated, r$neg, r$d0, r$d1, r$d2, r$d37, r$d8),
+      function(x) if (x >= 1 && x <= 10) "<11" else .fc_share(x, r$n), ""))
+  )
+  cpt <- .fc_q(con, sprintf(
+    "WITH %s, b AS (
+       SELECT date_diff('day', a.t0, b.billing_service_date) AS d
+       FROM dadm a JOIN std_billing b ON b.billing_encounter_id = a.encounter_id
+       WHERE nullif(trim(b.billing_procedure_code), '') IS NOT NULL)
+     SELECT %s FROM b", dadm, bins("d")))
+  adm_any <- .fc_q(con, sprintf(
+    "WITH %s, b AS (
+       SELECT a.encounter_id, bool_or(b.billing_service_date > a.t0) AS later
+       FROM dadm a JOIN std_billing b ON b.billing_encounter_id = a.encounter_id
+       WHERE nullif(trim(b.billing_procedure_code), '') IS NOT NULL GROUP BY 1)
+     SELECT count(*)::DOUBLE AS n, count(*) FILTER (WHERE later)::DOUBLE AS later FROM b", dadm))
+  out$cpt_service_days <- rbind(
+    bin_tbl(cpt, "CPT lines billed on admissions in window", "Before admission"),
+    tibble::tibble(measure = c("Admissions with any CPT billed", "... with any service date after day 0"),
+      value = c(.fc_small(adm_any$n), .fc_share(adm_any$later, adm_any$n)))
+  )
+  ord <- .fc_q(con, sprintf(
+    "WITH %s, b AS (
+       SELECT b.billing_encounter_id AS enc, trim(b.billing_procedure_code) AS code, min(b.billing_service_date) AS svc
+       FROM dadm a JOIN std_billing b ON b.billing_encounter_id = a.encounter_id
+       WHERE nullif(trim(b.billing_procedure_code), '') IS NOT NULL GROUP BY 1, 2),
+     o AS (
+       SELECT p.procedure_orders_encounter_id AS enc, trim(p.procedure_cpt_code) AS code, min(p.procedure_order_date) AS od
+       FROM std_procedure_orders p WHERE nullif(trim(p.procedure_cpt_code), '') IS NOT NULL GROUP BY 1, 2),
+     m AS (SELECT b.*, o.od, date_diff('day', o.od, b.svc) AS d FROM b LEFT JOIN o USING (enc, code))
+     SELECT (SELECT count(*) FROM m)::DOUBLE AS billed, (SELECT count(od) FROM m)::DOUBLE AS matched, %s
+     FROM m WHERE od IS NOT NULL", dadm, bins("d")))
+  out$cpt_vs_order <- rbind(
+    tibble::tibble(measure = c("Billed CPT codes on admissions (one per code per admission)",
+      "... with an order for the same CPT on the same encounter"),
+      value = c(.fc_small(ord$billed), .fc_share(ord$matched, ord$billed))),
+    bin_tbl(ord, "Matched codes: days from order date to service date", "Service date before order date")
+  )
+  tvo <- .fc_q(con, sprintf(
+    "WITH %s, t AS (
+       SELECT a.encounter_id, min(date_diff('day', a.t0, p.procedure_order_date)) AS d
+       FROM dadm a JOIN std_procedure_orders p ON p.procedure_orders_encounter_id = a.encounter_id
+       WHERE trim(p.procedure_cpt_code) IN ('33361', '33362', '33363', '33364', '33365', '33366')
+       GROUP BY 1)
+     SELECT %s FROM t", dadm, bins("d")))
+  out$tavr_order_timing <- bin_tbl(tvo, "Admissions with a TAVR order on them", "Ordered before admission")
+
   out
 }
 
