@@ -1,23 +1,23 @@
-# Screens 4 to 6: exposure, outcome, adjustment variables (M4 task 5).
+# Screens 4 to 6: exposure, outcome, covariates (M4 task 5).
 
 app_state_for <- function(study) {
   shiny::reactiveValues(data_dir = pe_test_dir(), summary = list(patients = 1), con = pe_test_con(),
     study = study, count = NULL, results = list(x = 1), notes = character(0), study_rev = 0L)
 }
 
-test_that("a new study in the app starts with the suggested adjustment variables", {
+test_that("a new study in the app starts with the suggested covariates", {
   expect_equal(as.character(unlist(app_new_study()$covariates)), PE_SUGGESTED_COVARIATES)
   expect_equal(PE_SUGGESTED_COVARIATES, c("age", "sex", "race", "ethnicity", "insurance", "elix_count"))
 })
 
-test_that("reconcile removes an adjustment variable that became the exposure or the outcome, and says so", {
+test_that("reconcile removes a covariate that became the exposure or the outcome, and says so", {
   lib <- lib_load()
   s <- t1_study()
   s$covariates <- list("age", "cirrhosis", "insurance")
   s$exposure$variable <- "cirrhosis"
   r <- study_reconcile(s, lib)
   expect_equal(as.character(unlist(r$study$covariates)), c("age", "insurance"))
-  expect_match(r$notes, "Cirrhosis was removed from the adjustment variables because it is now the exposure", fixed = TRUE)
+  expect_match(r$notes, "Cirrhosis was removed from the covariates because it is now the exposure", fixed = TRUE)
   expect_length(study_reconcile(r$study, lib)$notes, 0L)
   s$exposure$variable <- "los" # not a pathway A exposure
   r <- study_reconcile(s, lib)
@@ -68,7 +68,7 @@ test_that("the Table 1 description of the Elixhauser conditions can be switched 
   })
 })
 
-test_that("the suggested adjustment variables survive app start while screen 6 is hidden (review finding 1)", {
+test_that("the suggested covariates survive app start while screen 6 is hidden (review finding 1)", {
   pe_test_server(mod_covariates_server, args = list(state = app_state_for(app_new_study())), {
     session$flushReact()
     expect_equal(as.character(unlist(state$study$covariates)), PE_SUGGESTED_COVARIATES)

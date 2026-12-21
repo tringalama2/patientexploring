@@ -31,7 +31,8 @@
   sprintf("Table 1 also describes %s, which were not adjusted for. ", .fmt_list(parts))
 }
 
-#' Write the methods paragraph for a pathway A study
+#' Write the methods paragraph (pathway A association wording; pathway B
+#' conditional causal wording)
 #' @param study a `pe_study`
 #' @param lib from [lib_load()]
 #' @param results optional list with `model` (a `pe_model`)
@@ -39,6 +40,7 @@
 #' @keywords internal
 out_methods <- function(study, lib, results = list()) {
   cs <- .codesets_for(study)
+  tte <- identical(study$pathway, "tte")
   e <- study$eligibility
   ov <- lib[[study$outcome$variable]]
   disch <- identical(ov$anchor %||% "t0", "discharge")
@@ -68,9 +70,13 @@ out_methods <- function(study, lib, results = list()) {
     } else {
       "The unit of analysis was each patient's first qualifying hospital admission in the study period."
     },
+    poa_sentence = paste0(
+      " A code counted as present on admission unless its present-on-admission indicator was N (not present);",
+      " codes marked unknown, clinically undetermined, exempt or with no indicator counted.",
+      if (tte && identical(e$dx_position, "principal")) " The principal diagnosis also had to be present on admission by this rule." else ""),
     cohort_sentence = sprintf("We included %s with an ICD-10-CM code from %s %s.",
       if (isTRUE(e$include_observation)) "inpatient admissions and observation stays" else "inpatient admissions",
-      if (identical(idx$role, "custom")) sprintf("the custom list \u201c%s\u201d", idx$title) else
+      if (identical(idx$role, "custom")) sprintf("the custom code set \u201c%s\u201d", idx$title) else
         sprintf("the %s code set (%s, version %d)", idx$title, idx$id, idx$version),
       rule_main),
     age_sentence = sprintf("Patients were aged %d%s at admission. ", as.integer(e$age_min %||% 0L),
@@ -78,14 +84,21 @@ out_methods <- function(study, lib, results = list()) {
     t0_min = .fmt_date(bounds[1]), t0_max = .fmt_date(bounds[2]),
     followup_text = if (h == 0) "follow-up through the end of the hospital stay" else
       sprintf("at least %d days of follow-up after %s", h, if (disch) "discharge" else "admission"),
-    exclusion_sentence = if (length(unlist(e$exclusions))) {
-      sprintf(" Admissions with a present-on-admission code from %s were excluded.",
-        .fmt_list(cs$title[cs$id %in% unlist(e$exclusions)]))
-    } else "",
-    exposure_text = .text_label(lib[[study$exposure$variable]]$label),
+    exclusion_sentence = paste0(
+      if (length(unlist(e$exclusions))) {
+        sprintf(" Admissions with a present-on-admission code from %s were excluded.",
+          .fmt_list(cs$title[cs$id %in% unlist(e$exclusions)]))
+      } else "",
+      switch(e$icu_admission %||% "any",
+        icu_only = " Only admissions whose admitting unit was an intensive care unit (ICU) were included.",
+        no_icu = " Admissions whose admitting unit was an intensive care unit (ICU) were excluded.",
+        ""),
+      if (!is.null(ov$at_risk$methods)) paste0(" ", ov$at_risk$methods) else ""
+    ),
+    exposure_text = if (!tte) .text_label(lib[[study$exposure$variable]]$label) else "",
     outcome_text = .text_label(ov$label),
     covariate_sentence = if (length(covs)) sprintf("Adjusted models included %s. ", .fmt_list(cov_labels)) else
-      "No adjustment variables were chosen, so adjusted and unadjusted estimates are the same. ",
+      "No covariates were chosen, so adjusted and unadjusted estimates are the same. ",
     describe_sentence = .describe_sentence(study, lib, covs),
     comorbidity_sentence = if (length(comorb)) {
       paste0(sprintf("Comorbidities were identified with %s, using secondary diagnoses on the index stay (not its principal diagnosis) and diagnoses recorded in the %d days before admission.",
@@ -100,11 +113,33 @@ out_methods <- function(study, lib, results = list()) {
       "Admissions with an unknown outcome were left out of the models. ",
     trend_sentence = if (identical(study$exposure$variable, "admission_year")) "A test for linear trend entered admission year as a continuous term. " else "",
     sensitivity_rule = rule_other,
-    draft_sentence = if (length(drafts)) sprintf("Code sets not yet reviewed by the study team: %s. ", paste(drafts, collapse = "; ")) else "",
+    draft_sentence = if (length(drafts)) sprintf("Code sets not yet signed off by the PatientExploring Build Team: %s. ", paste(drafts, collapse = "; ")) else "",
     r_version = paste(R.version$major, R.version$minor, sep = "."),
     app_version = .pe_version()
   )
-  txt <- paste(readLines(.lib_file("text", "methods", "association.md"), warn = FALSE), collapse = "\n")
+  if (tte) {
+    st <- study$strategies
+    tset <- cs[cs$id == st$treat, ]
+    vals$treat_text <- .text_label(.strategy_label(study))
+    vals$treat_set <- sprintf("%s, version %d", tset$id, tset$version)
+    vals$grace_days <- as.integer(st$grace_days)
+    vals$grace_text <- .n_days(st$grace_days)
+    vals$treat_source_sentence <- sprintf(paste("Treatment was identified from inpatient medication orders (orders, not administrations) for the",
+      "admission that matched the %s code set, by the order's start date; a patient counted as treated when an order for %s",
+      "was set to start within the grace period, and orders cancelled before their start date did not count."),
+      vals$treat_set, vals$treat_text)
+    vals$prior_verb <- "ordered in any setting and running"
+    vals$new_user_days <- as.integer(st$new_user_days)
+    vals$ps_sentence <- if (length(covs)) {
+      sprintf("The propensity score model (logistic regression of treatment) included %s. ", .fmt_list(cov_labels))
+    } else {
+      "No covariates were chosen, so the propensity score model had no covariates and the weights are 1. "
+    }
+    vals$missing_sentence <- "Admissions with an unknown outcome or a missing continuous covariate were left out. "
+    vals$weightit_version <- as.character(utils::packageVersion("WeightIt"))
+    vals$me_version <- as.character(utils::packageVersion("marginaleffects"))
+  }
+  txt <- paste(readLines(.lib_file("text", "methods", if (tte) "tte.md" else "association.md"), warn = FALSE), collapse = "\n")
   .fill(txt, vals)
 }
 

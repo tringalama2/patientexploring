@@ -1,5 +1,6 @@
 # Screen 4: exposure (design spec 6, Fourati component 2). Pathway A: a
-# characteristic known at admission.
+# characteristic known at admission. Pathway B (M5): the treatment strategy,
+# its grace period and the new-user washout.
 
 .grouped_choices <- function(x) {
   out <- list()
@@ -40,25 +41,72 @@
 mod_exposure_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
-    shiny::p(help_text("exposure.what")),
-    shiny::selectInput(ns("exposure"), "Exposure", choices = c("Choose an exposure" = ""), width = "100%"),
+    shiny::uiOutput(ns("body")),
     shiny::uiOutput(ns("about"))
   )
+}
+
+#' Treatments offered in pathway B: code sets with `role: strategy`
+#' @keywords internal
+strategy_choices <- function(study) {
+  cs <- .codesets_for(study)
+  cs <- cs[cs$role == "strategy", ]
+  stats::setNames(cs$id, cs$title)
 }
 
 mod_exposure_server <- function(id, state) {
   shiny::moduleServer(id, function(input, output, session) {
     lib <- lib_load()
     ch <- lib_choices(lib, "exposure_a")
-    shiny::observe({
-      shiny::updateSelectInput(session, "exposure", choices = c(list("Choose an exposure" = ""), .grouped_choices(ch)),
-        selected = shiny::isolate(state$study$exposure$variable) %||% "")
+    strategy_msg <- shiny::reactiveVal(NULL)
+    tte <- shiny::reactive(identical(state$study$pathway, "tte"))
+    # One body per pathway; rebuilt when the pathway changes or a study opens.
+    output$body <- shiny::renderUI({
+      state$study_rev
+      s <- shiny::isolate(state$study)
+      if (!tte()) {
+        return(shiny::tagList(
+          shiny::p(help_text("exposure.what")),
+          shiny::p(class = "small text-muted", help_text("elig.no_season")),
+          shiny::selectInput(session$ns("exposure"), "Exposure", choices = c(list("Choose an exposure" = ""), .grouped_choices(ch)),
+            selected = s$exposure$variable %||% "", width = "100%")))
+      }
+      st <- s$strategies %||% study_new("tte")$strategies
+      shiny::tagList(
+        shiny::p(help_text("strategy.what")),
+        shiny::selectInput(session$ns("treat"), "Treatment strategy", choices = c(list("Choose a treatment" = ""), as.list(strategy_choices(s))),
+          selected = st$treat %||% "", width = "100%"),
+        shiny::p(shiny::strong("Compared with: "), "no treatment within the grace period."),
+        shiny::sliderInput(session$ns("grace"), "Grace period (days after admission)", min = 0, max = PE_GRACE_MAX,
+          value = st$grace_days %||% PE_GRACE_DAYS, step = 1, width = "100%"),
+        shiny::p(class = "small text-muted", help_text("strategy.grace")),
+        shiny::numericInput(session$ns("new_user"), "New users: no treatment in this many days before admission",
+          value = st$new_user_days %||% PE_NEW_USER_DAYS, min = 1, max = PE_LOOKBACK_DAYS * 5, step = 1, width = "320px"),
+        shiny::p(class = "small text-muted", help_text("strategy.new_user")),
+        shiny::uiOutput(session$ns("strategy_msg")))
     })
-    shiny::observeEvent(state$study_rev, shiny::updateSelectInput(session, "exposure", selected = state$study$exposure$variable %||% ""), ignoreInit = TRUE)
     shiny::observeEvent(input$exposure, {
+      if (tte()) return()
       v <- input$exposure
       .app_edit(state, function(s) { s$exposure["variable"] <- list(if (nzchar(v)) v else NULL); s }, lib)
     })
-    output$about <- shiny::renderUI(.about_var(lib[[state$study$exposure$variable %||% ""]]))
+    # Pathway B inputs -> study; an out-of-range number is refused in words.
+    shiny::observeEvent(list(input$treat, input$grace, input$new_user), {
+      if (!tte()) return()
+      g <- input$grace; nu <- input$new_user
+      if (is.null(g) || is.null(nu)) return()
+      why <- timing_check_strategy(g, nu)
+      strategy_msg(why)
+      if (!is.null(why)) return()
+      tr <- input$treat %||% ""
+      .app_edit(state, function(s) {
+        s$strategies$treat <- if (nzchar(tr)) tr else NULL
+        s$strategies$grace_days <- as.integer(g)
+        s$strategies$new_user_days <- as.integer(nu)
+        s
+      }, lib)
+    })
+    output$strategy_msg <- shiny::renderUI(if (!is.null(strategy_msg())) shiny::div(class = "alert alert-warning small", strategy_msg()))
+    output$about <- shiny::renderUI(if (!tte()) .about_var(lib[[state$study$exposure$variable %||% ""]]))
   })
 }

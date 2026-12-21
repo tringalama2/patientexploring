@@ -1,0 +1,677 @@
+department_id,department_location,department_name,department_specialty,department_type,departments_encounter_type,departments_encounter_is_inpatient,departments_encounter_id,departments_visit_type,patient_id,data_source
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000000,,SYN0000000,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000000,,SYN0000000,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000004,,SYN0000002,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000004,,SYN0000002,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000009,,SYN0000004,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000009,,SYN0000004,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000025,,SYN0000012,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000025,,SYN0000012,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000030,,SYN0000015,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000030,,SYN0000015,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000038,,SYN0000019,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000038,,SYN0000019,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000072,,SYN0000036,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000072,,SYN0000036,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000074,,SYN0000037,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000074,,SYN0000037,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000076,,SYN0000038,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000076,,SYN0000038,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000079,,SYN0000039,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000079,,SYN0000039,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000085,,SYN0000042,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000085,,SYN0000042,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000100,,SYN0000050,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000100,,SYN0000050,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000104,,SYN0000052,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000104,,SYN0000052,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000111,,SYN0000055,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000111,,SYN0000055,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000120,,SYN0000060,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000000120,,SYN0000060,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000120,,SYN0000060,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000131,,SYN0000065,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000131,,SYN0000065,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000159,,SYN0000079,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000159,,SYN0000079,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000175,,SYN0000087,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000175,,SYN0000087,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000182,,SYN0000091,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000182,,SYN0000091,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000189,,SYN0000094,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000189,,SYN0000094,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000190,,SYN0000095,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000190,,SYN0000095,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000230,,SYN0000115,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000230,,SYN0000115,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000232,,SYN0000116,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000232,,SYN0000116,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000259,,SYN0000129,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000259,,SYN0000129,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000272,,SYN0000136,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000272,,SYN0000136,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000276,,SYN0000138,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000276,,SYN0000138,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000278,,SYN0000139,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000278,,SYN0000139,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000283,,SYN0000141,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000283,,SYN0000141,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000291,,SYN0000145,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000291,,SYN0000145,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000293,,SYN0000146,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000293,,SYN0000146,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000294,,SYN0000147,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000294,,SYN0000147,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000300,,SYN0000150,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000300,,SYN0000150,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000302,,SYN0000151,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000302,,SYN0000151,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000303,,SYN0000151,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000303,,SYN0000151,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000343,,SYN0000171,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000343,,SYN0000171,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000397,,SYN0000198,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000397,,SYN0000198,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000403,,SYN0000201,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000000403,,SYN0000201,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000403,,SYN0000201,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000412,,SYN0000206,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000412,,SYN0000206,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000424,,SYN0000212,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000424,,SYN0000212,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000459,,SYN0000229,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000000459,,SYN0000229,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000459,,SYN0000229,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000487,,SYN0000243,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000487,,SYN0000243,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000488,,SYN0000244,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000000488,,SYN0000244,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000488,,SYN0000244,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000508,,SYN0000254,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000508,,SYN0000254,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000524,,SYN0000262,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000524,,SYN0000262,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000526,,SYN0000263,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000526,,SYN0000263,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000537,,SYN0000268,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000537,,SYN0000268,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000547,,SYN0000273,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000547,,SYN0000273,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000578,,SYN0000289,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000578,,SYN0000289,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000583,,SYN0000291,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000583,,SYN0000291,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000589,,SYN0000294,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000589,,SYN0000294,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000597,,SYN0000298,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000597,,SYN0000298,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000598,,SYN0000299,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000598,,SYN0000299,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000663,,SYN0000331,UCSF_PEDB
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000663,,SYN0000331,UCSF_PEDB
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000668,,SYN0000334,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000668,,SYN0000334,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000682,,SYN0000341,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000682,,SYN0000341,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000695,,SYN0000347,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000695,,SYN0000347,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000701,,SYN0000350,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000701,,SYN0000350,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000703,,SYN0000351,UCSF_PEDB
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000703,,SYN0000351,UCSF_PEDB
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000707,,SYN0000353,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000707,,SYN0000353,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000708,,SYN0000354,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000000708,,SYN0000354,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000708,,SYN0000354,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000712,,SYN0000356,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000712,,SYN0000356,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000727,,SYN0000363,UCSF_PEDB
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000727,,SYN0000363,UCSF_PEDB
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000728,,SYN0000364,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000728,,SYN0000364,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000741,,SYN0000370,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000741,,SYN0000370,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000742,,SYN0000371,UCSF_PEDB
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000742,,SYN0000371,UCSF_PEDB
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000745,,SYN0000372,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000745,,SYN0000372,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000749,,SYN0000374,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000000749,,SYN0000374,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000749,,SYN0000374,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000769,,SYN0000384,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000769,,SYN0000384,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000771,,SYN0000385,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000771,,SYN0000385,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000773,,SYN0000386,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000773,,SYN0000386,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000780,,SYN0000390,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000780,,SYN0000390,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000783,,SYN0000391,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000783,,SYN0000391,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000807,,SYN0000403,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000000807,,SYN0000403,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000807,,SYN0000403,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000817,,SYN0000408,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000817,,SYN0000408,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000822,,SYN0000411,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000822,,SYN0000411,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000837,,SYN0000418,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000837,,SYN0000418,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000846,,SYN0000423,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000846,,SYN0000423,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000850,,SYN0000425,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000850,,SYN0000425,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000855,,SYN0000427,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000855,,SYN0000427,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000857,,SYN0000428,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000857,,SYN0000428,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000866,,SYN0000433,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000866,,SYN0000433,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000868,,SYN0000434,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000868,,SYN0000434,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000891,,SYN0000445,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000000891,,SYN0000445,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000891,,SYN0000445,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000910,,SYN0000455,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000910,,SYN0000455,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000916,,SYN0000458,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000916,,SYN0000458,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000927,,SYN0000463,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000927,,SYN0000463,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000929,,SYN0000464,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000000929,,SYN0000464,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000929,,SYN0000464,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000969,,SYN0000484,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000969,,SYN0000484,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000992,,SYN0000496,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000992,,SYN0000496,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000000999,,SYN0000499,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000000999,,SYN0000499,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001032,,SYN0000516,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001032,,SYN0000516,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001036,,SYN0000518,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000001036,,SYN0000518,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001036,,SYN0000518,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001069,,SYN0000534,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001069,,SYN0000534,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001071,,SYN0000535,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001071,,SYN0000535,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001097,,SYN0000548,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001097,,SYN0000548,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001099,,SYN0000549,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001099,,SYN0000549,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001147,,SYN0000573,UCSF_PEDB
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001147,,SYN0000573,UCSF_PEDB
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001148,,SYN0000574,UCSF_PEDB
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001148,,SYN0000574,UCSF_PEDB
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001170,,SYN0000585,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000001170,,SYN0000585,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001170,,SYN0000585,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001190,,SYN0000595,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001190,,SYN0000595,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001194,,SYN0000597,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001194,,SYN0000597,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001195,,SYN0000597,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001195,,SYN0000597,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001203,,SYN0000601,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001203,,SYN0000601,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001213,,SYN0000606,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001213,,SYN0000606,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001220,,SYN0000610,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001220,,SYN0000610,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001222,,SYN0000611,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001222,,SYN0000611,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001263,,SYN0000631,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001263,,SYN0000631,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001268,,SYN0000634,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001268,,SYN0000634,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001269,,SYN0000634,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001269,,SYN0000634,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001278,,SYN0000639,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000001278,,SYN0000639,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001278,,SYN0000639,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001283,,SYN0000641,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001283,,SYN0000641,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001293,,SYN0000646,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001293,,SYN0000646,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001302,,SYN0000651,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001302,,SYN0000651,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001308,,SYN0000654,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001308,,SYN0000654,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001345,,SYN0000672,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001345,,SYN0000672,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001357,,SYN0000678,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001357,,SYN0000678,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001362,,SYN0000681,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001362,,SYN0000681,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001378,,SYN0000689,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000001378,,SYN0000689,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001378,,SYN0000689,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001387,,SYN0000693,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001387,,SYN0000693,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001403,,SYN0000701,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001403,,SYN0000701,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001413,,SYN0000706,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001413,,SYN0000706,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001416,,SYN0000708,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001416,,SYN0000708,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001421,,SYN0000710,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001421,,SYN0000710,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001427,,SYN0000713,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001427,,SYN0000713,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001456,,SYN0000728,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001456,,SYN0000728,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001457,,SYN0000728,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001457,,SYN0000728,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001458,,SYN0000729,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001458,,SYN0000729,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001461,,SYN0000730,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001461,,SYN0000730,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001463,,SYN0000731,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001463,,SYN0000731,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001474,,SYN0000737,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001474,,SYN0000737,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001480,,SYN0000740,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001480,,SYN0000740,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001493,,SYN0000746,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001493,,SYN0000746,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001513,,SYN0000756,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001513,,SYN0000756,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001566,,SYN0000783,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000001566,,SYN0000783,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001566,,SYN0000783,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001598,,SYN0000799,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001598,,SYN0000799,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001640,,SYN0000820,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000001640,,SYN0000820,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001640,,SYN0000820,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001656,,SYN0000828,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001656,,SYN0000828,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001663,,SYN0000831,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001663,,SYN0000831,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001666,,SYN0000833,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001666,,SYN0000833,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001675,,SYN0000837,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001675,,SYN0000837,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001682,,SYN0000841,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001682,,SYN0000841,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001686,,SYN0000843,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001686,,SYN0000843,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001704,,SYN0000852,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001704,,SYN0000852,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001709,,SYN0000854,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001709,,SYN0000854,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001719,,SYN0000859,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001719,,SYN0000859,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001723,,SYN0000861,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001723,,SYN0000861,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001764,,SYN0000882,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001764,,SYN0000882,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001776,,SYN0000888,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001776,,SYN0000888,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001777,,SYN0000888,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001777,,SYN0000888,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001795,,SYN0000897,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001795,,SYN0000897,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001826,,SYN0000913,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001826,,SYN0000913,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001847,,SYN0000923,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001847,,SYN0000923,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001866,,SYN0000933,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001866,,SYN0000933,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001867,,SYN0000933,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001867,,SYN0000933,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001908,,SYN0000954,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001908,,SYN0000954,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001920,,SYN0000960,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001920,,SYN0000960,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001925,,SYN0000962,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001925,,SYN0000962,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001933,,SYN0000966,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001933,,SYN0000966,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001940,,SYN0000970,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001940,,SYN0000970,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001944,,SYN0000972,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001944,,SYN0000972,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001958,,SYN0000979,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001958,,SYN0000979,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001959,,SYN0000979,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000001959,,SYN0000979,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001959,,SYN0000979,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001961,,SYN0000980,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000001961,,SYN0000980,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001961,,SYN0000980,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001975,,SYN0000987,UCSF_PEDB
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001975,,SYN0000987,UCSF_PEDB
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000001981,,SYN0000990,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000001981,,SYN0000990,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002002,,SYN0001001,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002002,,SYN0001001,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002046,,SYN0001023,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002046,,SYN0001023,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002047,,SYN0001023,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002047,,SYN0001023,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002059,,SYN0001029,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002059,,SYN0001029,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002069,,SYN0001034,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002069,,SYN0001034,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002071,,SYN0001035,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002071,,SYN0001035,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002077,,SYN0001038,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002077,,SYN0001038,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002085,,SYN0001042,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002085,,SYN0001042,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002133,,SYN0001066,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002133,,SYN0001066,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002142,,SYN0001071,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002142,,SYN0001071,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002168,,SYN0001084,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002168,,SYN0001084,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002185,,SYN0001092,UCSF_PEDB
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002185,,SYN0001092,UCSF_PEDB
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002203,,SYN0001101,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002203,,SYN0001101,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002213,,SYN0001106,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002213,,SYN0001106,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002239,,SYN0001119,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002239,,SYN0001119,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002242,,SYN0001121,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002242,,SYN0001121,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002270,,SYN0001135,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002270,,SYN0001135,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002286,,SYN0001143,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002286,,SYN0001143,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002292,,SYN0001146,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002292,,SYN0001146,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002326,,SYN0001163,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002326,,SYN0001163,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002334,,SYN0001167,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002334,,SYN0001167,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002345,,SYN0001172,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002345,,SYN0001172,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002359,,SYN0001179,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002359,,SYN0001179,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002363,,SYN0001181,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002363,,SYN0001181,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002381,,SYN0001190,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002381,,SYN0001190,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002391,,SYN0001195,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000002391,,SYN0001195,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002391,,SYN0001195,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002396,,SYN0001198,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002396,,SYN0001198,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002412,,SYN0001206,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002412,,SYN0001206,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002416,,SYN0001208,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002416,,SYN0001208,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002441,,SYN0001220,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002441,,SYN0001220,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002446,,SYN0001223,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002446,,SYN0001223,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002462,,SYN0001231,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002462,,SYN0001231,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002490,,SYN0001245,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002490,,SYN0001245,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002493,,SYN0001246,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002493,,SYN0001246,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002495,,SYN0001247,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000002495,,SYN0001247,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002495,,SYN0001247,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002514,,SYN0001257,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002514,,SYN0001257,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002537,,SYN0001268,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002537,,SYN0001268,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002558,,SYN0001279,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002558,,SYN0001279,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002560,,SYN0001280,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002560,,SYN0001280,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002564,,SYN0001282,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002564,,SYN0001282,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002592,,SYN0001296,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002592,,SYN0001296,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002602,,SYN0001301,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002602,,SYN0001301,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002604,,SYN0001302,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000002604,,SYN0001302,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002604,,SYN0001302,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002616,,SYN0001308,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002616,,SYN0001308,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002631,,SYN0001315,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002631,,SYN0001315,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002632,,SYN0001316,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002632,,SYN0001316,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002667,,SYN0001333,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002667,,SYN0001333,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002672,,SYN0001336,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002672,,SYN0001336,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002675,,SYN0001337,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002675,,SYN0001337,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002681,,SYN0001340,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002681,,SYN0001340,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002685,,SYN0001342,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002685,,SYN0001342,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002711,,SYN0001355,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002711,,SYN0001355,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002714,,SYN0001357,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002714,,SYN0001357,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002715,,SYN0001357,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002715,,SYN0001357,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002718,,SYN0001359,UCSF_PEDB
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002718,,SYN0001359,UCSF_PEDB
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002721,,SYN0001360,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002721,,SYN0001360,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002722,,SYN0001361,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002722,,SYN0001361,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002723,,SYN0001361,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002723,,SYN0001361,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002733,,SYN0001366,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002733,,SYN0001366,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002734,,SYN0001367,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002734,,SYN0001367,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002737,,SYN0001368,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002737,,SYN0001368,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002738,,SYN0001369,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002738,,SYN0001369,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002739,,SYN0001369,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002739,,SYN0001369,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002767,,SYN0001383,UCSF_PEDB
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002767,,SYN0001383,UCSF_PEDB
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002806,,SYN0001403,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002806,,SYN0001403,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002807,,SYN0001403,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002807,,SYN0001403,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002822,,SYN0001411,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002822,,SYN0001411,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002830,,SYN0001415,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000002830,,SYN0001415,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002830,,SYN0001415,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002832,,SYN0001416,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002832,,SYN0001416,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002842,,SYN0001421,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002842,,SYN0001421,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002847,,SYN0001423,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002847,,SYN0001423,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002848,,SYN0001424,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000002848,,SYN0001424,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002848,,SYN0001424,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002858,,SYN0001429,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002858,,SYN0001429,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002878,,SYN0001439,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002878,,SYN0001439,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002883,,SYN0001441,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002883,,SYN0001441,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002931,,SYN0001465,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002931,,SYN0001465,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002960,,SYN0001480,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002960,,SYN0001480,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002961,,SYN0001480,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002961,,SYN0001480,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002979,,SYN0001489,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000002979,,SYN0001489,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002979,,SYN0001489,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000002991,,SYN0001495,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000002991,,SYN0001495,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003025,,SYN0001512,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003025,,SYN0001512,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003048,,SYN0001524,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003048,,SYN0001524,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003049,,SYN0001524,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003049,,SYN0001524,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003074,,SYN0001537,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003074,,SYN0001537,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003075,,SYN0001537,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003075,,SYN0001537,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003081,,SYN0001540,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003081,,SYN0001540,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003102,,SYN0001551,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003102,,SYN0001551,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003113,,SYN0001556,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003113,,SYN0001556,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003139,,SYN0001569,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003139,,SYN0001569,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003144,,SYN0001572,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003144,,SYN0001572,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003150,,SYN0001575,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003150,,SYN0001575,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003177,,SYN0001588,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003177,,SYN0001588,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003193,,SYN0001596,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003193,,SYN0001596,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003196,,SYN0001598,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003196,,SYN0001598,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003200,,SYN0001600,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003200,,SYN0001600,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003201,,SYN0001600,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003201,,SYN0001600,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003210,,SYN0001605,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000003210,,SYN0001605,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003210,,SYN0001605,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003213,,SYN0001606,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003213,,SYN0001606,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003238,,SYN0001619,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003238,,SYN0001619,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003250,,SYN0001625,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003250,,SYN0001625,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003253,,SYN0001626,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003253,,SYN0001626,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003283,,SYN0001641,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003283,,SYN0001641,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003289,,SYN0001644,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003289,,SYN0001644,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003290,,SYN0001645,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003290,,SYN0001645,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003299,,SYN0001649,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003299,,SYN0001649,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003301,,SYN0001650,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003301,,SYN0001650,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003327,,SYN0001663,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000003327,,SYN0001663,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003327,,SYN0001663,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003329,,SYN0001664,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003329,,SYN0001664,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003340,,SYN0001670,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003340,,SYN0001670,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003346,,SYN0001673,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003346,,SYN0001673,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003366,,SYN0001683,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003366,,SYN0001683,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003383,,SYN0001691,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000003383,,SYN0001691,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003383,,SYN0001691,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003384,,SYN0001692,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003384,,SYN0001692,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003391,,SYN0001695,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003391,,SYN0001695,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003392,,SYN0001696,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003392,,SYN0001696,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003393,,SYN0001696,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003393,,SYN0001696,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003400,,SYN0001700,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003400,,SYN0001700,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003417,,SYN0001708,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003417,,SYN0001708,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003421,,SYN0001710,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003421,,SYN0001710,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003465,,SYN0001732,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003465,,SYN0001732,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003477,,SYN0001738,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003477,,SYN0001738,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003485,,SYN0001742,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003485,,SYN0001742,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003497,,SYN0001748,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003497,,SYN0001748,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003502,,SYN0001751,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003502,,SYN0001751,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003505,,SYN0001752,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003505,,SYN0001752,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003521,,SYN0001760,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003521,,SYN0001760,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003539,,SYN0001769,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003539,,SYN0001769,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003561,,SYN0001780,FRESNO
+D98104,,1 ICU CCMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000003561,,SYN0001780,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003561,,SYN0001780,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003565,,SYN0001782,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003565,,SYN0001782,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003609,,SYN0001804,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003609,,SYN0001804,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003610,,SYN0001805,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003610,,SYN0001805,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003613,,SYN0001806,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003613,,SYN0001806,FRESNO
+D44830,,10W NEURO ICU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003626,,SYN0001813,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003626,,SYN0001813,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003640,,SYN0001820,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003640,,SYN0001820,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003657,,SYN0001828,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003657,,SYN0001828,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003707,,SYN0001853,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003707,,SYN0001853,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003734,,SYN0001867,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003734,,SYN0001867,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003777,,SYN0001888,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003777,,SYN0001888,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003784,,SYN0001892,FRESNO
+D64984,,4N ICU CRMC,Inpatient Unit,Procedure,Hospital Encounter,Inpatient,E000003784,,SYN0001892,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003784,,SYN0001892,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003801,,SYN0001900,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003801,,SYN0001900,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003812,,SYN0001906,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003812,,SYN0001906,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003822,,SYN0001911,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003822,,SYN0001911,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003838,,SYN0001919,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003838,,SYN0001919,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003845,,SYN0001922,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003845,,SYN0001922,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003846,,SYN0001923,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003846,,SYN0001923,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003849,,SYN0001924,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003849,,SYN0001924,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003862,,SYN0001931,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003862,,SYN0001931,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003864,,SYN0001932,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003864,,SYN0001932,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003867,,SYN0001933,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003867,,SYN0001933,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003886,,SYN0001943,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003886,,SYN0001943,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003903,,SYN0001951,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003903,,SYN0001951,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003919,,SYN0001959,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003919,,SYN0001959,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003937,,SYN0001968,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003937,,SYN0001968,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003938,,SYN0001969,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003938,,SYN0001969,FRESNO
+D11476,,4S CVU CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003943,,SYN0001971,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003943,,SYN0001971,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003966,,SYN0001983,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003966,,SYN0001983,FRESNO
+D28216,,3 MED CCMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003976,,SYN0001988,FRESNO
+D51511,,6W TELEMETRY CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003976,,SYN0001988,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003992,,SYN0001996,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003992,,SYN0001996,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Admit,Hospital Encounter,Inpatient,E000003994,,SYN0001997,FRESNO
+D41580,,5E MED SURG CRMC,Inpatient Unit,Discharge,Hospital Encounter,Inpatient,E000003994,,SYN0001997,FRESNO

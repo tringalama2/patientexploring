@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "app_version": "0.0.0.9000",
-  "title": "Disparities in TAVR use in aortic stenosis",
+  "title": "Insurance and in-hospital death in aortic stenosis",
   "pathway": "association",
   "unit": "index_admission",
   "eligibility": {
@@ -14,7 +14,7 @@
   },
   "time_zero": {"anchor": "admission_date"},
   "exposure": {"variable": "insurance"},
-  "outcome": {"variable": "tavr_during_stay"},
+  "outcome": {"variable": "inhospital_death"},
   "covariates": ["age", "sex", "race", "elix_count"],
   "export": {"suppress_small_cells": true}
 }

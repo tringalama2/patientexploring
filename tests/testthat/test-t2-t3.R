@@ -4,20 +4,17 @@
 read_case <- function(f) study_read(system.file("studies", f, package = "patientexploring"))
 
 test_that("T2 and T3 study files validate", {
-  for (f in c("t2_tavr_disparities.json", "t3_sepsis_cirrhosis.json")) {
+  for (f in c("t2_as_insurance_death.json", "t3_sepsis_cirrhosis.json")) {
     v <- study_validate(read_case(f), lib_load())
     expect_true(v$ok, info = paste(f, toString(v$errors)))
   }
 })
 
-test_that("T2 (TAVR as a procedure outcome) runs end to end on tiny synthetic data", {
-  r <- pe_run_study(pe_test_con(), read_case("t2_tavr_disparities.json"), lib_load())
+test_that("T2 (insurance and in-hospital death in aortic stenosis) runs end to end on tiny synthetic data", {
+  r <- pe_run_study(pe_test_con(), read_case("t2_as_insurance_death.json"), lib_load())
   expect_s3_class(r, "pe_results")
   expect_gt(utils::tail(r$flow$n_units, 1), 0)
-  t1 <- r$table1$data
-  tavr <- t1[t1$variable == "tavr_during_stay" & t1$group == "Overall", ]
-  expect_gt(tavr$n, 0) # the planted CPT 33361 rows are found
-  expect_lt(tavr$pct, 100)
+  expect_true("inhospital_death" %in% r$table1$data$variable)
   dir <- withr::local_tempdir()
   expect_silent(out_bundle(r, dir))
 })

@@ -12,7 +12,8 @@ from PatientExploreR (PEDB) CSV exports. Read these before changing anything:
 2. `docs/superpowers/specs/2026-12-16-patientexploring-design.md` (what and why)
 3. `docs/superpowers/specs/2026-12-16-patientexploring-dev-spec.md` (how)
 4. `docs/dev-environment.md` (machines, CI, packaging)
-5. `docs/superpowers/plans/2026-12-20-v1-m4-screens.md` (current work; earlier plans sit beside it)
+5. `docs/superpowers/plans/2026-12-20-v1-m4-screens.md` (earlier plans sit beside it)
+6. `docs/superpowers/plans/2026-12-21-v1-m5b-medication-strategies.md` (current work; earlier plans, including M5 pathway B, sit beside it)
 
 ## PHI rules (non-negotiable)
 

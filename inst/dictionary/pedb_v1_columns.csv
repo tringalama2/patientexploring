@@ -261,3 +261,14 @@ vitals,vitals_weight_in_ounces,double
 vitals,vitals_weight_in_pounds,double
 vitals,vitals_year,integer
 vitals,data_source,text
+departments,department_id,text
+departments,department_location,text
+departments,department_name,text
+departments,department_specialty,text
+departments,department_type,text
+departments,departments_encounter_type,text
+departments,departments_encounter_is_inpatient,flag
+departments,departments_encounter_id,text
+departments,departments_visit_type,text
+departments,patient_id,text
+departments,data_source,text

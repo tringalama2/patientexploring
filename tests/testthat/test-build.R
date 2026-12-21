@@ -31,6 +31,23 @@ test_that("principal rule keeps only admissions whose principal is the index cod
   expect_equal(run(con, t1_study(dx_position = "principal"))$data$patient_id, "P1")
 })
 
+test_that("POA blank, exempt and U qualify; principal with POA = N qualifies for associations only (Steve, 2026-12-21)", {
+  con <- mem_con()
+  setup(con, list(pe_adm("E1", "P1", "2021-03-01", poa = NA), pe_adm("E2", "P2", "2021-03-01", poa = "U"),
+                  pe_adm("E3", "P3", "2021-03-01", poa = "E"), pe_adm("E4", "P4", "2021-03-01", poa = "N", princ = TRUE),
+                  pe_adm("E5", "P5", "2021-03-01", poa = "Y", princ = TRUE)))
+  expect_equal(sort(run(con, t1_study())$data$patient_id), c("P1", "P2", "P3", "P5"))
+  expect_equal(sort(run(con, t1_study(dx_position = "principal"))$data$patient_id), c("P4", "P5"))
+  DBI::dbExecute(con, paste("create table std_medication_orders (patient_id varchar, medication_orders_encounter_id varchar,",
+    "medication_order_mode varchar, medication_pharmaceutical_class varchar, medication_generic_name varchar,",
+    "medication_route varchar, medication_order_start_date date, medication_order_discontinued_date date,",
+    "medication_order_end_date date)"))
+  b <- t5_study(); b$eligibility$index_codeset <- "pe_i26_v1"; b$eligibility$exclusions <- list()
+  expect_equal(count_units(con, b, lib_load())[["units"]], 4)
+  b$eligibility$dx_position <- "principal"
+  expect_equal(count_units(con, b, lib_load())[["units"]], 1)
+})
+
 test_that("observation stays are left out unless asked for", {
   con <- mem_con()
   setup(con, list(pe_adm("E1", "P1", "2021-03-01", inpt = FALSE, obs = TRUE)))
@@ -114,4 +131,13 @@ test_that("temporary tables and registered code sets are cleaned up", {
   left <- DBI::dbGetQuery(con, "SELECT table_name FROM duckdb_tables() WHERE temporary")$table_name
   expect_length(left, 0)
   expect_false(any(grepl("^codeset_", DBI::dbListTables(con))))
+})
+
+test_that("a study with two exclusion sets compiles and runs (bug found 2026-12-21)", {
+  s <- t1_study()
+  s$eligibility$exclusions <- list("sepsis_v1", "cirrhosis_v1")
+  sql <- compile_study(s, lib_load())
+  expect_false(any(grepl("\n\\s*union", sub("create or replace.*", "", sql[["cand"]]))))
+  r <- build_analytic(pe_test_con(), s, lib_load())
+  expect_gt(nrow(r$data), 0)
 })

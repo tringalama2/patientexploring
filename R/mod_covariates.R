@@ -1,4 +1,4 @@
-# Screen 6: adjustment variables (design spec 6, Fourati component 3).
+# Screen 6: covariates (design spec 6, Fourati component 3).
 # Measured in the 365 days before time zero or present on admission; anything
 # measured later is listed greyed out with the reason.
 
@@ -8,6 +8,7 @@ mod_covariates_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
     shiny::p(help_text("covariates.what")),
+    shiny::p(class = "small text-muted", help_text("elig.no_season")),
     shiny::h5("Adjust for"),
     shiny::uiOutput(ns("groups")),
     shiny::h5(class = "mt-3", "Describe in Table 1 only"),
@@ -63,7 +64,7 @@ mod_covariates_server <- function(id, state) {
       f <- state$results$feasibility
       epv <- if (!is.null(f)) f[f$check == "epv", ] else NULL
       shiny::tagList(
-        shiny::p(class = "small", sprintf("%d adjustment variable%s chosen.", n, if (n == 1) "" else "s")),
+        shiny::p(class = "small", sprintf("%d covariate%s chosen.", n, if (n == 1) "" else "s")),
         if (!is.null(epv) && nrow(epv) && epv$status != "pass") shiny::div(class = "alert alert-warning small", epv$message)
       )
     })
@@ -71,7 +72,7 @@ mod_covariates_server <- function(id, state) {
       o <- opts()
       no <- o[!o$allowed, ]
       if (!nrow(no)) return(NULL)
-      bslib::accordion(open = FALSE, bslib::accordion_panel(sprintf("Not available as adjustment variables (%d)", nrow(no)),
+      bslib::accordion(open = FALSE, bslib::accordion_panel(sprintf("Not available as covariates (%d)", nrow(no)),
         shiny::tags$ul(class = "small text-muted", lapply(seq_len(nrow(no)), function(i) shiny::tags$li(shiny::strong(no$label[i]), ": ", no$reason[i])))))
     })
   })

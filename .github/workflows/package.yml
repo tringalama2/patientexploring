@@ -71,7 +71,14 @@ jobs:
             codesign --verify --deep --strict --verbose=2 "$work/$app_name"
             ln -s /Applications "$work/Applications"
             rm "$dmg"
-            hdiutil create -volname "${app_name%.app}" -srcfolder "$work" -ov -format UDZO "$dmg"
+            # hdiutil create sometimes fails with "Resource busy" on hosted
+            # runners while the system still holds the just-detached image or
+            # scans the new folder; retry a few times with a pause.
+            for i in 1 2 3 4 5; do
+              if hdiutil create -volname "${app_name%.app}" -srcfolder "$work" -ov -format UDZO "$dmg"; then break; fi
+              if [ "$i" = 5 ]; then exit 1; fi
+              echo "hdiutil create failed (attempt $i), retrying in 15 s"; sleep 15
+            done
             echo "Rebuilt $dmg with a valid ad-hoc signature" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       - name: Report installer sizes

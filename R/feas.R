@@ -9,15 +9,17 @@
     status = status, message = message)
 }
 
-#' Feasibility checks for a pathway A analysis
+#' Feasibility checks before a result is shown (both pathways)
 #' @param df from [build_analytic()]`$data`
 #' @param study a `pe_study`
 #' @param lib from [lib_load()]
 #' @param model optional `pe_model` (for the degrees of freedom)
+#' @param iptw optional `pe_iptw` from [an_iptw()] (pathway B: overlap,
+#'   weights, balance and effective sample size checks)
 #' @return a tibble: `check`, `value`, `threshold`, `status` (pass /
 #'   soft_fail / hard_fail), `message`
 #' @keywords internal
-feas_check <- function(df, study, lib, model = NULL) {
+feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
   p <- an_prepare(df, study, lib)
   d <- p$df
   y <- d[[p$outcome]]
@@ -39,7 +41,8 @@ feas_check <- function(df, study, lib, model = NULL) {
   if (p$exposure_kind != "continuous") {
     tab <- table(d$.group)
     tab <- tab[names(tab) != "Unknown"]
-    small <- min(tab[-1], Inf)
+    # Pathway B needs both arms; pathway A the non-reference groups.
+    small <- min(if (identical(study$pathway, "tte")) tab else tab[-1], Inf)
     out$exposed <- .feas_row("exposed", if (is.finite(small)) small else 0, PE_MIN_EXPOSED,
       if (!is.finite(small) || small < PE_MIN_EXPOSED) "hard_fail" else "pass",
       if (!is.finite(small) || small < PE_MIN_EXPOSED) {
@@ -61,10 +64,53 @@ feas_check <- function(df, study, lib, model = NULL) {
     dfree <- model$df_adjusted %||% .feas_df(p)
     epv <- min(ev, nonev) / max(dfree, 1)
     out$epv <- .feas_row("epv", round(epv, 1), PE_MIN_EPV, if (epv < PE_MIN_EPV) "soft_fail" else "pass",
-      if (epv < PE_MIN_EPV) sprintf("There are fewer than %d outcome events per adjustment variable; consider fewer covariates.",
-        PE_MIN_EPV) else sprintf("At least %d outcome events per adjustment variable.", PE_MIN_EPV))
+      if (epv < PE_MIN_EPV) sprintf("There are fewer than %d outcome events per covariate; consider fewer covariates.",
+        PE_MIN_EPV) else sprintf("At least %d outcome events per covariate.", PE_MIN_EPV))
   }
+  if (!is.null(iptw)) out <- c(out, .feas_iptw(iptw, study, lib))
   do.call(rbind, unname(out))
+}
+
+# Pathway B checks after weighting (plan M5 call 7; Fourati 2026 p.11):
+# no overlap is a hard fail; extreme weights, imbalance after weighting and
+# a low effective sample size are soft fails.
+.feas_iptw <- function(fit, study, lib) {
+  out <- list()
+  ps <- fit$w$ps
+  g <- fit$data$.treat == 1L
+  # Any patient whose estimated chance of treatment is (near) 0 or 1 has no
+  # counterpart in the other group (positivity violation), even when the two
+  # groups' overall ranges overlap.
+  certain <- sum(ps < PE_PS_EPS | ps > 1 - PE_PS_EPS)
+  overlap <- any(g) && any(!g) && max(ps[g]) > min(ps[!g]) && max(ps[!g]) > min(ps[g]) && certain == 0
+  out$overlap <- .feas_row("overlap", as.numeric(overlap), 1, if (overlap) "pass" else "hard_fail",
+    if (overlap) "The intervention and comparison groups overlap in their chance of treatment." else
+      paste("Some patients were certain to get, or certain not to get, the treatment given their covariates, so the",
+        "intervention and comparison groups can't be compared fairly. Narrow the cohort or change the covariates."))
+  w <- fit$w$weights
+  mw <- max(w)
+  out$max_weight <- .feas_row("max_weight", round(mw, 1), PE_MAX_STAB_WEIGHT,
+    if (mw > PE_MAX_STAB_WEIGHT) "soft_fail" else "pass",
+    if (mw > PE_MAX_STAB_WEIGHT) sprintf("Some patients get a weight over %d, so a few patients drive the result; check the weight plot.",
+      as.integer(PE_MAX_STAB_WEIGHT)) else sprintf("No weight is over %d.", as.integer(PE_MAX_STAB_WEIGHT)))
+  if (overlap) {
+    bal <- an_balance(fit, study, lib)$table
+    worst <- if (nrow(bal)) max(bal$smd_after) else 0
+    out$balance <- .feas_row("balance", round(worst, 3), PE_MAX_SMD, if (worst > PE_MAX_SMD) "soft_fail" else "pass",
+      if (worst > PE_MAX_SMD) sprintf("After weighting, at least one covariate still differs between the intervention and comparison groups (standardized difference over %.2f).",
+        PE_MAX_SMD) else sprintf("After weighting, every covariate is balanced (standardized difference under %.2f).", PE_MAX_SMD))
+  }
+  ess <- vapply(c(TRUE, FALSE), function(k) {
+    ww <- w[g == k]
+    if (!length(ww)) return(0)
+    (sum(ww)^2 / sum(ww^2)) / length(ww)
+  }, 0)
+  low <- min(ess)
+  out$ess <- .feas_row("ess", round(100 * low, 1), 100 * PE_ESS_MIN_SHARE, if (low < PE_ESS_MIN_SHARE) "soft_fail" else "pass",
+    if (low < PE_ESS_MIN_SHARE) sprintf("Weighting leaves the intervention or comparison group with the information of fewer than %d%% of its patients; the estimate is less precise than the counts suggest.",
+      as.integer(100 * PE_ESS_MIN_SHARE)) else sprintf("The intervention and comparison groups each keep the information of at least %d%% of its patients after weighting.",
+      as.integer(100 * PE_ESS_MIN_SHARE)))
+  out
 }
 
 # Degrees of freedom of the adjusted model without fitting it.

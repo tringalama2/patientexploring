@@ -1,0 +1,6 @@
+code,code_type,match,description
+J95851,icd10,exact,Ventilator associated pneumonia
+B59,icd10,exact,Pneumocystosis
+B250,icd10,exact,Cytomegaloviral pneumonitis
+P23,icd10,prefix,Congenital pneumonia
+A15,icd10,prefix,Respiratory tuberculosis

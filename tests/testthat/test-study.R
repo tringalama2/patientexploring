@@ -31,11 +31,12 @@ test_that("the T1 study is valid and warns about draft code sets", {
 })
 
 test_that("each broken choice gets a plain message", {
-  s <- t1(); s$pathway <- "tte"; expect_match(errs(s), "milestone 5", all = FALSE)
+  s <- t1(); s$pathway <- "tte"; expect_match(errs(s), "no separate exposure", all = FALSE)
+  s <- t1(); s$pathway <- "trial"; expect_match(errs(s), "kind of question", all = FALSE)
   s <- t1(); s$unit <- "people"; expect_match(errs(s), "unit of analysis", all = FALSE)
   s <- t1(); s$eligibility$index_codeset <- NULL; expect_match(errs(s), "Choose the diagnosis", all = FALSE)
   s <- t1(); s$eligibility$index_codeset <- "nope"; expect_match(errs(s), "unknown code set", all = FALSE)
-  s <- t1(); s$eligibility$dx_position <- "first"; expect_match(errs(s), "cohort rule", all = FALSE)
+  s <- t1(); s$eligibility$dx_position <- "first"; expect_match(errs(s), "diagnosis rule", all = FALSE)
   s <- t1(); s$eligibility$age_min <- 70L; s$eligibility$age_max <- 60L; expect_match(errs(s), "age", all = FALSE)
   s <- t1(); s$eligibility$age_min <- 120L; expect_match(errs(s), "age", all = FALSE)
   s <- t1(); s$outcome$variable <- NULL; expect_match(errs(s), "Choose an outcome", all = FALSE)

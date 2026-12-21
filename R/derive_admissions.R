@@ -14,7 +14,8 @@ derive_admissions <- function(con) {
     death = .sql_in(PE_DEATH_DISPOSITIONS),
     death_unknown = .sql_in(PE_DISPOSITION_UNKNOWN),
     poa_present = .sql_in(PE_POA_PRESENT),
-    poa_not_present = .sql_in(PE_POA_NOT_PRESENT)
+    poa_not_present = .sql_in(PE_POA_NOT_PRESENT),
+    poa_elig_no = .sql_in(PE_POA_ELIG_NO)
   )
   for (nm in c("admissions", "admission_dx")) {
     sql <- glue::glue(.pe_sql(nm, "derive"), .envir = list2env(vals), .open = "{{", .close = "}}")

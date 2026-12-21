@@ -5,12 +5,13 @@ app_test_state <- function(study = study_new()) {
     study = study, count = NULL, results = NULL, notes = character(0), study_rev = 0L)
 }
 
-test_that("the question screen keeps the treatment-decision pathway closed for now", {
+test_that("the question screen offers both pathways and keeps the title", {
   html <- as.character(mod_question_ui("q"))
-  expect_match(html, "Coming in the next version")
+  expect_no_match(html, "Coming in the next version")
+  expect_match(html, 'value="tte"')
   pe_test_server(mod_question_server, args = list(state = app_test_state()), {
     session$setInputs(pathway = "tte")
-    expect_equal(state$study$pathway, "association")
+    expect_equal(state$study$pathway, "tte")
     session$setInputs(title = "PE trends")
     expect_equal(state$study$title, "PE trends")
   })
@@ -52,4 +53,22 @@ test_that("the time-zero picture builds for every outcome without warnings", {
     expect_s3_class(p, "ggplot")
     expect_no_warning(ggplot2::ggplot_build(p))
   }
+})
+
+test_that("screen 2 shows the study's actual enrollment window for the chosen outcome", {
+  lib <- lib_load()
+  s <- t1_study("death_90d")
+  txt <- enrollment_window_text(s, lib)
+  expect_match(txt, "June 1, 2020 to March 2, 2025")
+  expect_match(txt, "90-day")
+  expect_match(enrollment_window_text(t1_study("inhospital_death"), lib), "June 1, 2020 to May 31, 2025")
+  s$outcome$variable <- NULL
+  expect_match(enrollment_window_text(s, lib), "outcome you choose")
+})
+
+test_that("the exposure and covariate screens explain why there is no season, month or weekday", {
+  expect_match(as.character(mod_covariates_ui("c")), "season")
+  pe_test_server(mod_exposure_server, args = list(state = app_test_state(t1_study())), {
+    expect_match(paste(as.character(output$body$html), collapse = ""), "season")
+  })
 })

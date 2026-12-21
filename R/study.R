@@ -4,7 +4,7 @@
 PE_STUDY_SCHEMA <- 1L
 
 #' A new study with defaults filled in
-#' @param pathway `"association"` (pathway A); `"tte"` comes in milestone 5
+#' @param pathway `"association"` (pathway A) or `"tte"` (pathway B, target trial emulation)
 #' @return a `pe_study` list
 #' @keywords internal
 study_new <- function(pathway = "association") {
@@ -16,14 +16,22 @@ study_new <- function(pathway = "association") {
     unit = "index_admission",
     eligibility = list(
       index_codeset = NULL, dx_position = "poa_any", include_observation = FALSE,
-      age_min = 18L, age_max = NULL, exclusions = list()
+      age_min = 18L, age_max = NULL, exclusions = list(),
+      # "any", "icu_only" or "no_icu": the stay's admitting unit (Steve, 2026-12-21)
+      icu_admission = "any"
     ),
     time_zero = list(anchor = "admission_date"),
     exposure = list(variable = NULL),
     outcome = list(variable = NULL),
     covariates = list(),
     describe = list(),
-    export = list(suppress_small_cells = TRUE)
+    export = list(suppress_small_cells = TRUE),
+    # Pathway B only (dev spec 5.1): treat vs. no treatment within the grace
+    # period, new users only, IPTW with stabilized weights for the ATE.
+    strategies = if (identical(pathway, "tte")) {
+      list(treat = NULL, control = "none", grace_days = PE_GRACE_DAYS, new_user_days = PE_NEW_USER_DAYS)
+    },
+    analysis = if (identical(pathway, "tte")) list(estimand = "ATE", method = "iptw_stabilized")
   ), class = "pe_study")
 }
 
@@ -48,8 +56,12 @@ study_validate <- function(study, lib, extra_codesets = character()) {
   e <- study$eligibility %||% list()
   used_sets <- character(0)
 
-  if (!identical(study$pathway, "association")) {
-    err <- c(err, "Only the association pathway is available so far; the treatment-decision pathway arrives in milestone 5.")
+  tte <- identical(study$pathway, "tte")
+  if (!tte && !identical(study$pathway, "association")) {
+    err <- c(err, "Choose the kind of question: an association, or a treatment decision.")
+  }
+  if (tte && !identical(study$unit, "index_admission")) {
+    err <- c(err, "A treatment-decision study uses each patient's first qualifying admission only.")
   }
   if (!(study$unit %||% "") %in% c("index_admission", "all_admissions")) {
     err <- c(err, "Choose the unit of analysis: first admission per patient, or every qualifying admission.")
@@ -65,7 +77,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     err <- c(err, check_set(e$index_codeset, "The cohort diagnosis"))
   }
   if (!(e$dx_position %||% "") %in% c("poa_any", "principal")) {
-    err <- c(err, "Choose the cohort rule: coded and present on admission, or principal diagnosis only.")
+    err <- c(err, "Choose the diagnosis rule: present on admission, or principal diagnosis only.")
   }
   ok_age <- function(x) is.null(x) || (is.numeric(x) && length(x) == 1L && x == round(x) && x >= 0 && x <= PE_AGE_CAP)
   if (!ok_age(e$age_min) || !ok_age(e$age_max)) {
@@ -74,6 +86,9 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     err <- c(err, "The youngest age is above the oldest age.")
   }
   for (x in e$exclusions) err <- c(err, check_set(x, "An exclusion"))
+  if (!(e$icu_admission %||% "any") %in% c("any", "icu_only", "no_icu")) {
+    err <- c(err, "Choose which stays to keep by ICU admission: all, ICU admissions only, or no ICU admissions.")
+  }
 
   check_var <- function(id, role, what) {
     if (is.null(id)) return(sprintf("Choose %s.", what))
@@ -86,7 +101,30 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     if (!is.null(v$params$codeset)) used_sets <<- c(used_sets, v$params$codeset)
     timing_check(v, role)
   }
-  err <- c(err, check_var(study$exposure$variable, "exposure_a", "an exposure"))
+  if (tte) {
+    st <- study$strategies %||% list()
+    if (!is.null(study$exposure$variable)) {
+      err <- c(err, "A treatment-decision study compares treatments, so it has no separate exposure; clear the exposure.")
+    }
+    if (is.null(st$treat)) {
+      err <- c(err, "Choose the treatment to compare against no treatment.")
+    } else if (!st$treat %in% cs$id[cs$role == "strategy"]) {
+      err <- c(err, "That code set can't define a treatment; choose a medication from the list.")
+    } else {
+      used_sets <- c(used_sets, st$treat)
+    }
+    if (!identical(st$control %||% "none", "none")) err <- c(err, "The comparison group must be no treatment in this version.")
+    err <- c(err, timing_check_strategy(st$grace_days, st$new_user_days))
+    ov <- lib[[study$outcome$variable %||% ""]]
+    if (!is.null(ov) && identical(ov$params$codeset, st$treat %||% "")) {
+      err <- c(err, sprintf("%s is the treatment itself, so it can't be the outcome; choose another outcome.", ov$label))
+    }
+    if (!is.null(ov) && !identical(ov$kind, "binary")) {
+      err <- c(err, sprintf("%s isn't a yes/no outcome; a treatment-decision study reports risks, so choose a yes/no outcome.", ov$label))
+    }
+  } else {
+    err <- c(err, check_var(study$exposure$variable, "exposure_a", "an exposure"))
+  }
   err <- c(err, check_var(study$outcome$variable, "outcome", "an outcome"))
   covs <- as.character(unlist(study$covariates))
   for (cv in covs) err <- c(err, check_var(cv, "covariate", "a covariate"))
@@ -142,14 +180,25 @@ study_fill_defaults <- function(s) {
     if (!is.null(s[[k]]) && (!is.list(s[[k]]) || (length(s[[k]]) && is.null(names(s[[k]]))))) return(NULL)
     s[[k]] <- utils::modifyList(d[[k]], s[[k]] %||% list(), keep.null = TRUE)
   }
+  for (k in c("strategies", "analysis")) {
+    if (is.null(d[[k]])) next
+    if (!is.null(s[[k]]) && (!is.list(s[[k]]) || (length(s[[k]]) && is.null(names(s[[k]]))))) return(NULL)
+    s[[k]] <- utils::modifyList(d[[k]], s[[k]] %||% list(), keep.null = TRUE)
+  }
   for (k in setdiff(names(d), names(s))) s[k] <- list(d[[k]])
   e <- s$eligibility
   ok <- .is_id(s$pathway) && .is_id(s$unit) && (is.null(s$title) || (is.character(s$title) && length(s$title) == 1L)) &&
     .is_opt_id(e$index_codeset) && .is_id(e$dx_position) && is.logical(e$include_observation) &&
     length(e$include_observation) == 1L && .is_opt_num(e$age_min) && .is_opt_num(e$age_max) &&
-    .is_id_list(e$exclusions %||% list()) && .is_id(s$time_zero$anchor) &&
+    .is_id_list(e$exclusions %||% list()) && (is.null(e$icu_admission) || .is_id(e$icu_admission)) &&
+    .is_id(s$time_zero$anchor) &&
     .is_opt_id(s$exposure$variable) && .is_opt_id(s$outcome$variable) &&
     .is_id_list(s$covariates %||% list()) && .is_id_list(s$describe %||% list())
+  if (identical(s$pathway, "tte")) {
+    st <- s$strategies
+    ok <- ok && .is_opt_id(st$treat) && .is_id(st$control) && .is_opt_num(st$grace_days) && .is_opt_num(st$new_user_days) &&
+      .is_id(s$analysis$estimand) && .is_id(s$analysis$method)
+  }
   cc <- s$custom_codesets
   if (!is.null(cc)) {
     ok <- ok && is.list(cc) && all(vapply(cc, function(x) {

@@ -71,7 +71,22 @@ test_that("synthetic diagnoses use the real Fresno spellings and types", {
   enc <- utils::read.csv(file.path(d, "encounters.csv"), colClasses = "character")
   expect_true(all(enc$is_inpatient_admission %in% c("0", "1")))
   m <- pe_test_manifest()
-  expect_equal(m$generator_version, 3L)
+  expect_equal(m$generator_version, 8L)
   expect_gt(m$n_pe_index_poa_in_window, m$n_pe_index_principal_in_window)
   expect_lt(m$n_admissions_with_principal, m$n_admissions_fresno)
+})
+
+test_that("generator v5 plants CAP admissions with steroid orders, inhaled and cancelled decoys (plan M5b)", {
+  d <- pe_test_dir()
+  mo <- utils::read.csv(file.path(d, "medication_orders.csv"), colClasses = "character")
+  gc <- mo[mo$medication_pharmaceutical_class == "GLUCOCORTICOIDS", ]
+  expect_gt(nrow(gc), 0)
+  expect_true("Inhalation" %in% gc$medication_route)
+  expect_true(any(nzchar(gc$medication_order_discontinued_date) &
+    gc$medication_order_discontinued_date < gc$medication_order_start_date))
+  expect_true(all(c("Inpatient", "Outpatient") %in% gc$medication_order_mode))
+  expect_false(anyDuplicated(mo$medication_order_id) > 0)
+  dx <- rbind(utils::read.csv(file.path(d, "diagnoses1of2.csv"), colClasses = "character"),
+    utils::read.csv(file.path(d, "diagnoses2of2.csv"), colClasses = "character"))
+  expect_true(all(c("J18.9", "U07.1") %in% dx$icd10_code))
 })
