@@ -99,6 +99,10 @@ _Avoid_: causal question, TTE question, pathway B
 In an association question, the characteristic the cohort is compared by. It must be known at time zero.
 _Avoid_: using it for treatment strategies
 
+**Comparison group**:
+The group the exposure group is compared against (the C in PICO); odds ratios are measured relative to it. In a treatment-decision question, it is the arm of the comparator strategy.
+_Avoid_: reference group, control group, unexposed
+
 **Treatment strategy**:
 In a treatment-decision question, one of the two choices a clinician could make, started within the grace period.
 _Avoid_: exposure, treatment group
