@@ -12,7 +12,7 @@ app_steps <- function() {
   tibble::tibble(
     id = c("load", "question", "eligibility", "timezero", "exposure", "outcome", "covariates", "analysis", "results"),
     number = 0:8,
-    title = c("Load data", "Question type", "Who is in the study", "Time zero", "Exposure",
+    title = c("Load data", "Question type", "Who is in the study", "Time zero", "Exposure or intervention",
       "Outcome", "Covariates", "Check and run", "Results"),
     tte_component = c(NA, NA, "1", "4", "2", "5", "3", "6, 7", NA)
   )

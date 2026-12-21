@@ -40,7 +40,7 @@ test_that("the weighted Table 1 export carries no counts", {
   w <- out_table1_weighted(r$table1_weighted, r$table1$groups)
   expect_false(any(w$Characteristic == "N"))
   body <- unlist(w[, c("Overall", r$table1$groups)])
-  expect_true(all(body == "" | grepl("%$|\\[", body)))
+  expect_true(all(body == "" | body == "<11" | grepl("%$|\\[", body)))
 })
 
 test_that("the pathway B bundle has every table, the plots and a Word file, and no patient-level columns", {
@@ -58,4 +58,19 @@ test_that("the pathway B bundle has every table, the plots and a Word file, and 
 test_that("pathway A methods still pass the banned-word test", {
   pat <- paste0("\\b(", paste(PE_BANNED_CAUSAL, collapse = "|"), ")\\b")
   expect_false(grepl(pat, tolower(out_methods(t1_study(), lib_load()))))
+})
+
+test_that("the weighted Table 1 export hides a weighted percentage whose cell has 1 to 10 patients (review C1)", {
+  r <- t5_results()
+  t1w <- r$table1_weighted
+  expect_true("n_raw" %in% names(t1w$data))
+  i <- which(t1w$data$level != "")[1]
+  t1w$data$n_raw[i] <- 3
+  w <- out_table1_weighted(t1w, r$table1$groups)
+  row <- t1w$data[i, ]
+  label <- if (row$level == "Yes") row$label else paste0("    ", row$level)
+  k <- which(w$Characteristic == label)[1]
+  expect_equal(w[[row$group]][k], "<11")
+  expect_true(nzchar(out_table1_weighted(t1w, r$table1$groups, exact_counts = TRUE)[[row$group]][k]))
+  expect_false(out_table1_weighted(t1w, r$table1$groups, exact_counts = TRUE)[[row$group]][k] == "<11")
 })

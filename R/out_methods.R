@@ -70,9 +70,13 @@ out_methods <- function(study, lib, results = list()) {
     } else {
       "The unit of analysis was each patient's first qualifying hospital admission in the study period."
     },
+    poa_sentence = paste0(
+      " A code counted as present on admission unless its present-on-admission indicator was N (not present);",
+      " codes marked unknown, clinically undetermined, exempt or with no indicator counted.",
+      if (tte && identical(e$dx_position, "principal")) " The principal diagnosis also had to be present on admission by this rule." else ""),
     cohort_sentence = sprintf("We included %s with an ICD-10-CM code from %s %s.",
       if (isTRUE(e$include_observation)) "inpatient admissions and observation stays" else "inpatient admissions",
-      if (identical(idx$role, "custom")) sprintf("the custom list \u201c%s\u201d", idx$title) else
+      if (identical(idx$role, "custom")) sprintf("the custom code set \u201c%s\u201d", idx$title) else
         sprintf("the %s code set (%s, version %d)", idx$title, idx$id, idx$version),
       rule_main),
     age_sentence = sprintf("Patients were aged %d%s at admission. ", as.integer(e$age_min %||% 0L),

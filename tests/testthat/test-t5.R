@@ -35,3 +35,30 @@ test_that("a pathway B study that fails a hard check returns checks and flow but
   expect_true(nrow(r$flow) > 0)
   expect_match(r$effect$reason, "feasibility")
 })
+
+# Review fixes (M5 final review): extreme cases end in plain checks, not R errors.
+t5_b <- function() build_analytic(pe_t5_con(), t5_study(), lib_load())
+
+test_that("a treated subgroup certain to be treated is a hard fail on overlap (review I1)", {
+  b <- t5_b()
+  tr <- which(b$data$treated)
+  b$data$insurance[tr[seq_len(length(tr) %/% 2)]] <- "Only treated"
+  a <- .analyse_tte(b, t5_study(), lib_load())
+  expect_equal(a$feasibility$status[a$feasibility$check == "overlap"], "hard_fail")
+  expect_null(a$effect)
+})
+
+test_that("a group with no events gives no estimate, with a plain reason (review I2)", {
+  b <- t5_b()
+  b$data$death_90d[b$data$treated] <- FALSE
+  a <- .analyse_tte(b, t5_study(), lib_load())
+  expect_null(a$effect)
+  expect_true(any(a$feasibility$status == "hard_fail" & grepl("no patients with the outcome|without the outcome", a$feasibility$message)))
+})
+
+test_that("an unexpected error in the effect step becomes a hard-fail row (review I5)", {
+  local_mocked_bindings(an_iptw_effect = function(...) stop("boom"))
+  a <- .analyse_tte(t5_b(), t5_study(), lib_load())
+  expect_null(a$effect)
+  expect_true(any(a$feasibility$status == "hard_fail"))
+})

@@ -78,11 +78,15 @@ feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
   out <- list()
   ps <- fit$w$ps
   g <- fit$data$.treat == 1L
-  overlap <- any(g) && any(!g) && max(ps[g]) > min(ps[!g]) && max(ps[!g]) > min(ps[g]) &&
-    min(ps[g]) < 1 - 1e-6 && max(ps[!g]) > 1e-6
+  # Any patient whose estimated chance of treatment is (near) 0 or 1 has no
+  # counterpart in the other group (positivity violation), even when the two
+  # groups' overall ranges overlap.
+  certain <- sum(ps < PE_PS_EPS | ps > 1 - PE_PS_EPS)
+  overlap <- any(g) && any(!g) && max(ps[g]) > min(ps[!g]) && max(ps[!g]) > min(ps[g]) && certain == 0
   out$overlap <- .feas_row("overlap", as.numeric(overlap), 1, if (overlap) "pass" else "hard_fail",
-    if (overlap) "The treated and untreated patients overlap in their chance of treatment." else
-      "The treated and untreated patients don't overlap in their chance of treatment, so they can't be compared fairly. Narrow the cohort or change the covariates.")
+    if (overlap) "The intervention and comparison groups overlap in their chance of treatment." else
+      paste("Some patients were certain to get, or certain not to get, the treatment given their covariates, so the",
+        "intervention and comparison groups can't be compared fairly. Narrow the cohort or change the covariates."))
   w <- fit$w$weights
   mw <- max(w)
   out$max_weight <- .feas_row("max_weight", round(mw, 1), PE_MAX_STAB_WEIGHT,

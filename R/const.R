@@ -103,6 +103,12 @@ PE_MAX_STAB_WEIGHT <- 10
 # arm's n the effective sample size after weighting should keep (a soft
 # flag below it; Austin & Stuart 2015, Stat Med 34:3661, on checking IPTW).
 PE_GRACE_MAX <- 30L
+
+# A propensity score this close to 0 or 1 means a patient was certain to get
+# (or not get) the treatment: a positivity violation, a hard fail on overlap.
+# Source: M5 final review (2026-12-21); Hernan & Robins, Causal Inference:
+# What If (2020), section 3.3 (positivity).
+PE_PS_EPS <- 1e-6
 PE_ESS_MIN_SHARE <- 0.5
 PE_SMALL_CELL_MAX <- 10L
 

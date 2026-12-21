@@ -64,3 +64,14 @@ test_that("the arm is set by the procedure date within the grace period, and pre
   expect_lt(nu$n_units, prev) # some prevalent users were dropped
   expect_equal(nu$n_units, nrow(d))
 })
+
+test_that("the outcome can't be the treatment itself (review I3)", {
+  lib <- lib_load()
+  tavr_out <- names(Filter(function(v) identical(v$params$codeset, "tavr_cpt_v1") && "outcome" %in% v$roles, lib))
+  expect_gt(length(tavr_out), 0)
+  s <- t5_study(); s$outcome$variable <- tavr_out[1]
+  v <- study_validate(s, lib)
+  expect_false(v$ok)
+  expect_match(paste(v$errors, collapse = " "), "the treatment itself")
+  expect_false(tavr_out[1] %in% outcome_choices(lib, t5_study())$id)
+})

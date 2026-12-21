@@ -145,17 +145,21 @@ an_table1_weighted <- function(fit, study, lib) {
       i <- if (gn == "Overall") rep(TRUE, nrow(d)) else d$.group == gn
       if (kind == "continuous") {
         q <- .wquant(x[i], w[i], c(0.5, 0.25, 0.75))
-        return(tibble::tibble(level = "", group = gn, pct = NA_real_, median = q[1], q1 = q[2], q3 = q[3]))
+        return(tibble::tibble(level = "", group = gn, pct = NA_real_, median = q[1], q1 = q[2], q3 = q[3],
+          n_raw = sum(i & !is.na(x))))
       }
       if (kind == "binary") {
+        # the smaller of yes and no: either one of 1 to 10 gives the other away
         return(tibble::tibble(level = "Yes", group = gn, pct = 100 * sum(w[i] * (x[i] %in% TRUE)) / sum(w[i]),
-          median = NA_real_, q1 = NA_real_, q3 = NA_real_))
+          median = NA_real_, q1 = NA_real_, q3 = NA_real_,
+          n_raw = { y <- sum(x[i] %in% TRUE); nn <- sum(!(x[i] %in% TRUE)); if (y == 0 || nn == 0) max(y, nn) else min(y, nn) }))
       }
       lv <- names(sort(table(x), decreasing = TRUE))
       lv <- c(setdiff(lv, "Unknown"), intersect("Unknown", lv))
       tibble::tibble(level = lv, group = gn,
         pct = vapply(lv, function(l) 100 * sum(w[i] * (x[i] == l)) / sum(w[i]), 0),
-        median = NA_real_, q1 = NA_real_, q3 = NA_real_)
+        median = NA_real_, q1 = NA_real_, q3 = NA_real_,
+        n_raw = vapply(lv, function(l) sum(x[i] == l, na.rm = TRUE), 0, USE.NAMES = FALSE))
     }
     out <- do.call(rbind, lapply(groups, one))
     smd <- bal$smd_after[bal$variable == v]

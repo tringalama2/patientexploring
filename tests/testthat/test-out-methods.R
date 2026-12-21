@@ -49,3 +49,13 @@ test_that("the flow diagram has one box per step and shows hidden counts as <11"
   expect_equal(nrow(b), 3)
   expect_true(any(grepl("<11", b$label)))
 })
+
+test_that("the methods state the POA rule, and pathway B's principal rule needs POA (review I4)", {
+  lib <- lib_load()
+  a <- out_methods(t1_study(), lib)
+  expect_match(a, "unless its present-on-admission indicator was N")
+  expect_no_match(a, "principal diagnosis also had to be present")
+  b <- t5_study(); b$eligibility$dx_position <- "principal"
+  expect_match(out_methods(b, lib), "principal diagnosis also had to be present on admission")
+  expect_no_match(out_methods(t5_study(), lib), "\\barms?\\b")
+})

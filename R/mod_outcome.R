@@ -5,7 +5,10 @@
 #' @keywords internal
 outcome_choices <- function(lib, study) {
   ch <- lib_choices(lib, "outcome")
-  if (identical(study$pathway, "tte")) ch <- ch[vapply(ch$id, function(v) identical(lib[[v]]$kind, "binary"), TRUE), ]
+  if (identical(study$pathway, "tte")) {
+    treat <- study$strategies$treat %||% ""
+    ch <- ch[vapply(ch$id, function(v) identical(lib[[v]]$kind, "binary") && !identical(lib[[v]]$params$codeset, treat), TRUE), ]
+  }
   ch
 }
 

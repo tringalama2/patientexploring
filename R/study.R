@@ -111,6 +111,9 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     if (!identical(st$control %||% "none", "none")) err <- c(err, "The comparison group must be no treatment in this version.")
     err <- c(err, timing_check_strategy(st$grace_days, st$new_user_days))
     ov <- lib[[study$outcome$variable %||% ""]]
+    if (!is.null(ov) && identical(ov$params$codeset, st$treat %||% "")) {
+      err <- c(err, sprintf("%s is the treatment itself, so it can't be the outcome; choose another outcome.", ov$label))
+    }
     if (!is.null(ov) && !identical(ov$kind, "binary")) {
       err <- c(err, sprintf("%s isn't a yes/no outcome; a treatment-decision study reports risks, so choose a yes/no outcome.", ov$label))
     }

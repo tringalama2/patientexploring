@@ -72,7 +72,7 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
   tabs <- if (tte) {
     list(
       table1 = out_table1(results$table1, exact_counts),
-      table1_weighted = out_table1_weighted(results$table1_weighted, results$table1$groups),
+      table1_weighted = out_table1_weighted(results$table1_weighted, results$table1$groups, exact_counts),
       balance = out_balance(results$balance),
       effect = out_effect(results$effect, exact_counts),
       protocol = results$protocol,
@@ -138,7 +138,7 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
   doc <- tab(doc, out_table1(results$table1, exact_counts))
   if (!exact_counts) doc <- par(doc, PE_SECONDARY_NOTE)
   doc <- par(doc, "Table 1b. Characteristics by strategy, after weighting (percentages and medians only)", "heading 2")
-  doc <- tab(doc, out_table1_weighted(results$table1_weighted, results$table1$groups))
+  doc <- tab(doc, out_table1_weighted(results$table1_weighted, results$table1$groups, exact_counts))
   doc <- par(doc, "Table 2. Risk of the outcome by strategy", "heading 2")
   doc <- tab(doc, out_effect(results$effect, exact_counts))
   if (!is.null(results$plots$love)) {

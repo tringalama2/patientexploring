@@ -87,12 +87,25 @@ pe_run_study <- function(con, study, lib = lib_load()) {
       feas_check(d, study, lib, iptw = fit)
     }
   }
-  eff <- if (!is.null(fit) && pe_feasible(feas)) an_iptw_effect(fit, study, lib)
   used <- if (!is.null(fit)) fit$data else an_prepare(d, study, lib)$df
   y <- used[[study$outcome$variable]] %in% TRUE
   arms <- tibble::tibble(arm = levels(used$.group),
     n = vapply(levels(used$.group), function(g) sum(used$.group == g), 0),
     events = vapply(levels(used$.group), function(g) sum(y[used$.group == g]), 0))
+  # A group with no events (or no non-events) gives a falsely precise risk of
+  # 0 (or 1): no estimate, with a plain reason (M5 final review).
+  if (!is.null(fit) && any(arms$events == 0 | arms$events == arms$n)) {
+    feas <- rbind(feas, .feas_row("zero_events", 0, 1, "hard_fail",
+      "The intervention or comparison group has no patients with the outcome (or no patients without it), so risks can't be compared."))
+  }
+  eff <- NULL
+  if (!is.null(fit) && pe_feasible(feas)) {
+    eff <- tryCatch(an_iptw_effect(fit, study, lib), error = function(e) NULL)
+    if (is.null(eff)) {
+      feas <- rbind(feas, .feas_row("effect", 0, 1, "hard_fail",
+        "The risks could not be estimated from the weighted data; try fewer or different covariates."))
+    }
+  }
   list(data = d, fit = fit, feasibility = feas, effect = eff, arms = arms, n = nrow(used), events = sum(y))
 }
 
@@ -114,7 +127,8 @@ pe_run_study <- function(con, study, lib = lib_load()) {
   b <- build_analytic(con, study, lib)
   main <- .analyse_tte(b, study, lib)
   other <- .other_rule(study)
-  sens_rule <- .analyse_tte(build_analytic(con, other, lib), other, lib)
+  sens_rule <- tryCatch(.analyse_tte(build_analytic(con, other, lib), other, lib), error = function(e) NULL) %||%
+    list(effect = NULL, n = NA_real_, events = NA_real_, arms = tibble::tibble(arm = NA_character_, n = NA_real_, events = NA_real_))
   sens_grace <- .analyse_tte(b, study, lib, drop_grace_deaths = TRUE)
   rule_text <- function(s) if (identical(s$eligibility$dx_position, "principal")) "Principal diagnosis" else "Coded and present on admission"
   step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L,
@@ -124,17 +138,17 @@ pe_run_study <- function(con, study, lib = lib_load()) {
   cs <- .codesets_for(study)
   used <- .study_codesets(study, lib)
   fit <- main$fit
-  bal <- if (!is.null(fit)) an_balance(fit, study, lib)
+  bal <- if (!is.null(fit)) tryCatch(an_balance(fit, study, lib), error = function(e) NULL)
   effect <- main$effect
   if (!is.null(effect)) effect$arms <- main$arms
   results <- list(
     study = study,
     flow = flow,
     table1 = an_table1(main$data, study, lib),
-    table1_weighted = if (!is.null(fit)) an_table1_weighted(fit, study, lib),
+    table1_weighted = if (!is.null(fit)) tryCatch(an_table1_weighted(fit, study, lib), error = function(e) NULL),
     balance = bal$table,
     effect = effect %||% list(risks = NULL, reason = "Not run: a feasibility check failed.", arms = main$arms),
-    plots = if (!is.null(fit)) c(list(love = bal$love), an_weight_plots(fit)) else list(),
+    plots = if (!is.null(fit)) c(list(love = bal$love), tryCatch(an_weight_plots(fit), error = function(e) list())) else list(),
     model = NULL,
     feasibility = main$feasibility,
     sensitivity = rbind(

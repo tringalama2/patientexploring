@@ -24,7 +24,8 @@ out_protocol_table <- function(study, lib) {
   treat <- .strategy_label(study)
   ov <- lib[[study$outcome$variable]]
   covs <- vapply(as.character(unlist(study$covariates)), function(v) .text_label(lib[[v]]$label), "")
-  rule <- if (identical(e$dx_position, "principal")) "as the principal diagnosis" else "coded and present on admission"
+  rule <- if (identical(e$dx_position, "principal")) "as the principal diagnosis, not marked as arising during the stay (POA = N)" else
+    "coded and not marked as arising during the stay (POA = N)"
   data.frame(
     Component = c("Eligibility criteria", "Treatment strategies", "Assignment procedures", "Follow-up period",
       "Outcome", "Causal contrast", "Analysis plan"),
@@ -76,15 +77,20 @@ out_effect <- function(effect, exact_counts = FALSE) {
 
 #' Weighted Table 1 for export (percentages and medians only, no counts)
 #' @param t1w `pe_results$table1_weighted`
-#' @param groups arm names
+#' @param groups the intervention and comparison group names
+#' @param exact_counts FALSE hides any weighted percentage or median whose
+#'   cell has 1 to 10 patients (unweighted), since it gives the count back
 #' @return a data.frame: Characteristic, one column per group, SMD
 #' @keywords internal
-out_table1_weighted <- function(t1w, groups) {
+out_table1_weighted <- function(t1w, groups, exact_counts = FALSE) {
   if (is.null(t1w)) return(data.frame(Note = "No weighted table: the weights were not estimated."))
   d <- t1w$data
   cell <- ifelse(d$level == "",
     ifelse(is.na(d$median), "", sprintf("%s [%s, %s]", signif(d$median, 4), signif(d$q1, 4), signif(d$q3, 4))),
     ifelse(is.na(d$pct), "", sprintf("%.1f%%", d$pct)))
+  if (!exact_counts) {
+    cell <- unname(ifelse(.sup_small(d$n_raw, PE_SMALL_CELL_MAX), sprintf("<%d", PE_SMALL_CELL_MAX + 1L), cell))
+  }
   d$row <- ifelse(d$level == "" | d$level == "Yes", d$label, paste0("    ", d$level))
   groups <- c("Overall", groups)
   rows <- lapply(unique(d$variable), function(v) {
