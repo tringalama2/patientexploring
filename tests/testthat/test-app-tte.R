@@ -73,3 +73,22 @@ test_that("the results screen shows the risks, balance and protocol for a T5 run
     expect_match(paste(as.character(output$balance$html), collapse = ""), "after weighting")
   })
 })
+
+test_that("the live count works in pathway B before and after the treatment is chosen", {
+  con <- pe_t5_con()
+  s <- t5_study(); s$strategies$treat <- NULL; s$outcome$variable <- NULL
+  before <- NULL
+  pe_test_server(mod_eligibility_server, args = list(state = tte_state(s, con = con)), {
+    session$flushReact()
+    expect_null(count_message())
+    before <<- state$count
+    expect_gt(before[["units"]], 0)
+  })
+  s$strategies$treat <- "tavr_cpt_v1"
+  pe_test_server(mod_eligibility_server, args = list(state = tte_state(s, con = con)), {
+    session$flushReact()
+    expect_null(count_message())
+    # new users only once a treatment is chosen, so never more than before
+    expect_lte(state$count[["units"]], before[["units"]])
+  })
+})

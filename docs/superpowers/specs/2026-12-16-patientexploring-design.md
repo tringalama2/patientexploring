@@ -246,3 +246,13 @@ The tests run against a **synthetic PEDB-shaped dataset** checked into the repo 
 - Polypharmacy counts unique generic names among active outpatient orders at T0 (§6).
 - The ITT/ATE estimand only, with IPTW, for pathway B in v1 (§2, §6).
 - Cox/time-to-event models moved to v1.1 (cocci uses them, but they aren't needed for the abstract-level target).
+
+### Pathway B calls made in M5 (2026-12-21; plan `docs/superpowers/plans/2026-12-21-v1-m5-pathway-b.md`)
+
+1. Treatment strategies are procedure (CPT) code sets in v1, marked `role: strategy` in `inst/codesets/index.yaml`. The control arm is always "no treatment within the grace period". Medication strategies wait for the medication variables.
+2. The arm is set by the billed CPT's `billing_service_date` falling in `[T0, T0 + grace_days]` on any of the patient's encounters. Treatment after the grace period stays in the control arm (intention to treat). Check 19 in `tools/validate/fresno_checks.R` tests the TAVR timing on the real export.
+3. Pathway B outcomes are yes/no only (in-hospital death, death at 30 or 90 days, 30-day readmission, complications), so that risk difference and risk ratio apply. LOS stays in pathway A.
+4. Time zero is the index admission date. A "date of decision" time zero moves to v1.1.
+5. Death during the grace period: kept in the control arm in the main analysis (Steve's choice, 2026-12-20), with a sensitivity analysis that excludes deaths in the grace period. Clone-censor-weight is a v1.1 idea.
+6. The weighted Table 1 shows percentages, means and SMDs, never counts (weighted counts are pseudo-counts). Export suppression applies to the unweighted table.
+7. Feasibility for B: hard fails are fewer than 10 events, fewer than 50 in either arm, or no propensity-score overlap; soft fails are EPV under 10, an SMD over 0.10 after weighting, a stabilized weight over 10, or an effective sample size under half of an arm.

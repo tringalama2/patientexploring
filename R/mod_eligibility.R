@@ -6,10 +6,20 @@
 # units step doesn't depend on them; in-hospital death has no follow-up
 # window, so the count covers the whole enrollment window until the resident
 # picks an outcome that shortens it.
+# The live count needs only cohort steps, so it fills stand-ins for the rest.
+# Pathway B has no exposure; before a treatment is chosen it counts the
+# eligible index admissions, after that the new users among them.
 .count_study <- function(study) {
-  study$exposure$variable <- study$exposure$variable %||% "admission_year"
   study$outcome$variable <- study$outcome$variable %||% "inhospital_death"
   study$covariates <- list()
+  if (identical(study$pathway, "tte")) {
+    if (!is.null(study$strategies$treat)) return(study)
+    study$pathway <- "association"
+    study$strategies <- NULL
+    study$analysis <- NULL
+    study$unit <- "index_admission"
+  }
+  study$exposure$variable <- study$exposure$variable %||% "admission_year"
   study
 }
 

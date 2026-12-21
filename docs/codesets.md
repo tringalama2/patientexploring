@@ -14,6 +14,10 @@ How much review each kind of set needs:
 | Clinical condition and procedure lists | PE, sepsis, cirrhosis, aortic stenosis, TAVR | Read every code. |
 | Local mappings | Insurance groups | Confirm each row. |
 
+## Roles
+
+Some sets have a `role` in the index (the comorbidity, insurance and outcome sets have none). `condition` sets define who is eligible (screen 2). `strategy` sets define a treatment that pathway B compares against no treatment (screen 4); in v1 only CPT procedure sets can be strategies, and the only one shipped is TAVR (`tavr_cpt_v1`). A strategy set is matched on the billed CPT's service date, so it decides the arm by when the procedure was done, not when it was ordered.
+
 ## Status
 
 Every shipped set was signed off by Steve on 2026-12-20. Cirrhosis and aortic stenosis are at version 2 and sepsis at version 3 after his revisions; all others are at version 1.
