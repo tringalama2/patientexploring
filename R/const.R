@@ -64,6 +64,15 @@ PE_POA_CODES <- c(
 PE_POA_PRESENT <- c("Y", "W", "E")
 PE_POA_NOT_PRESENT <- c("N", "U")
 
+# For the qualifying diagnosis and exclusions (not comorbidities), only POA =
+# N counts as not present: Y, W, E, U and blank all qualify. "Blank" means no
+# POA was recorded for the code on that admission; a row without POA does not
+# override another row's N. Principal-only in pathway B also needs the
+# principal code not to be POA = N; pathway A's principal rule ignores POA.
+# Comorbidity scores keep PE_POA_PRESENT (the published AHRQ/Quan rules).
+# Source: Steve, 2026-12-21 (terminology thread).
+PE_POA_ELIG_NO <- "N"
+
 # Discharge dispositions that mean in-hospital death, compared after trim +
 # upper case. Source: Steve's real Fresno export, fresno_checks check 13
 # (2026-12-19): "Deceased/Expired". "Expired" (synthetic export) and
@@ -79,7 +88,7 @@ PE_MIN_HEADER_MATCH <- 0.8
 
 # Bump whenever the std_* layout or load rules change: a cached pedb.duckdb
 # built under another version is rebuilt on open (dev spec 4.1 step 6).
-PE_SCHEMA_VERSION <- 7L
+PE_SCHEMA_VERSION <- 8L
 
 # Study defaults (dev spec 4.4/4.5). Not used by the spike yet.
 PE_LOOKBACK_DAYS <- 365L

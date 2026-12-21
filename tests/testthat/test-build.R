@@ -31,6 +31,20 @@ test_that("principal rule keeps only admissions whose principal is the index cod
   expect_equal(run(con, t1_study(dx_position = "principal"))$data$patient_id, "P1")
 })
 
+test_that("POA blank, exempt and U qualify; principal with POA = N qualifies for associations only (Steve, 2026-12-21)", {
+  con <- mem_con()
+  setup(con, list(pe_adm("E1", "P1", "2021-03-01", poa = NA), pe_adm("E2", "P2", "2021-03-01", poa = "U"),
+                  pe_adm("E3", "P3", "2021-03-01", poa = "E"), pe_adm("E4", "P4", "2021-03-01", poa = "N", princ = TRUE),
+                  pe_adm("E5", "P5", "2021-03-01", poa = "Y", princ = TRUE)))
+  expect_equal(sort(run(con, t1_study())$data$patient_id), c("P1", "P2", "P3", "P5"))
+  expect_equal(sort(run(con, t1_study(dx_position = "principal"))$data$patient_id), c("P4", "P5"))
+  DBI::dbExecute(con, "create table std_billing (patient_id varchar, billing_procedure_code varchar, billing_service_date date)")
+  b <- t5_study(); b$eligibility$index_codeset <- "pe_i26_v1"
+  expect_equal(count_units(con, b, lib_load())[["units"]], 4)
+  b$eligibility$dx_position <- "principal"
+  expect_equal(count_units(con, b, lib_load())[["units"]], 1)
+})
+
 test_that("observation stays are left out unless asked for", {
   con <- mem_con()
   setup(con, list(pe_adm("E1", "P1", "2021-03-01", inpt = FALSE, obs = TRUE)))

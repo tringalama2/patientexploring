@@ -6,8 +6,9 @@
 create or replace temp table s_cand as
 with coded as (
   select x.encounter_id,
-         bool_or(x.poa_present) as any_poa,
-         bool_or(x.is_principal) as any_principal
+         bool_or(x.poa_not_no) as any_poa,
+         bool_or(x.is_principal) as any_principal,
+         bool_or(x.is_principal and x.poa_not_no) as any_principal_poa
   from d_admission_dx x
   join {{index_set}} c on {{match_x}}
   group by x.encounter_id

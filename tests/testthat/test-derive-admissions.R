@@ -57,6 +57,21 @@ test_that("POA Y on any row of the code counts; N does not cancel it", {
   expect_true(get("N179", "poa_no"))
 })
 
+test_that("for the qualifying diagnosis only POA = N counts as not present (Steve, 2026-12-21)", {
+  con <- mem_con()
+  fixture_std(con, adm(), rbind(
+    dxrow("I26.99", poa = "N"), dxrow("K74.60", poa = NA), dxrow("Z79.01", poa = "E"),
+    dxrow("N17.9", poa = "U"), dxrow("E11.9", poa = "Y"), dxrow("J18.9", poa = "N"), dxrow("J18.9", poa = NA)
+  ))
+  d <- qdb(con, "SELECT icd10_norm, poa_not_no FROM d_admission_dx")
+  ok <- stats::setNames(d$poa_not_no, d$icd10_norm)
+  expect_false(ok[["I2699"]])
+  expect_true(all(ok[c("K7460", "Z7901", "N179", "E119")]))
+  # "blank" means no POA recorded for the code on the admission: a problem-list
+  # row without POA does not override the billing row's N
+  expect_false(ok[["J189"]])
+})
+
 test_that("LOS prefers fractional, never invents zero", {
   con <- mem_con()
   e <- rbind(

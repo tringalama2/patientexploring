@@ -78,7 +78,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   excl <- as.character(unlist(e$exclusions))
   excl_sql <- if (length(excl)) {
     paste(sprintf(
-      "select x.encounter_id from d_admission_dx x join %s c on %s where x.poa_present",
+      "select x.encounter_id from d_admission_dx x join %s c on %s where x.poa_not_no",
       vapply(excl, .cs_table, ""), .cs_match("x.icd10_norm")
     ), collapse = "\n  union\n  ")
   } else {
@@ -93,7 +93,8 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
     cand = .fill(.pe_sql("cand", "study"), list(
       index_set = .cs_table(e$index_codeset), match_x = .cs_match("x.icd10_norm"),
       excl_sql = excl_sql,
-      rule_expr = if (identical(e$dx_position, "principal")) "coded.any_principal" else "coded.any_poa",
+      rule_expr = if (!identical(e$dx_position, "principal")) "coded.any_poa"
+        else if (identical(study$pathway, "tte")) "coded.any_principal_poa" else "coded.any_principal",
       include_obs = if (isTRUE(e$include_observation)) "true" else "false",
       t0_min = format(bounds[1]), t0_max = format(bounds[2]), followup = .followup_sql(ovar),
       age_min = as.integer(e$age_min %||% 0L), age_max = as.integer(e$age_max %||% 999L)

@@ -11,8 +11,9 @@
       create or replace temp table s_cand as
       with coded as (
         select x.encounter_id,
-               bool_or(x.poa_present) as any_poa,
-               bool_or(x.is_principal) as any_principal
+               bool_or(x.poa_not_no) as any_poa,
+               bool_or(x.is_principal) as any_principal,
+               bool_or(x.is_principal and x.poa_not_no) as any_principal_poa
         from d_admission_dx x
         join codeset_aortic_stenosis_v1 c on ((c.match = 'prefix' and starts_with(x.icd10_norm, c.code)) or (c.match = 'exact' and x.icd10_norm = c.code))
         group by x.encounter_id
