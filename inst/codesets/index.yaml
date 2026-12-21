@@ -150,3 +150,33 @@
     validation study (Burkholder et al., 2022).
   signed_off_by: Steve
   signed_off_date: 2026-12-20
+- id: cap_v1
+  role: condition
+  title: Community-acquired pneumonia (ICD-10-CM J12 except J12.82, J13 to J16, J18)
+  kind: codes
+  file: cap_v1.csv
+  version: 1
+  source_citation: >-
+    ICD-10-CM FY2025 categories J12 (viral pneumonia; J12.82 COVID-19
+    pneumonia left out), J13, J14, J15, J16 and J18. Aspiration pneumonia
+    (J69.0) and influenza pneumonia (J09-J11) are not included. Plan M5b
+    (2026-12-21); DRAFT until signed off.
+- id: covid19_v1
+  role: condition
+  title: COVID-19 (ICD-10-CM U07.1)
+  kind: codes
+  file: covid19_v1.csv
+  version: 1
+  source_citation: "ICD-10-CM U07.1 (COVID-19), in use since April 1, 2020. Plan M5b (2026-12-21); DRAFT until signed off."
+- id: glucocorticoid_systemic_v1
+  role: strategy
+  title: Systemic corticosteroids (glucocorticoid orders by mouth, IV or IM)
+  kind: medication
+  file: glucocorticoid_systemic_v1.csv
+  version: 1
+  source_citation: >-
+    Medication orders whose pharmaceutical class is GLUCOCORTICOIDS, given by
+    a systemic route (oral, intravenous, intramuscular, or by feeding tube);
+    inhaled, topical, ophthalmic and joint routes do not count. Route labels
+    to be confirmed on the real export (check 23). Plan M5b (2026-12-21);
+    DRAFT until signed off.

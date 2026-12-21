@@ -16,11 +16,16 @@ How much review each kind of set needs:
 
 ## Roles
 
-Some sets have a `role` in the index (the comorbidity, insurance and outcome sets have none). `condition` sets define who is eligible (screen 2). `strategy` sets define a treatment that pathway B compares against no treatment (screen 4); in v1 only CPT procedure sets can be strategies, and the only one shipped is TAVR (`tavr_cpt_v1`). A strategy set is matched on the billed CPT's service date, so it decides the arm by when the procedure was done, not when it was ordered.
+Some sets have a `role` in the index (the comorbidity, insurance and outcome sets have none). `condition` sets define who is eligible (screen 2). `strategy` sets define a treatment that pathway B compares against no treatment (screen 4). A strategy set has one of two kinds:
+
+- `codes` (CPT procedures, e.g. TAVR `tavr_cpt_v1`): matched on the billed CPT's service date. Use these only on exports whose billing dates are real. On the Fresno exports every inpatient CPT carries the admission date (check 20), so the app warns when billing dates can't time the treatment.
+- `medication` (M5b): matched on inpatient medication orders whose start date falls in the grace period. Each row is a `field` (`pharm_class`, `generic_name` or `route`), a `value`, and `match` (always `exact`; values are trimmed and upper-cased on both sides). An order qualifies when it matches at least one `pharm_class`/`generic_name` row and, if the set has `route` rows, one of them. The export has orders, not administrations, so the methods say "ordered", not "received". The first set is `glucocorticoid_systemic_v1`: class GLUCOCORTICOIDS by oral, intravenous, intramuscular or feeding-tube route, so inhaled, topical, ophthalmic and joint injections don't count.
 
 ## Status
 
-Every shipped set was signed off by Steve on 2026-12-20. Cirrhosis and aortic stenosis are at version 2 and sepsis at version 3 after his revisions; all others are at version 1.
+Every set shipped through M5 was signed off by Steve on 2026-12-20. Cirrhosis and aortic stenosis are at version 2 and sepsis at version 3 after his revisions; all others are at version 1.
+
+Three sets added in M5b are DRAFT until Steve signs them off after check 23: `cap_v1` (community-acquired pneumonia: J13, J14, J15, J16, J18, and J12 except J12.82 COVID-19 pneumonia; aspiration J69.0 left out), `covid19_v1` (U07.1, used as an exclusion for the CAP cohort because dexamethasone is standard care for hypoxic COVID-19), and `glucocorticoid_systemic_v1` (above). Its route list may change once check 23 shows the real route labels.
 
 ## Notes on individual sets
 

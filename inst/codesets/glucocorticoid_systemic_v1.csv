@@ -1,0 +1,10 @@
+field,value,match,description
+pharm_class,GLUCOCORTICOIDS,exact,Pharmaceutical class of the medication order
+route,ORAL,exact,By mouth
+route,PO,exact,By mouth (abbreviation)
+route,INTRAVENOUS,exact,Intravenous
+route,IV,exact,Intravenous (abbreviation)
+route,INTRAMUSCULAR,exact,Intramuscular
+route,IM,exact,Intramuscular (abbreviation)
+route,PER NG TUBE,exact,Via nasogastric tube
+route,PER G TUBE,exact,Via gastrostomy tube

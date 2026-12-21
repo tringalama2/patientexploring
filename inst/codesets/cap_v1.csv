@@ -1,0 +1,13 @@
+code,code_type,match,description
+J120,icd10,exact,Adenoviral pneumonia
+J121,icd10,exact,Respiratory syncytial virus pneumonia
+J122,icd10,exact,Parainfluenza virus pneumonia
+J123,icd10,exact,Human metapneumovirus pneumonia
+J1281,icd10,exact,Pneumonia due to SARS-associated coronavirus
+J1289,icd10,exact,Other viral pneumonia
+J129,icd10,exact,"Viral pneumonia, unspecified"
+J13,icd10,exact,Pneumonia due to Streptococcus pneumoniae
+J14,icd10,exact,Pneumonia due to Hemophilus influenzae
+J15,icd10,prefix,"Bacterial pneumonia, not elsewhere classified"
+J16,icd10,prefix,"Pneumonia due to other infectious organisms, not elsewhere classified"
+J18,icd10,prefix,"Pneumonia, unspecified organism"

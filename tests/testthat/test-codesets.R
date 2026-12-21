@@ -61,3 +61,44 @@ test_that("comorbidity code sets are upper case without dots and signed off", {
   expect_true(all(ids %in% cs$id))
   expect_false(any(cs$draft[cs$id %in% ids]))
 })
+
+test_that("medication strategy sets match on fields and are drafts until signed off (M5b task 2)", {
+  cs <- lib_codesets()
+  g <- cs[cs$id == "glucocorticoid_systemic_v1", ]
+  expect_equal(g$kind, "medication")
+  expect_equal(g$role, "strategy")
+  expect_true(g$draft)
+  x <- lib_codeset("glucocorticoid_systemic_v1")
+  expect_setequal(names(x), c("field", "value", "match", "description"))
+  expect_true(all(x$field %in% c("pharm_class", "generic_name", "route")))
+  expect_true(any(x$field == "pharm_class" & toupper(x$value) == "GLUCOCORTICOIDS"))
+  expect_false(any(x$field == "route" & grepl("INHAL|TOPICAL|OPHTH|INTRA-ARTIC", toupper(x$value))))
+  n <- .normalize_codeset(x)
+  expect_true(all(n$value == toupper(n$value)))
+  expect_setequal(names(n), c("field", "value", "match"))
+})
+
+test_that("the CAP set leaves out COVID-19 pneumonia, and COVID-19 is its own set (M5b task 2)", {
+  cs <- lib_codesets()
+  expect_equal(cs$role[cs$id == "cap_v1"], "condition")
+  expect_true(cs$draft[cs$id == "cap_v1"])
+  cap <- .normalize_codeset(lib_codeset("cap_v1"))
+  hit <- function(code) any((cap$match == "prefix" & startsWith(code, cap$code)) | (cap$match == "exact" & cap$code == code))
+  for (code in c("J13", "J14", "J159", "J150", "J160", "J189", "J181", "J120", "J129", "J1289")) expect_true(hit(code), label = code)
+  for (code in c("J1282", "J690", "J440", "U071")) expect_false(hit(code), label = code)
+  cv <- .normalize_codeset(lib_codeset("covid19_v1"))
+  expect_true("U071" %in% cv$code)
+})
+
+test_that("a medication set with an unknown field or match is refused", {
+  ok <- data.frame(field = c("pharm_class", "route"), value = c("GLUCOCORTICOIDS", "ORAL"),
+    match = c("exact", "exact"))
+  expect_silent(patientexploring:::.codeset_check_medication(ok, "x"))
+  bad <- ok
+  bad$field[2] <- "dose"
+  expect_error(patientexploring:::.codeset_check_medication(bad, "x"), "x.*dose")
+  bad <- ok
+  bad$match[1] <- "prefix"
+  expect_error(patientexploring:::.codeset_check_medication(bad, "x"), "exact")
+  expect_silent(lib_codeset("glucocorticoid_systemic_v1"))
+})

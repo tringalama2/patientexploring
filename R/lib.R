@@ -33,7 +33,19 @@ lib_codeset <- function(id) {
   cs <- lib_codesets()
   i <- match(id, cs$id)
   if (is.na(i)) stop("unknown code set: ", id)
-  utils::read.csv(.lib_file("codesets", cs$file[i]), colClasses = "character", strip.white = TRUE)
+  df <- utils::read.csv(.lib_file("codesets", cs$file[i]), colClasses = "character", strip.white = TRUE)
+  if (identical(cs$kind[i], "medication")) .codeset_check_medication(df, id)
+  df
+}
+
+# Refuse a medication set that names an unknown field or a non-exact match.
+.codeset_check_medication <- function(df, id) {
+  f <- tolower(trimws(df$field))
+  bad <- setdiff(f, PE_MED_FIELDS)
+  if (length(bad)) stop(sprintf("code set %s: unknown medication field(s): %s", id, paste(bad, collapse = ", ")))
+  if (any(tolower(trimws(df$match)) != "exact")) stop(sprintf("code set %s: medication rows must use exact match", id))
+  if (!any(f %in% c("pharm_class", "generic_name"))) stop(sprintf("code set %s: needs a pharm_class or generic_name row", id))
+  invisible(df)
 }
 
 #' Load and check the variable library

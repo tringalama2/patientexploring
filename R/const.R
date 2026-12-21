@@ -120,3 +120,8 @@ PE_HFRS_CUTS <- c(5, 15)
 # call pending Steve's review 2026-12-20): demographics, insurance as the
 # socioeconomic proxy (design spec 6, tier 3), and a comorbidity burden count.
 PE_SUGGESTED_COVARIATES <- c("age", "sex", "race", "ethnicity", "insurance", "elix_count")
+
+# Medication order fields a medication code set may match on (M5b plan, call 4;
+# names from the PEDB MEDICATION_ORDERS columns medication_pharmaceutical_class,
+# medication_generic_name and medication_route, read by strategy_med.sql).
+PE_MED_FIELDS <- c("pharm_class", "generic_name", "route")

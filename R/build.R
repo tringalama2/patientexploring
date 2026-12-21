@@ -5,6 +5,10 @@
   if (all(c("label", "group") %in% names(df))) {
     return(data.frame(label = trimws(df$label), group = trimws(df$group), stringsAsFactors = FALSE))
   }
+  if (all(c("field", "value") %in% names(df))) { # a medication set (plan M5b)
+    return(data.frame(field = tolower(trimws(df$field)), value = toupper(trimws(df$value)),
+      match = tolower(trimws(df$match)), stringsAsFactors = FALSE))
+  }
   if (!"code" %in% names(df)) return(df) # a table (weights, measures)
   out <- data.frame(
     code = toupper(gsub(".", "", trimws(df$code), fixed = TRUE)),

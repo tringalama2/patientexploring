@@ -16,7 +16,7 @@ test_that("the shipped library loads with the core and comorbidity variables", {
 test_that("shipped code sets load with their sign-off", {
   cs <- lib_codesets()
   expect_true(all(c("pe_i26_v1", "insurance_benefit_plan_v1") %in% cs$id))
-  expect_false(any(cs$draft))
+  expect_false(any(cs$draft[cs$id %in% c("pe_i26_v1", "insurance_benefit_plan_v1")]))
   expect_equal(lib_codeset("pe_i26_v1")$code, "I26")
   ins <- lib_codeset("insurance_benefit_plan_v1")
   expect_equal(ins$group[ins$label == "HMO"], "HMO (Medi-Cal or commercial)")
