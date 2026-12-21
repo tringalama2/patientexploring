@@ -27,7 +27,7 @@ How the qualifying diagnosis must appear on the admission: *present on admission
 _Avoid_: cohort rule, dx position
 
 **Present on admission (POA)**:
-A diagnosis counts as present on admission unless its POA flag says it arose during the stay ("No"). A blank or "Exempt" flag counts as present. For a treatment-decision question, a qualifying diagnosis marked "No" never qualifies the admission, even as the principal diagnosis. For an association question, it may qualify the admission as the principal diagnosis.
+A diagnosis counts as present on admission unless its POA flag says it arose during the stay ("No"). A blank, "Exempt", "Unknown" (documentation insufficient), or "Clinically undetermined" flag counts as present. For a treatment-decision question, a qualifying diagnosis marked "No" never qualifies the admission, even as the principal diagnosis. For an association question, it may qualify the admission as the principal diagnosis.
 
 **Admission type**:
 Inpatient admissions only, or inpatient admissions plus observation stays.
