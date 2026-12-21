@@ -24,7 +24,7 @@ Some sets have a `role` in the index (the comorbidity, insurance and outcome set
 
 Every set shipped through M5 was signed off by Steve on 2026-12-20. Cirrhosis and aortic stenosis are at version 2 and sepsis at version 3 after his revisions; all others are at version 1.
 
-Three sets added in M5b are DRAFT until Steve signs them off after check 23: `cap_v1` (community-acquired pneumonia: J13, J14, J15, J16, J18, and J12 except J12.82 COVID-19 pneumonia; aspiration J69.0 left out), `covid19_v1` (U07.1, used as an exclusion for the CAP cohort because dexamethasone is standard care for hypoxic COVID-19), and `glucocorticoid_systemic_v1` (above). Its route list was checked against check 23 (2026-12-21) and INJECTION added.
+Four sets added in M5b are DRAFT until Steve signs them off: `cap_v1` version 2 (community-acquired pneumonia: influenza with pneumonia J09.X1, J10.0x, J11.0x; all of J12; J13 to J18; Legionnaires' disease A48.1; aspiration J69.0 left out; organism-specific pneumonia elsewhere in the classification, such as B38 or B01.2, left out pending Steve's choice), `covid19_v1` version 2 (U07.1 and J12.82, used as an exclusion because dexamethasone is standard care for hypoxic COVID-19, and so the J12 prefix never lets COVID-19 pneumonia in), `pneumonia_not_cap_v1` (an exclusion: J95.851 ventilator-associated, B59 Pneumocystis, B25.0 CMV, P23 congenital, A15 tuberculosis; WHO A16 is not in ICD-10-CM), and `glucocorticoid_systemic_v1` (above). Steve chose the CAP additions and exclusions on 2026-12-21.
 
 ## Notes on individual sets
 

@@ -143,22 +143,39 @@
   signed_off_date: 2026-12-20
 - id: cap_v1
   role: condition
-  title: Community-acquired pneumonia (ICD-10-CM J12 except J12.82, J13 to J16, J18)
+  title: Community-acquired pneumonia (ICD-10-CM J09-J18 pneumonia codes, A48.1)
   kind: codes
   file: cap_v1.csv
-  version: 1
+  version: 2
   source_citation: >-
-    ICD-10-CM FY2025 categories J12 (viral pneumonia; J12.82 COVID-19
-    pneumonia left out), J13, J14, J15, J16 and J18. Aspiration pneumonia
-    (J69.0) and influenza pneumonia (J09-J11) are not included. Plan M5b
-    (2026-12-21); DRAFT until signed off.
+    ICD-10-CM FY2025: influenza with pneumonia (J09.X1, J10.0x, J11.0x), J12
+    (all viral pneumonia; J12.82 COVID-19 pneumonia is removed by the COVID-19
+    exclusion), J13, J14, J15, J16, J17, J18, and Legionnaires' disease
+    (A48.1, Excludes1 with J15). Aspiration pneumonia (J69.0) is not
+    included. Version 2 (Steve, 2026-12-21) added influenza, J17 and A48.1 and
+    made J12 a prefix. Plan M5b; DRAFT until signed off.
 - id: covid19_v1
   role: condition
-  title: COVID-19 (ICD-10-CM U07.1)
+  title: COVID-19 (ICD-10-CM U07.1, J12.82)
   kind: codes
   file: covid19_v1.csv
+  version: 2
+  source_citation: >-
+    ICD-10-CM U07.1 (COVID-19, in use since April 1, 2020) and J12.82
+    (pneumonia due to COVID-19, added in version 2 so the J12 prefix in
+    cap_v1 never lets COVID-19 pneumonia in). Plan M5b; DRAFT until signed off.
+- id: pneumonia_not_cap_v1
+  role: condition
+  title: Pneumonia that is not community-acquired (VAP, Pneumocystis, CMV, congenital, TB)
+  kind: codes
+  file: pneumonia_not_cap_v1.csv
   version: 1
-  source_citation: "ICD-10-CM U07.1 (COVID-19), in use since April 1, 2020. Plan M5b (2026-12-21); DRAFT until signed off."
+  source_citation: >-
+    ICD-10-CM FY2025: J95.851 (ventilator-associated pneumonia), B59
+    (pneumocystosis), B25.0 (CMV pneumonitis), P23 (congenital pneumonia),
+    A15 (respiratory tuberculosis). Used as an exclusion for the CAP cohort
+    (Steve, 2026-12-21). WHO ICD-10 A16 does not exist in ICD-10-CM. DRAFT
+    until signed off.
 - id: glucocorticoid_systemic_v1
   role: strategy
   title: Systemic corticosteroids (glucocorticoid orders by mouth, injection or tube)

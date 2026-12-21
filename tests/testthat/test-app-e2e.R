@@ -129,7 +129,7 @@ test_that("a resident can run T5 (steroids vs none in CAP) through all nine scre
   app$set_inputs(`step_question-title` = "E2E CAP steroids", `step_question-pathway` = "tte")
   nxt() # eligibility
   app$set_inputs(`step_eligibility-index_set` = "cap_v1")
-  app$set_inputs(`step_eligibility-exclusions` = "covid19_v1")
+  app$set_inputs(`step_eligibility-exclusions` = c("covid19_v1", "pneumonia_not_cap_v1"))
   app$wait_for_js("document.querySelector('#live_count') !== null", timeout = 60 * 1000)
   # pathway B has no choice of admissions: index admission only
   expect_null(app$get_value(input = "step_eligibility-unit"))
@@ -162,7 +162,7 @@ test_that("a resident can run T5 (steroids vs none in CAP) through all nine scre
   expect_equal(st$strategies$treat, "glucocorticoid_systemic_v1")
   expect_equal(st$strategies$grace_days, 1L)
   expect_equal(st$strategies$new_user_days, 90L)
-  expect_equal(as.character(unlist(st$eligibility$exclusions)), "covid19_v1")
+  expect_setequal(as.character(unlist(st$eligibility$exclusions)), c("covid19_v1", "pneumonia_not_cap_v1"))
   expect_equal(st$unit, "index_admission")
   app$stop()
   pe_close(pe_paths(d)$db)

@@ -6,7 +6,7 @@
       -- s_cand: every admission carrying an index code, with one flag per
       -- eligibility step (design spec 4.1 and 6, screen 2).
       -- Needs: d_admissions, d_admission_dx, the registered code set table
-      -- codeset_pe_i26_v1, and the exclusion query select null::varchar as encounter_id where false.
+      -- codeset_pe_i26_v1, and the exclusion code sets (the excl CTE below).
       -- Produces: TEMP TABLE s_cand.
       create or replace temp table s_cand as
       with coded as (

@@ -132,3 +132,12 @@ test_that("temporary tables and registered code sets are cleaned up", {
   expect_length(left, 0)
   expect_false(any(grepl("^codeset_", DBI::dbListTables(con))))
 })
+
+test_that("a study with two exclusion sets compiles and runs (bug found 2026-12-21)", {
+  s <- t1_study()
+  s$eligibility$exclusions <- list("sepsis_v1", "cirrhosis_v1")
+  sql <- compile_study(s, lib_load())
+  expect_false(any(grepl("\n\\s*union", sub("create or replace.*", "", sql[["cand"]]))))
+  r <- build_analytic(pe_test_con(), s, lib_load())
+  expect_gt(nrow(r$data), 0)
+})

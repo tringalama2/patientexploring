@@ -1,13 +1,12 @@
 code,code_type,match,description
-J120,icd10,exact,Adenoviral pneumonia
-J121,icd10,exact,Respiratory syncytial virus pneumonia
-J122,icd10,exact,Parainfluenza virus pneumonia
-J123,icd10,exact,Human metapneumovirus pneumonia
-J1281,icd10,exact,Pneumonia due to SARS-associated coronavirus
-J1289,icd10,exact,Other viral pneumonia
-J129,icd10,exact,"Viral pneumonia, unspecified"
+J09X1,icd10,exact,Influenza due to identified novel influenza A virus with pneumonia
+J100,icd10,prefix,"Influenza due to other identified influenza virus with pneumonia (J10.00, J10.01, J10.08)"
+J110,icd10,prefix,"Influenza due to unidentified influenza virus with pneumonia (J11.00, J11.08)"
+J12,icd10,prefix,"Viral pneumonia, not elsewhere classified (J12.82 COVID-19 pneumonia is removed by the COVID-19 exclusion)"
 J13,icd10,exact,Pneumonia due to Streptococcus pneumoniae
 J14,icd10,exact,Pneumonia due to Hemophilus influenzae
 J15,icd10,prefix,"Bacterial pneumonia, not elsewhere classified"
 J16,icd10,prefix,"Pneumonia due to other infectious organisms, not elsewhere classified"
+J17,icd10,exact,Pneumonia in diseases classified elsewhere
 J18,icd10,prefix,"Pneumonia, unspecified organism"
+A481,icd10,exact,Legionnaires' disease (Excludes1 with J15)

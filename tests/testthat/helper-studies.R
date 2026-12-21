@@ -79,7 +79,7 @@ t5_study <- function() {
   s <- study_new("tte")
   s$title <- "Steroids vs none in community-acquired pneumonia"
   s$eligibility$index_codeset <- "cap_v1"
-  s$eligibility$exclusions <- list("covid19_v1")
+  s$eligibility$exclusions <- list("covid19_v1", "pneumonia_not_cap_v1")
   s$strategies$treat <- "glucocorticoid_systemic_v1"
   s$strategies$grace_days <- 1L
   s$strategies$new_user_days <- 90L

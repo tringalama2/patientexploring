@@ -6,7 +6,7 @@
       -- s_cand: every admission carrying an index code, with one flag per
       -- eligibility step (design spec 4.1 and 6, screen 2).
       -- Needs: d_admissions, d_admission_dx, the registered code set table
-      -- codeset_cap_v1, and the exclusion query select x.encounter_id from d_admission_dx x join codeset_covid19_v1 c on ((c.match = 'prefix' and starts_with(x.icd10_norm, c.code)) or (c.match = 'exact' and x.icd10_norm = c.code)) where x.poa_not_no.
+      -- codeset_cap_v1, and the exclusion code sets (the excl CTE below).
       -- Produces: TEMP TABLE s_cand.
       create or replace temp table s_cand as
       with coded as (
@@ -20,6 +20,8 @@
       ),
       excl as (
         select x.encounter_id from d_admission_dx x join codeset_covid19_v1 c on ((c.match = 'prefix' and starts_with(x.icd10_norm, c.code)) or (c.match = 'exact' and x.icd10_norm = c.code)) where x.poa_not_no
+        union
+        select x.encounter_id from d_admission_dx x join codeset_pneumonia_not_cap_v1 c on ((c.match = 'prefix' and starts_with(x.icd10_norm, c.code)) or (c.match = 'exact' and x.icd10_norm = c.code)) where x.poa_not_no
       )
       select a.patient_id, a.encounter_id, a.t0, a.discharge_date,
              coded.any_poa as rule_ok,
