@@ -540,6 +540,73 @@ fresno_checks <- function(con, data_dir = NULL) {
      SELECT %s FROM t", dadm, bins("d")))
   out$tavr_order_timing <- bin_tbl(tvo, "Admissions with a TAVR order on them", "Ordered before admission")
 
+  # 21. Where can a real procedure date come from? (Steve, 2026-12-21: check
+  # 20 showed every CPT billed on an admission is stamped with the admission
+  # date.) Aggregates only. (a) Which code fields procedure orders fill and
+  # how they link to admissions. (b) TAVR found in orders by code (CPT,
+  # HCPCS, procedure or order code) or by name (TAVR / TAVI / transcatheter
+  # aortic), with days from admission to the order date for orders dated
+  # inside a stay. (c) TAVR CPTs billed on encounters other than the
+  # admission (for example professional fees), dated inside a stay.
+  tavr_codes <- "('33361', '33362', '33363', '33364', '33365', '33366')"
+  po <- .fc_q(con, sprintf(
+    "WITH %s SELECT count(*)::DOUBLE AS n,
+       count(*) FILTER (WHERE nullif(trim(procedure_cpt_code), '') IS NOT NULL)::DOUBLE AS cpt,
+       count(*) FILTER (WHERE nullif(trim(procedure_hcpcs_code), '') IS NOT NULL)::DOUBLE AS hcpcs,
+       count(*) FILTER (WHERE nullif(trim(procedure_code), '') IS NOT NULL)::DOUBLE AS code,
+       count(*) FILTER (WHERE nullif(trim(procedure_ord_code), '') IS NOT NULL)::DOUBLE AS ord,
+       count(*) FILTER (WHERE procedure_order_date IS NOT NULL)::DOUBLE AS dated,
+       count(*) FILTER (WHERE procedure_orders_encounter_id IN (SELECT encounter_id FROM d_admissions))::DOUBLE AS on_adm,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM dadm a WHERE a.patient_id = p.patient_id
+         AND p.procedure_order_date BETWEEN a.t0 AND coalesce(a.discharge_date, a.t0)))::DOUBLE AS in_stay
+     FROM std_procedure_orders p", dadm))
+  out$procedure_order_fields <- tibble::tibble(
+    measure = c("Procedure order rows", "with a CPT code", "with a HCPCS code", "with a procedure code",
+      "with an order code", "with an order date", "on an admission's encounter id",
+      "dated inside one of the patient's inpatient stays in window"),
+    value = c(.fc_small(po$n), .fc_share(c(po$cpt, po$hcpcs, po$code, po$ord, po$dated, po$on_adm, po$in_stay), rep(po$n, 7)))
+  )
+  tavr_match <- sprintf(
+    "(trim(p.procedure_cpt_code) IN %1$s OR trim(p.procedure_hcpcs_code) IN %1$s OR trim(p.procedure_code) IN %1$s
+      OR trim(p.procedure_ord_code) IN %1$s
+      OR regexp_matches(upper(concat_ws(' ', p.procedure_name, p.procedure_cpt_name, p.procedure_ord_name, p.procedure_hcpcs_name)),
+         '\\bTAVR\\b|\\bTAVI\\b|TRANSCATHETER AORTIC'))", tavr_codes)
+  tvp <- .fc_q(con, sprintf(
+    "WITH %s, t AS (
+       SELECT p.patient_id, p.procedure_order_date AS od,
+              trim(p.procedure_cpt_code) IN %s AS by_cpt
+       FROM std_procedure_orders p WHERE %s),
+     s AS (
+       SELECT a.encounter_id, min(date_diff('day', a.t0, t.od)) AS d
+       FROM dadm a JOIN t ON t.patient_id = a.patient_id
+         AND t.od BETWEEN a.t0 AND coalesce(a.discharge_date, a.t0)
+       GROUP BY 1)
+     SELECT (SELECT count(*) FROM t)::DOUBLE AS rows, (SELECT count(*) FILTER (WHERE by_cpt) FROM t)::DOUBLE AS rows_cpt,
+            (SELECT count(DISTINCT patient_id) FROM t)::DOUBLE AS pts, %s FROM s", dadm, tavr_codes, tavr_match, bins("d")))
+  out$tavr_orders <- rbind(
+    tibble::tibble(measure = c("TAVR order rows (by code or name)", "... matched by CPT code", "Patients with a TAVR order"),
+      value = c(.fc_small(tvp$rows), .fc_share(tvp$rows_cpt, tvp$rows), .fc_small(tvp$pts))),
+    bin_tbl(tvp, "Admissions in window with a TAVR order dated inside the stay", "Before admission")
+  )
+  out$tavr_order_status <- .fc_labels(.fc_q(con, sprintf(
+    "SELECT concat_ws(' / ', coalesce(p.procedure_status, '(no status)'), coalesce(p.procedure_category, '(no category)')) AS label,
+            count(*)::DOUBLE AS n FROM std_procedure_orders p WHERE %s GROUP BY 1", tavr_match)))
+  names(out$tavr_order_status)[2] <- "order_rows"
+  tvb <- .fc_q(con, sprintf(
+    "WITH %s, b AS (
+       SELECT b.patient_id, b.billing_service_date AS sd, b.billing_encounter_id AS enc
+       FROM std_billing b WHERE trim(b.billing_procedure_code) IN %s
+         AND b.billing_encounter_id NOT IN (SELECT encounter_id FROM d_admissions)),
+     s AS (
+       SELECT a.encounter_id, min(date_diff('day', a.t0, b.sd)) AS d
+       FROM dadm a JOIN b ON b.patient_id = a.patient_id AND b.sd BETWEEN a.t0 AND coalesce(a.discharge_date, a.t0)
+       GROUP BY 1)
+     SELECT (SELECT count(*) FROM b)::DOUBLE AS rows, %s FROM s", dadm, tavr_codes, bins("d")))
+  out$tavr_billed_elsewhere <- rbind(
+    tibble::tibble(measure = "TAVR CPT lines billed on encounters that are not admissions", value = .fc_small(tvb$rows)),
+    bin_tbl(tvb, "Admissions in window with such a line dated inside the stay", "Before admission")
+  )
+
   out
 }
 
