@@ -30,6 +30,32 @@ app_new_study <- function() {
 study_reconcile <- function(study, lib) {
   notes <- character(0)
   lab <- function(id) trimws(sub("\\s*\\([^)]*\\)\\s*$", "", lib[[id]]$label %||% id))
+  # Pathway switch (plan M5 task 5, review focus 3).
+  if (identical(study$pathway, "tte")) {
+    d <- study_new("tte")
+    study$strategies <- utils::modifyList(d$strategies, study$strategies %||% list(), keep.null = TRUE)
+    study$analysis <- study$analysis %||% d$analysis
+    if (!is.null(study$exposure$variable)) {
+      notes <- c(notes, sprintf("%s was cleared as the exposure: a treatment-decision study compares a treatment with no treatment instead.",
+        lab(study$exposure$variable)))
+      study$exposure["variable"] <- list(NULL)
+    }
+    if (!identical(study$unit, "index_admission")) {
+      notes <- c(notes, "A treatment-decision study uses each patient's first qualifying admission only, so the unit was changed.")
+      study$unit <- "index_admission"
+    }
+    oc <- study$outcome$variable
+    if (!is.null(oc) && !identical(lib[[oc]]$kind, "binary")) {
+      notes <- c(notes, sprintf("%s was cleared as the outcome: a treatment-decision study needs a yes/no outcome.", lab(oc)))
+      study$outcome["variable"] <- list(NULL)
+    }
+  } else if (!is.null(study$strategies) || !is.null(study$analysis)) {
+    if (!is.null(study$strategies$treat)) {
+      notes <- c(notes, "The treatment comparison was cleared: an association study has an exposure instead.")
+    }
+    study["strategies"] <- list(NULL)
+    study["analysis"] <- list(NULL)
+  }
   ex <- study$exposure$variable
   if (!is.null(ex) && (is.null(lib[[ex]]) || !"exposure_a" %in% lib[[ex]]$roles)) {
     notes <- c(notes, sprintf("%s can't be the exposure in this kind of study, so the exposure was cleared.", lab(ex)))

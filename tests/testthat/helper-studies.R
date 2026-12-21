@@ -89,3 +89,5 @@ t5_results <- function() {
   if (is.null(.t5_cache$r)) .t5_cache$r <- pe_run_study(pe_t5_con(), t5_study(), lib_load())
   .t5_cache$r
 }
+
+within_study <- function(s, ...) { a <- list(...); for (k in names(a)) s[[k]] <- a[[k]]; s }

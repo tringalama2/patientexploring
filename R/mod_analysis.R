@@ -26,7 +26,18 @@
     shiny::tags$dt(class = "col-sm-4", "Index condition"), shiny::tags$dd(class = "col-sm-8",
       sprintf("%s, %s", cs$title[match(e$index_codeset %||% "", cs$id)] %||% "not chosen",
         if (identical(e$dx_position, "principal")) "principal diagnosis" else "coded and present on admission")),
-    shiny::tags$dt(class = "col-sm-4", "Exposure"), shiny::tags$dd(class = "col-sm-8", lab(study$exposure$variable %||% "not chosen")),
+    if (identical(study$pathway, "tte")) {
+      st <- study$strategies
+      shiny::tagList(
+        shiny::tags$dt(class = "col-sm-4", "Strategies"), shiny::tags$dd(class = "col-sm-8",
+          if (is.null(st$treat)) "treatment not chosen" else
+            sprintf("%s within %d days of admission vs. no treatment (new users: none in the %d days before)",
+              .strategy_label(study), as.integer(st$grace_days), as.integer(st$new_user_days))),
+        shiny::tags$dt(class = "col-sm-4", "Estimand"), shiny::tags$dd(class = "col-sm-8",
+          "Average treatment effect, intention to treat; stabilized inverse probability of treatment weights"))
+    } else {
+      shiny::tagList(shiny::tags$dt(class = "col-sm-4", "Exposure"), shiny::tags$dd(class = "col-sm-8", lab(study$exposure$variable %||% "not chosen")))
+    },
     shiny::tags$dt(class = "col-sm-4", "Outcome"), shiny::tags$dd(class = "col-sm-8", lab(study$outcome$variable %||% "not chosen")),
     shiny::tags$dt(class = "col-sm-4", "Adjusted for"), shiny::tags$dd(class = "col-sm-8",
       if (length(study$covariates)) paste(vapply(unlist(study$covariates), lab, ""), collapse = ", ") else "nothing"))
@@ -35,7 +46,7 @@
 mod_analysis_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
-    shiny::p(help_text("analysis.what")),
+    shiny::uiOutput(ns("what")),
     shiny::uiOutput(ns("summary")),
     shiny::uiOutput(ns("problems")),
     shiny::actionButton(ns("run"), "Run the analysis", class = "btn-primary"),
@@ -50,6 +61,7 @@ mod_analysis_server <- function(id, state) {
     run_msg <- shiny::reactiveVal(NULL)
     problems <- shiny::reactive(study_validate(state$study, lib)$errors)
     output$summary <- shiny::renderUI(.study_summary(state$study, lib))
+    output$what <- shiny::renderUI(shiny::p(help_text(if (identical(state$study$pathway, "tte")) "analysis.tte" else "analysis.what")))
     output$problems <- shiny::renderUI({
       p <- problems()
       if (!length(p)) return(NULL)

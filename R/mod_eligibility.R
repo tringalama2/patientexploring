@@ -22,11 +22,7 @@
 mod_eligibility_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
-    shiny::radioButtons(ns("unit"), "Which admissions count?",
-      choiceNames = c("Each patient's first qualifying admission (one row per patient)",
-        "Every qualifying admission (like the National Inpatient Sample)"),
-      choiceValues = c("index_admission", "all_admissions"), width = "100%"),
-    shiny::p(class = "small text-muted", help_text("elig.unit")),
+    shiny::uiOutput(ns("unit_ui")),
     shiny::selectInput(ns("index_set"), "Index condition", choices = c("Choose a condition" = ""), width = "100%"),
     shiny::p(class = "small text-muted", help_text("elig.index")),
     bslib::accordion(open = FALSE,
@@ -63,6 +59,19 @@ mod_eligibility_server <- function(id, state) {
       invisible(TRUE)
     }
 
+    # Pathway B uses the first qualifying admission only (design spec 5), so
+    # the unit choice is shown for pathway A alone.
+    output$unit_ui <- shiny::renderUI({
+      if (identical(state$study$pathway, "tte")) {
+        return(shiny::p(class = "small", shiny::strong("Admissions: "), help_text("elig.unit_tte")))
+      }
+      shiny::tagList(
+        shiny::radioButtons(session$ns("unit"), "Which admissions count?",
+          choiceNames = c("Each patient's first qualifying admission (one row per patient)",
+            "Every qualifying admission (like the National Inpatient Sample)"),
+          choiceValues = c("index_admission", "all_admissions"), selected = shiny::isolate(state$study$unit), width = "100%"),
+        shiny::p(class = "small text-muted", help_text("elig.unit")))
+    })
     # study -> inputs (new study opened, custom list added)
     choices <- shiny::reactive(.index_choices(state$study))
     shiny::observe({
@@ -81,7 +90,7 @@ mod_eligibility_server <- function(id, state) {
     }, ignoreInit = TRUE)
 
     # inputs -> study
-    shiny::observeEvent(input$unit, edit(function(s) { s$unit <- input$unit; s }))
+    shiny::observeEvent(input$unit, if (!identical(state$study$pathway, "tte")) edit(function(s) { s$unit <- input$unit; s }))
     shiny::observeEvent(input$index_set, {
       v <- input$index_set
       edit(function(s) { s$eligibility$index_codeset <- if (nzchar(v)) v else NULL; s })

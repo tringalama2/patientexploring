@@ -30,7 +30,11 @@ app_step_ready <- function(step, study, st) {
   if (step %in% c("question", "eligibility")) return(TRUE)
   if (is.null(study$eligibility$index_codeset)) return("Choose the index condition first (step 2).")
   if (step %in% c("timezero", "exposure")) return(TRUE)
-  if (is.null(study$exposure$variable)) return("Choose the exposure first (step 4).")
+  if (identical(study$pathway, "tte")) {
+    if (is.null(study$strategies$treat)) return("Choose the treatment first (step 4).")
+  } else if (is.null(study$exposure$variable)) {
+    return("Choose the exposure first (step 4).")
+  }
   if (step == "outcome") return(TRUE)
   if (is.null(study$outcome$variable)) return("Choose the outcome first (step 5).")
   if (step %in% c("covariates", "analysis")) return(TRUE)

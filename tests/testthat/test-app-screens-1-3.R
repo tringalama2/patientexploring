@@ -5,12 +5,13 @@ app_test_state <- function(study = study_new()) {
     study = study, count = NULL, results = NULL, notes = character(0), study_rev = 0L)
 }
 
-test_that("the question screen keeps the treatment-decision pathway closed for now", {
+test_that("the question screen offers both pathways and keeps the title", {
   html <- as.character(mod_question_ui("q"))
-  expect_match(html, "Coming in the next version")
+  expect_no_match(html, "Coming in the next version")
+  expect_match(html, 'value="tte"')
   pe_test_server(mod_question_server, args = list(state = app_test_state()), {
     session$setInputs(pathway = "tte")
-    expect_equal(state$study$pathway, "association")
+    expect_equal(state$study$pathway, "tte")
     session$setInputs(title = "PE trends")
     expect_equal(state$study$title, "PE trends")
   })

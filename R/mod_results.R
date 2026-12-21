@@ -22,13 +22,7 @@ mod_results_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
     shiny::uiOutput(ns("warnings")),
-    bslib::navset_tab(
-      bslib::nav_panel("Table 1", gt::gt_output(ns("table1"))),
-      bslib::nav_panel("Regression", shiny::uiOutput(ns("regression"))),
-      bslib::nav_panel("Flow", shiny::plotOutput(ns("flow"), height = "520px")),
-      bslib::nav_panel("Sensitivity", shiny::p(class = "small text-muted", help_text("results.sensitivity")), shiny::uiOutput(ns("sensitivity"))),
-      bslib::nav_panel("Methods", shiny::uiOutput(ns("methods")))
-    ),
+    shiny::uiOutput(ns("tabs")),
     shiny::hr(),
     shiny::h5("Export"),
     shiny::p(class = "small", help_text("results.export")),
@@ -64,6 +58,43 @@ mod_results_server <- function(id, state) {
       if (!length(w)) return(NULL)
       shiny::div(class = "alert alert-warning small", lapply(w, shiny::p, class = "mb-1"))
     })
+    # Tabs per pathway (pathway B: plan M5 task 5).
+    output$tabs <- shiny::renderUI({
+      ns <- session$ns
+      common_end <- list(
+        bslib::nav_panel("Flow", shiny::plotOutput(ns("flow"), height = "560px")),
+        bslib::nav_panel("Sensitivity", shiny::p(class = "small text-muted", help_text("results.sensitivity")), shiny::uiOutput(ns("sensitivity"))),
+        bslib::nav_panel("Methods", shiny::uiOutput(ns("methods"))))
+      tabs <- if (identical(r()$study$pathway, "tte")) {
+        c(list(
+          bslib::nav_panel("Risks", shiny::p(class = "small text-muted", help_text("results.tte_effect")), shiny::uiOutput(ns("effect"))),
+          bslib::nav_panel("Table 1", gt::gt_output(ns("table1"))),
+          bslib::nav_panel("Table 1, weighted", gt::gt_output(ns("table1w"))),
+          bslib::nav_panel("Balance", shiny::p(class = "small text-muted", help_text("results.tte_balance")),
+            shiny::plotOutput(ns("love"), height = "420px"), shiny::uiOutput(ns("balance"))),
+          bslib::nav_panel("Diagnostics", shiny::plotOutput(ns("overlap"), height = "300px"), shiny::plotOutput(ns("weights"), height = "300px")),
+          bslib::nav_panel("Protocol", shiny::uiOutput(ns("protocol")))), common_end)
+      } else {
+        c(list(
+          bslib::nav_panel("Table 1", gt::gt_output(ns("table1"))),
+          bslib::nav_panel("Regression", shiny::uiOutput(ns("regression")))), common_end)
+      }
+      do.call(bslib::navset_tab, unname(tabs))
+    })
+    output$effect <- shiny::renderUI({
+      e <- r()$effect
+      if (is.null(e$risks)) return(shiny::div(class = "alert alert-warning", e$reason %||% "Not run: a feasibility check failed."))
+      .html_table(out_effect(e, exact_counts = TRUE))
+    })
+    output$table1w <- gt::render_gt({
+      shiny::req(r()$table1_weighted$gt)
+      gtsummary::as_gt(r()$table1_weighted$gt)
+    })
+    output$balance <- shiny::renderUI(.html_table(out_balance(r()$balance)))
+    output$love <- shiny::renderPlot({ shiny::req(r()$plots$love); r()$plots$love })
+    output$overlap <- shiny::renderPlot({ shiny::req(r()$plots$overlap); r()$plots$overlap })
+    output$weights <- shiny::renderPlot({ shiny::req(r()$plots$weights); r()$plots$weights })
+    output$protocol <- shiny::renderUI(.html_table(r()$protocol))
     output$table1 <- gt::render_gt({
       shiny::req(r()$table1$gt)
       gtsummary::as_gt(r()$table1$gt)
@@ -77,7 +108,11 @@ mod_results_server <- function(id, state) {
       shiny::req(r()$flow)
       out_flow(r()$flow)
     })
-    output$sensitivity <- shiny::renderUI(.html_table(out_sensitivity(r()$sensitivity, exact_counts = TRUE)))
+    output$sensitivity <- shiny::renderUI({
+      shiny::req(r()$sensitivity)
+      .html_table(if (identical(r()$study$pathway, "tte")) out_sensitivity_tte(r()$sensitivity, exact_counts = TRUE) else
+        out_sensitivity(r()$sensitivity, exact_counts = TRUE))
+    })
     output$methods <- shiny::renderUI({
       shiny::req(r()$methods)
       shiny::tagList(lapply(strsplit(r()$methods, "\n\n")[[1]], shiny::p))
