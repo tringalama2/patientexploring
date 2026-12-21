@@ -56,3 +56,13 @@ test_that("the default export folder sits inside the data folder's app folder", 
   expect_true(startsWith(d, file.path(pe_paths(pe_test_dir())$app_dir, "exports")))
   expect_false(grepl("[:/]2025", basename(d)))
 })
+
+test_that("Run says why it can't run when no data is loaded (review finding 4)", {
+  st <- app_state_run(t1_study())
+  st$con <- NULL
+  pe_test_server(mod_analysis_server, args = list(state = st), {
+    session$setInputs(run = 1)
+    expect_null(state$results)
+    expect_match(run_msg(), "Load")
+  })
+})

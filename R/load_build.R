@@ -149,7 +149,16 @@ pe_build_db <- function(data_dir, progress = NULL) {
   if (file.exists(p$db)) {
     con <- .pe_registered(p$db) %||% tryCatch(
       .pe_register(p$db, db_connect(p$db)),
-      error = function(e) NULL
+      error = function(e) {
+        # Another app window holds the file: say so instead of rebuilding
+        # (review finding 4). The message is matched, never logged.
+        if (grepl("lock", conditionMessage(e), ignore.case = TRUE)) {
+          phi_log(p$log_file, "load_locked")
+          stop(structure(class = c("pe_db_locked", "error", "condition"), list(
+            message = "This data folder is open in another PatientExploring window.", call = NULL)))
+        }
+        NULL
+      }
     )
     if (!is.null(con) && .meta_matches(con, sig)) {
       phi_log(p$log_file, "load_reused", files = nrow(scan))

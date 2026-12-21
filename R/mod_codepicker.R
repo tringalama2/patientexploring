@@ -60,15 +60,19 @@ mod_codepicker_server <- function(id, state, target = c("index", "exclusion")) {
       title <- trimws(input$title %||% "")
       if (!nrow(p)) return(msg("Add at least one code first."))
       if (!nzchar(title)) return(msg("Give your list a name; it appears in the methods."))
-      s <- study_add_custom_codeset(state$study, title, p[, c("code", "match")])
-      new_id <- attr(s, "new_id")
-      attr(s, "new_id") <- NULL
-      if (target == "index") {
-        s$eligibility$index_codeset <- new_id
-      } else {
-        s$eligibility$exclusions <- c(s$eligibility$exclusions %||% list(), list(new_id))
-      }
-      state$study <- s
+      # Through .app_edit so old results are cleared and the study reconciled
+      # (review finding 2).
+      .app_edit(state, function(s) {
+        s <- study_add_custom_codeset(s, title, p[, c("code", "match")])
+        new_id <- attr(s, "new_id")
+        attr(s, "new_id") <- NULL
+        if (target == "index") {
+          s$eligibility$index_codeset <- new_id
+        } else {
+          s$eligibility$exclusions <- c(s$eligibility$exclusions %||% list(), list(new_id))
+        }
+        s
+      }, lib_load())
       picked(picked()[0, ])
       shiny::updateTextInput(session, "title", value = "")
       msg(sprintf("Using \u201c%s\u201d (%d codes).", title, nrow(p)))

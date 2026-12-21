@@ -52,3 +52,79 @@ test_that("loading a folder fills the summary and opens a connection", {
     expect_equal(recent_folders()[1], normalizePath(dir, winslash = "/"))
   })
 })
+
+test_that("hand-edited study files with wrong shapes are refused, not opened (review finding 3)", {
+  dir <- withr::local_tempdir()
+  base <- unclass(t1_study())
+  bad_cases <- list(
+    exposure_string = function(s) { s$exposure <- "cirrhosis"; s },
+    exposure_two = function(s) { s$exposure <- list(variable = list("cirrhosis", "age")); s },
+    custom_string = function(s) { s$custom_codesets <- "oops"; s },
+    custom_codes_string = function(s) { s$custom_codesets <- list(list(id = "custom_1", title = "x", codes = "I26")); s },
+    covariates_nested = function(s) { s$covariates <- list(list("age")); s },
+    schema_text = function(s) { s$schema_version <- "abc"; s },
+    schema_zero = function(s) { s$schema_version <- 0L; s },
+    age_text = function(s) { s$eligibility$age_min <- "adult"; s }
+  )
+  for (nm in names(bad_cases)) {
+    f <- file.path(dir, paste0(nm, ".json"))
+    writeLines(jsonlite::toJSON(bad_cases[[nm]](base), auto_unbox = TRUE, null = "null"), f)
+    r <- app_open_study(f)
+    expect_false(r$ok, info = nm)
+    expect_match(r$message, "isn't a PatientExploring study", info = nm)
+  }
+})
+
+test_that("a study file missing optional fields opens with the defaults filled in", {
+  dir <- withr::local_tempdir()
+  s <- unclass(t1_study())
+  s$eligibility$dx_position <- NULL
+  s$describe <- NULL
+  s$time_zero <- NULL
+  f <- file.path(dir, "old.json")
+  writeLines(jsonlite::toJSON(s, auto_unbox = TRUE, null = "null"), f)
+  r <- app_open_study(f)
+  expect_true(r$ok)
+  expect_equal(r$study$eligibility$dx_position, "poa_any")
+  expect_equal(r$study$time_zero$anchor, "admission_date")
+  expect_true(study_validate(r$study, lib_load())$ok)
+})
+
+test_that("an opened study listing its exposure as a covariate is reconciled with a note", {
+  dir <- withr::local_tempdir()
+  s <- unclass(t1_study())
+  s$covariates <- c(s$covariates, list(s$exposure$variable))
+  f <- file.path(dir, "dup.json")
+  writeLines(jsonlite::toJSON(s, auto_unbox = TRUE, null = "null"), f)
+  r <- app_open_study(f)
+  expect_true(r$ok)
+  expect_false(s$exposure$variable %in% unlist(r$study$covariates))
+  expect_match(paste(r$notes, collapse = " "), "removed")
+})
+
+test_that("a database held by another window is reported as locked, not rebuilt (review finding 4)", {
+  d <- withr::local_tempdir()
+  file.copy(list.files(pe_test_dir(), full.names = TRUE, all.files = FALSE), d, recursive = TRUE)
+  p <- pe_paths(d)
+  dir.create(dirname(p$db), recursive = TRUE, showWarnings = FALSE)
+  writeLines("x", p$db)
+  local_mocked_bindings(db_connect = function(...) stop("IO Error: Could not set lock on file \"x.duckdb\": Conflicting lock is held"))
+  expect_error(pe_build_db(d), class = "pe_db_locked")
+  expect_true(isTRUE(.load_run(d, tempfile())$locked))
+})
+
+test_that("a missing folder or a new load locks the later screens and says why next to Load (review finding 4)", {
+  pe_test_server(app_server(), {
+    state$data_dir <- file.path(tempdir(), "gone-folder-xyz")
+    state$summary <- list(patients = 1)
+    state$results <- list(x = 1)
+    session$setInputs(`step_load-load` = 1)
+    expect_null(state$summary)
+    expect_null(state$results)
+  })
+  pe_test_server(mod_load_server, args = list(state = shiny::reactiveValues(data_dir = file.path(tempdir(), "gone-folder-xyz"),
+    summary = list(patients = 1), results = NULL, con = NULL, study = app_new_study(), notes = character(0), study_rev = 0L)), {
+    session$setInputs(load = 1)
+    expect_match(load_msg(), "can't be found")
+  })
+})

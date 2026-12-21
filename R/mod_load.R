@@ -17,7 +17,8 @@
   prog <- function(done, total, label) {
     writeLines(jsonlite::toJSON(list(done = done, total = total, label = label), auto_unbox = TRUE), progress_file)
   }
-  con <- pe_build_db(dir, progress = prog)
+  con <- tryCatch(pe_build_db(dir, progress = prog), pe_db_locked = function(e) NULL)
+  if (is.null(con)) return(list(locked = TRUE))
   rebuilt <- isTRUE(attr(con, "rebuilt"))
   s <- pe_db_summary(con)
   pe_close(pe_paths(dir)$db)
@@ -49,6 +50,7 @@ mod_load_ui <- function(id) {
       shiny::uiOutput(ns("recent"), inline = TRUE)),
     shiny::uiOutput(ns("dir_text")),
     shiny::actionButton(ns("load"), "Load data", class = "btn-primary", title = help_text("load.button")),
+    shiny::uiOutput(ns("load_msg")),
     shiny::uiOutput(ns("progress")),
     shiny::uiOutput(ns("summary")),
     shiny::hr(),
@@ -97,10 +99,17 @@ mod_load_server <- function(id, state) {
       }, dir = dir, root = root, progress_file = progress_file)
     })
 
+    load_msg <- shiny::reactiveVal(NULL)
+    output$load_msg <- shiny::renderUI(if (!is.null(load_msg())) shiny::div(class = "text-danger mt-2", load_msg()))
     shiny::observeEvent(input$load, {
       shiny::req(state$data_dir)
+      # A new load re-locks the later screens until it succeeds (review finding 4).
+      state$summary <- NULL
+      state$results <- NULL
+      state$count <- NULL
+      load_msg(NULL)
       if (!dir.exists(state$data_dir)) {
-        study_msg("That folder can't be found any more. Choose it again.")
+        load_msg("That folder can't be found any more. Choose it again.")
         return()
       }
       if (!is.null(state$con)) {
@@ -115,8 +124,12 @@ mod_load_server <- function(id, state) {
 
     shiny::observeEvent(load_task$status(), {
       if (load_task$status() != "success") return()
-      r <- phi_handle_error(.load_finish(state, load_task$result()), "load", .app_log(state))
-      if (!r$ok) study_msg(r$message)
+      res <- load_task$result()
+      if (isTRUE(res$locked)) {
+        return(load_msg("This data folder is open in another PatientExploring window. Close that window, then load again."))
+      }
+      r <- phi_handle_error(.load_finish(state, res), "load", .app_log(state))
+      if (!r$ok) load_msg(r$message)
     })
 
     progress <- shiny::reactivePoll(500, session,
@@ -172,6 +185,7 @@ mod_load_server <- function(id, state) {
       if (r$ok) {
         state$study <- r$study
         state$results <- NULL
+        state$notes <- r$notes
         state$study_rev <- state$study_rev + 1L
         study_msg(sprintf("Opened \u201c%s\u201d.", basename(f$datapath[1])))
       } else {

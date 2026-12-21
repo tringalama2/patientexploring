@@ -67,3 +67,14 @@ test_that("the Table 1 description of the Elixhauser conditions can be switched 
     expect_length(state$study$describe, 38L)
   })
 })
+
+test_that("the suggested adjustment variables survive app start while screen 6 is hidden (review finding 1)", {
+  pe_test_server(mod_covariates_server, args = list(state = app_state_for(app_new_study())), {
+    session$flushReact()
+    expect_equal(as.character(unlist(state$study$covariates)), PE_SUGGESTED_COVARIATES)
+    # once a group has reported, unticking all of it still removes the group
+    session$setInputs(cov_General = c("age", "sex"))
+    session$setInputs(cov_General = NULL)
+    expect_false(any(c("age", "sex") %in% unlist(state$study$covariates)))
+  })
+})

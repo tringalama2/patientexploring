@@ -81,3 +81,32 @@ test_that("the picker builds a list from search results and makes it the index c
     expect_equal(study_custom_codesets(state$study)$custom_1$code, c("I26", "I2699"))
   })
 })
+
+test_that("using a new custom list clears results from the old cohort (review finding 2)", {
+  st <- shiny::reactiveValues(study = t1_study(), results = list(x = 1), notes = character(0))
+  pe_test_server(mod_codepicker_server, args = list(state = st, target = "index"), {
+    session$setInputs(q = "I26")
+    session$elapse(400)
+    session$setInputs(tick = "I26", add = 1)
+    session$setInputs(title = "My PE", save = 1)
+    expect_equal(state$study$eligibility$index_codeset, "custom_1")
+    expect_null(state$results)
+  })
+})
+
+test_that("one-letter words are ignored and every query stays under 200 ms (review finding 5)", {
+  icd_search("warm up")
+  expect_equal(nrow(icd_search("e")), 0L)
+  expect_gt(nrow(icd_search("a pulmonary e embolism")), 0L)
+  for (q in c("e", "a b c d e", "ab", "pulmonary embolism without acute cor pulmonale")) {
+    expect_lt(system.time(icd_search(q))[["elapsed"]], 0.2, label = q)
+  }
+})
+
+test_that("the code list is read when the app starts, not on the first keystroke (review finding 5)", {
+  rm(list = ls(.icd_env), envir = .icd_env)
+  pe_test_server(app_server(), {
+    session$flushReact()
+    expect_false(is.null(.icd_env$t))
+  })
+})

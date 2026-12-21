@@ -26,7 +26,7 @@ recent_add <- function(dir) {
 }
 
 #' Open a saved study, refusing a broken or newer file in plain words
-#' @return `list(ok, study, message)`
+#' @return `list(ok, study, message, notes)`; notes explain any reconciliation
 #' @keywords internal
 app_open_study <- function(path) {
   bad <- "This file isn't a PatientExploring study, or it was damaged. Open a study file saved from the app."
@@ -36,8 +36,9 @@ app_open_study <- function(path) {
     return(list(ok = FALSE, study = NULL, message = msg))
   }
   need <- c("schema_version", "pathway", "unit", "eligibility", "exposure", "outcome")
-  if (!is.list(s) || !all(need %in% names(s)) || !is.list(s$eligibility)) {
-    return(list(ok = FALSE, study = NULL, message = bad))
-  }
-  list(ok = TRUE, study = s, message = "")
+  if (!is.list(s) || !all(need %in% names(s))) return(list(ok = FALSE, study = NULL, message = bad))
+  s <- study_fill_defaults(unclass(s))
+  if (is.null(s)) return(list(ok = FALSE, study = NULL, message = bad))
+  r <- study_reconcile(s, lib_load())
+  list(ok = TRUE, study = r$study, message = "", notes = r$notes)
 }

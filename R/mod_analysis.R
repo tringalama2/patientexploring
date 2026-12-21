@@ -56,7 +56,8 @@ mod_analysis_server <- function(id, state) {
       shiny::div(class = "alert alert-warning", shiny::strong("Fix these first:"), shiny::tags$ul(lapply(p, shiny::tags$li)))
     })
     shiny::observeEvent(input$run, {
-      if (length(problems()) || is.null(state$con)) return()
+      if (length(problems())) return()
+      if (is.null(state$con)) return(run_msg("Load the data on the first screen, then run the analysis."))
       r <- shiny::withProgress(message = "Running the analysis", value = 0.3,
         phi_handle_error(pe_run_study(state$con, state$study, lib), "analysis", .app_log(state)))
       if (r$ok) {

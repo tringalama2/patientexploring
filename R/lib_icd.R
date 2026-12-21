@@ -34,9 +34,14 @@ icd_search <- function(q, limit = 50L) {
   if (grepl("^[A-Z][0-9][0-9A-Z]{0,5}$", cq)) {
     hit <- startsWith(t$code, cq)
   } else {
+    # One-letter words match almost every title and only slow the search
+    # (review finding 5). Longest word first, then only the rows still in.
     words <- strsplit(tolower(q), "\\s+")[[1]]
-    hit <- rep(TRUE, nrow(t))
-    for (w in words) hit <- hit & grepl(w, t$lower, fixed = TRUE)
+    words <- words[nchar(words) >= 2L]
+    if (!length(words)) return(empty)
+    idx <- seq_len(nrow(t))
+    for (w in words[order(-nchar(words))]) idx <- idx[grepl(w, t$lower[idx], fixed = TRUE)]
+    hit <- idx
   }
   r <- t[hit, c("code", "billable", "description")]
   r <- r[order(nchar(r$code), r$code), ]

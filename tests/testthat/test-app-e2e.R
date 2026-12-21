@@ -49,6 +49,8 @@ test_that("a resident can run T1 through all nine screens and export, leaving no
   # The exported Table 1 equals the engine's, run on the exported study file.
   st <- study_read(file.path(out, "study.json"))
   expect_equal(st$title, "E2E PE trends")
+  # nobody touched screen 6, so the suggested variables are still adjusted for
+  expect_setequal(as.character(unlist(st$covariates)), PE_SUGGESTED_COVARIATES)
   app$stop()
   pe_close(pe_paths(d)$db)
   r <- pe_run_study(pe_build_db(d), st, lib_load())

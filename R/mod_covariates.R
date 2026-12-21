@@ -35,11 +35,19 @@ mod_covariates_server <- function(id, state) {
       })
       do.call(bslib::accordion, c(list(open = "General", multiple = TRUE), panels))
     })
+    # A group's checkboxes report NULL both before they exist (screen 6 is a
+    # hidden panel at start) and when the resident unticks all of them. Only
+    # the second means "remove this group", so NULL counts once the group has
+    # reported a value (review finding 1).
+    seen <- new.env()
     lapply(groups, function(g) {
       shiny::observeEvent(input[[.group_input(g)]], {
+        val <- input[[.group_input(g)]]
+        if (is.null(val) && is.null(seen[[g]])) return()
+        seen[[g]] <- TRUE
         o <- shiny::isolate(opts())
         in_g <- o$id[o$group == g]
-        picked <- input[[.group_input(g)]] %||% character(0)
+        picked <- val %||% character(0)
         cur <- as.character(unlist(state$study$covariates))
         new <- c(setdiff(cur, in_g), intersect(o$id, picked))
         .app_edit(state, function(s) { s$covariates <- as.list(new); s }, lib)

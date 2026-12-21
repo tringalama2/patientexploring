@@ -127,6 +127,9 @@ app_state <- function(data_dir = NULL) {
 app_server <- function(data_dir = NULL) {
   function(input, output, session) {
     state <- app_state(data_dir)
+    # Read the ICD-10-CM titles once the first screen is drawn, so the first
+    # code search doesn't wait for them (review finding 5).
+    session$onFlushed(function() .icd_table(), once = TRUE)
     steps <- app_steps()
     for (id in steps$id) .step_server(id, state)
     ready <- shiny::reactive({
