@@ -60,6 +60,27 @@ _Avoid_: your own list, user list
 A ready-made variable built from code sets plus rules (e.g., Elixhauser, Charlson, HFRS, in-hospital death, insurance group), which an investigator picks as an exposure, outcome, or covariate.
 _Avoid_: calling it a code set
 
+### What is measured when
+
+**Baseline**:
+Known at or before time zero: recorded in the lookback, or present on admission for the study admission.
+_Avoid_: pre-admission, prior
+
+**Comorbidity**:
+A baseline diagnosis. A diagnosis coded on the study admission is a comorbidity unless its POA flag is "No".
+
+**Complication**:
+A diagnosis on the study admission whose POA flag is "No". It can only be an outcome. Counts are conservative, since blank or "Unknown" flags count as present on admission.
+_Avoid_: in-hospital diagnosis, hospital-acquired condition
+
+**Covariate**:
+A baseline variable the model adjusts for.
+_Avoid_: confounder (unless the investigator means it), adjustment variable
+
+**Table 1 variable**:
+A baseline variable shown in Table 1 but kept out of the model (e.g., the 38 Elixhauser flags).
+_Avoid_: describe variable
+
 ### Questions
 
 **Question type**:
