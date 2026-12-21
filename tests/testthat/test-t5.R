@@ -1,10 +1,12 @@
-# Test case T5 (design spec 8): TAVR vs. no TAVR within 2 days of the index
-# aortic stenosis admission, 90-day death, pathway B (plan M5 task 4).
+# Test case T5 (design spec 8, plan M5b task 5): systemic corticosteroids
+# ordered within 1 day vs. none in CAP admissions (COVID-19 excluded), 30-day
+# death, 90-day washout, pathway B. The synthetic data plant age confounding
+# and no steroid effect (true risk difference 0).
 
 test_that("T5 runs end to end: arms, checks, balance, risks first, sensitivity analyses", {
   r <- t5_results()
   expect_s3_class(r, "pe_results")
-  expect_equal(r$table1$groups, c("No treatment", "Transcatheter aortic valve replacement"))
+  expect_equal(r$table1$groups, c("No treatment", "Systemic corticosteroids"))
   expect_false(any(r$feasibility$status == "hard_fail"))
   expect_true(all(c("overlap", "max_weight", "balance", "ess") %in% r$feasibility$check))
   expect_true(all(r$balance$smd_after < PE_MAX_SMD))
@@ -20,8 +22,8 @@ test_that("T5 runs end to end: arms, checks, balance, risks first, sensitivity a
 test_that("T5 weighting moves the planted confounded risk difference toward the truth (0)", {
   r <- t5_results()
   d <- build_analytic(pe_t5_con(), t5_study(), lib_load())$data
-  crude <- mean(d$death_90d[d$treated]) - mean(d$death_90d[!d$treated])
-  expect_lt(crude, 0) # TAVR goes to younger patients, who die less
+  crude <- mean(d$death_30d[d$treated]) - mean(d$death_30d[!d$treated])
+  expect_gt(crude, 0) # steroids go to older patients, who die more
   expect_lt(abs(r$effect$rd$estimate), abs(crude))
   expect_true(r$effect$rd$lo <= 0 && r$effect$rd$hi >= 0)
 })
@@ -50,7 +52,7 @@ test_that("a treated subgroup certain to be treated is a hard fail on overlap (r
 
 test_that("a group with no events gives no estimate, with a plain reason (review I2)", {
   b <- t5_b()
-  b$data$death_90d[b$data$treated] <- FALSE
+  b$data$death_30d[b$data$treated] <- FALSE
   a <- .analyse_tte(b, t5_study(), lib_load())
   expect_null(a$effect)
   expect_true(any(a$feasibility$status == "hard_fail" & grepl("no patients with the outcome|without the outcome", a$feasibility$message)))

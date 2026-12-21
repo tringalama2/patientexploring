@@ -13,7 +13,7 @@ sim_tte <- function(n = 4000, seed = 1, split = FALSE) {
     age = age, sex = sample(c("Female", "Male"), n, TRUE), death_90d = death)
 }
 sim_study <- function() {
-  s <- t5_study()
+  s <- tavr_study()
   s$covariates <- list("age", "sex")
   s
 }

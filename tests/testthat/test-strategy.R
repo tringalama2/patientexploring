@@ -45,11 +45,15 @@ test_that("an older or hand-made pathway B file gets default strategy settings, 
 })
 
 test_that("T5 compiles to the same SQL as last time", {
+  expect_snapshot(cat(compile_study(tavr_study(), lib_load()), sep = "\n\n"))
+})
+
+test_that("the medication T5 compiles to the same SQL as last time", {
   expect_snapshot(cat(compile_study(t5_study(), lib_load()), sep = "\n\n"))
 })
 
 test_that("the arm is set by the procedure date within the grace period, and prevalent users are dropped", {
-  r <- build_analytic(pe_t5_con(), t5_study(), lib_load())
+  r <- build_analytic(pe_t5_con(), tavr_study(), lib_load())
   d <- r$data
   expect_true(all(c("treated", "treated_day", "died_in_grace") %in% names(d)))
   expect_true(all(d$treated_day[d$treated] %in% 0:2))
@@ -69,11 +73,11 @@ test_that("the outcome can't be the treatment itself (review I3)", {
   lib <- lib_load()
   tavr_out <- names(Filter(function(v) identical(v$params$codeset, "tavr_cpt_v1") && "outcome" %in% v$roles, lib))
   expect_gt(length(tavr_out), 0)
-  s <- t5_study(); s$outcome$variable <- tavr_out[1]
+  s <- tavr_study(); s$outcome$variable <- tavr_out[1]
   v <- study_validate(s, lib)
   expect_false(v$ok)
   expect_match(paste(v$errors, collapse = " "), "the treatment itself")
-  expect_false(tavr_out[1] %in% outcome_choices(lib, t5_study())$id)
+  expect_false(tavr_out[1] %in% outcome_choices(lib, tavr_study())$id)
 })
 
 # Hand-built medication orders for the medication strategy SQL (plan M5b
@@ -169,8 +173,22 @@ test_that("a CPT strategy warns when every billed date sits on the admission day
 })
 
 test_that("the billing-date counts come with a CPT strategy's analytic data", {
-  r <- build_analytic(pe_t5_con(), t5_study(), lib_load())
+  r <- build_analytic(pe_t5_con(), tavr_study(), lib_load())
   bd <- attr(r$data, "billing_dates")
   expect_named(bd, c("lines", "off_day0"))
   expect_gt(bd[["lines"]], 0)
+})
+
+test_that("the medication T5 sets arms from orders in the 1-day grace period and drops prevalent users", {
+  r <- build_analytic(pe_t5_con(), t5_study(), lib_load())
+  d <- r$data
+  expect_null(attr(d, "billing_dates"))
+  expect_true(all(d$treated_day[d$treated] %in% 0:1))
+  late <- !d$treated & !is.na(d$treated_day)
+  expect_gt(sum(late), 0) # ordered after the grace period: comparison group (ITT)
+  expect_gt(sum(d$treated), 50)
+  nu <- r$flow[grepl("New users", r$flow$step), ]
+  expect_lt(nu$n_units, r$flow$n_units[nrow(r$flow) - 1L])
+  ex <- r$flow[grepl("exclusion", r$flow$step), ]
+  expect_lt(ex$n_units, r$flow$n_units[ex$step_order - 1L]) # COVID-19 excluded
 })

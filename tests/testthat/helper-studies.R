@@ -71,9 +71,26 @@ pe_test_server <- function(app, expr, ...) {
   )
 }
 
-# T5 (design spec 8): TAVR vs. no TAVR within 2 days of the index aortic
-# stenosis admission, 90-day death, pathway B.
+# T5 (design spec 8, plan M5b): systemic corticosteroids ordered within 1 day
+# vs. none in community-acquired pneumonia admissions (COVID-19 excluded),
+# 30-day death, 90-day washout, pathway B. Target trial: STEP (Blum, Lancet
+# 2015). A software test, not a study.
 t5_study <- function() {
+  s <- study_new("tte")
+  s$title <- "Steroids vs none in community-acquired pneumonia"
+  s$eligibility$index_codeset <- "cap_v1"
+  s$eligibility$exclusions <- list("covid19_v1")
+  s$strategies$treat <- "glucocorticoid_systemic_v1"
+  s$strategies$grace_days <- 1L
+  s$strategies$new_user_days <- 90L
+  s$outcome$variable <- "death_30d"
+  s$covariates <- list("age", "sex", "race", "insurance", "elix_count")
+  s
+}
+
+# The M5 T5, kept as the CPT-path test (plan M5b task 5): TAVR vs. no TAVR
+# within 2 days of the index aortic stenosis admission, 90-day death.
+tavr_study <- function() {
   s <- study_new("tte")
   s$title <- "TAVR vs no TAVR in aortic stenosis"
   s$eligibility$index_codeset <- "aortic_stenosis_v1"

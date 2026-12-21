@@ -1,5 +1,5 @@
 {
-  "generator_version": 4,
+  "generator_version": 5,
   "seed": 42,
   "n_patients": 2000,
   "profile": "light",
@@ -13,7 +13,8 @@
     "k_vit": 1,
     "pe_rate": 0.15,
     "sepsis_rate": 0.15,
-    "as_rate": 0.1
+    "as_rate": 0.1,
+    "cap_rate": 0.1
   },
   "sf_fraction": 0.05,
   "fresno_source": "FRESNO",
@@ -25,7 +26,7 @@
     "billing": 4000,
     "procedure_orders": 2000,
     "coverage": 2000,
-    "medication_orders": 4000,
+    "medication_orders": 4007,
     "lab": 4000,
     "vitals": 2000
   },

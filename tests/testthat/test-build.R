@@ -39,7 +39,7 @@ test_that("POA blank, exempt and U qualify; principal with POA = N qualifies for
   expect_equal(sort(run(con, t1_study())$data$patient_id), c("P1", "P2", "P3", "P5"))
   expect_equal(sort(run(con, t1_study(dx_position = "principal"))$data$patient_id), c("P4", "P5"))
   DBI::dbExecute(con, "create table std_billing (patient_id varchar, billing_procedure_code varchar, billing_service_date date)")
-  b <- t5_study(); b$eligibility$index_codeset <- "pe_i26_v1"
+  b <- tavr_study(); b$eligibility$index_codeset <- "pe_i26_v1"
   expect_equal(count_units(con, b, lib_load())[["units"]], 4)
   b$eligibility$dx_position <- "principal"
   expect_equal(count_units(con, b, lib_load())[["units"]], 1)

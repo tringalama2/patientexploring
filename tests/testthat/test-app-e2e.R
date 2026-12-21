@@ -113,12 +113,12 @@ test_that("a resident can run T1 through all nine screens and export, leaving no
   .e2e_phi_check(d, out, e)
 })
 
-test_that("a resident can run T5 (TAVR vs no TAVR) through all nine screens and export, leaving no patient IDs behind", {
+test_that("a resident can run T5 (steroids vs none in CAP) through all nine screens and export, leaving no patient IDs behind", {
   .e2e_skip()
   d <- file.path(tempdir(), "pe e2e t5")
   unlink(d, recursive = TRUE)
   dir.create(d)
-  synth_generate(d, n_patients = 30000, seed = 7, profile = "light", overrides = list(as_rate = 0.9))
+  synth_generate(d, n_patients = 100000, seed = 7, profile = "light", overrides = list(as_rate = 0.45, cap_rate = 0.9))
   e <- .e2e_start(d)
   app <- e$app
   nxt <- e$nxt
@@ -126,18 +126,20 @@ test_that("a resident can run T5 (TAVR vs no TAVR) through all nine screens and 
   app$click("step_load-load")
   app$wait_for_js("document.querySelector('#n_patients') !== null", timeout = 300 * 1000)
   nxt() # question
-  app$set_inputs(`step_question-title` = "E2E TAVR", `step_question-pathway` = "tte")
+  app$set_inputs(`step_question-title` = "E2E CAP steroids", `step_question-pathway` = "tte")
   nxt() # eligibility
-  app$set_inputs(`step_eligibility-index_set` = "aortic_stenosis_v1")
+  app$set_inputs(`step_eligibility-index_set` = "cap_v1")
+  app$set_inputs(`step_eligibility-exclusions` = "covid19_v1")
   app$wait_for_js("document.querySelector('#live_count') !== null", timeout = 60 * 1000)
   # pathway B has no choice of admissions: index admission only
   expect_null(app$get_value(input = "step_eligibility-unit"))
   nxt() # time zero
   nxt() # treatment strategy
   app$wait_for_js("document.querySelector('#step_exposure-treat') !== null", timeout = 60 * 1000)
-  app$set_inputs(`step_exposure-treat` = "tavr_cpt_v1")
+  app$set_inputs(`step_exposure-treat` = "glucocorticoid_systemic_v1")
+  app$set_inputs(`step_exposure-grace` = 1, `step_exposure-new_user` = 90)
   nxt() # outcome
-  app$set_inputs(`step_outcome-outcome` = "death_90d")
+  app$set_inputs(`step_outcome-outcome` = "death_30d")
   nxt() # covariates
   nxt() # analysis
   app$click("step_analysis-run")
@@ -157,7 +159,10 @@ test_that("a resident can run T5 (TAVR vs no TAVR) through all nine screens and 
   # The exported risks equal the engine's, run on the exported study file.
   st <- study_read(file.path(out, "study.json"))
   expect_equal(st$pathway, "tte")
-  expect_equal(st$strategies$treat, "tavr_cpt_v1")
+  expect_equal(st$strategies$treat, "glucocorticoid_systemic_v1")
+  expect_equal(st$strategies$grace_days, 1L)
+  expect_equal(st$strategies$new_user_days, 90L)
+  expect_equal(as.character(unlist(st$eligibility$exclusions)), "covid19_v1")
   expect_equal(st$unit, "index_admission")
   app$stop()
   pe_close(pe_paths(d)$db)

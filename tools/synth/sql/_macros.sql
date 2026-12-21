@@ -1,6 +1,6 @@
 -- Shared macros for the synthetic PEDB generator.
 -- Placeholders filled by tools/synth/generate.R: {{seed}}, {{sf_fraction}},
--- {{fresno_source}}, {{k_enc}}, {{pe_rate}}, {{sepsis_rate}}, {{as_rate}} (rates: see
+-- {{fresno_source}}, {{k_enc}}, {{pe_rate}}, {{sepsis_rate}}, {{as_rate}}, {{cap_rate}} (rates: see
 -- synth_profiles in generate.R).
 --
 -- Determinism: every random value is hash(row id, seed, salt), never random(),
@@ -90,16 +90,41 @@ CREATE OR REPLACE MACRO tavr_day(e) AS
   CASE WHEN u(e, 'tavrd') < 0.75 THEN floor(u(e, 'tavrd0') * 3)::INTEGER
        WHEN u(e, 'tavrd') < 0.95 THEN 3 + floor(u(e, 'tavrd1') * 4)::INTEGER
        ELSE -30 END;
--- Repeated principal: 10% of flagged non-PE, non-sepsis, non-AS admissions have a second flagged
+-- Community-acquired pneumonia (new T5, plan M5b task 5): {{cap_rate}} of the
+-- remaining admissions bill J18.9 present on admission; 10% of them also bill
+-- U07.1 (COVID-19), which the CAP cohort excludes. Age confounds steroids vs.
+-- death smoothly, so a propensity model with linear age can remove it: with
+-- a = (age - 18) / 82 clamped to [0, 1], steroids are ordered with chance
+-- 0.10 + 0.60a and in-hospital death is 0.02 + 0.20a, with no steroid effect
+-- (true risk difference 0; crude risk difference well above 0).
+CREATE OR REPLACE MACRO enc_cap(e) AS
+  enc_inpt(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND NOT enc_sepsis(e) AND NOT enc_as(e)
+  AND u(e, 'cap') < {{cap_rate}};
+CREATE OR REPLACE MACRO enc_covid(e) AS enc_cap(e) AND u(e, 'covid') < 0.10;
+CREATE OR REPLACE MACRO enc_agefrac(e) AS
+  least(greatest((age_at(enc_pat(e), enc_date(e)) - 18) / 82.0, 0.0), 1.0);
+CREATE OR REPLACE MACRO enc_steroid(e) AS
+  enc_cap(e) AND u(e, 'ster') < 0.10 + 0.60 * enc_agefrac(e);
+-- Steroid order start day from admission (check 22 shape, T5 grace = 1 day):
+-- 55% day 0 and 20% day 1 (in the arm), 20% days 2 to 6 (after the grace
+-- period: control under ITT), 5% an outpatient order 30 days before
+-- admission (a prevalent user: dropped by the washout).
+CREATE OR REPLACE MACRO steroid_day(e) AS
+  CASE WHEN u(e, 'sterd') < 0.55 THEN 0
+       WHEN u(e, 'sterd') < 0.75 THEN 1
+       WHEN u(e, 'sterd') < 0.95 THEN 2 + floor(u(e, 'sterd1') * 5)::INTEGER
+       ELSE -30 END;
+-- Repeated principal: 10% of flagged non-PE, non-sepsis, non-AS, non-CAP admissions have a second flagged
 -- Hospital Problem (slot 2) starting a day later; the rule must pick it.
 CREATE OR REPLACE MACRO enc_princ2(e) AS
   enc_princ(e) AND NOT enc_pe(e) AND NOT enc_pe2(e)
-  AND NOT enc_sepsis(e) AND NOT enc_as(e) AND u(e, 'princ2') < 0.10;
+  AND NOT enc_sepsis(e) AND NOT enc_as(e) AND NOT enc_cap(e) AND u(e, 'princ2') < 0.10;
 CREATE OR REPLACE MACRO enc_died(e) AS
   enc_inpt(e) AND u(e, 'died') < CASE WHEN enc_pe(e) THEN 0.10
                                        WHEN enc_cirrh(e) THEN 0.18182
                                        WHEN enc_sepsis(e) THEN 0.10
                                        WHEN enc_as(e) THEN CASE WHEN enc_old(e) THEN 0.15 ELSE 0.05 END
+                                       WHEN enc_cap(e) THEN 0.02 + 0.20 * enc_agefrac(e)
                                        ELSE 0.04 END;
 -- quirk: 0.1% of encounterdate values are 'N/A'
 CREATE OR REPLACE MACRO enc_bad_date(e) AS u(e, 'baddate') < 0.001;
