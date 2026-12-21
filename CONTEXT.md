@@ -4,6 +4,16 @@ A no-code app that lets residents turn a PatientExploreR (PEDB) export into an a
 
 ## Language
 
+### People
+
+**Investigator**:
+The person who builds and runs a study in the app, usually a resident. A role, not a job title: a Build Team member running their own study is an investigator for that study.
+_Avoid_: resident, user, researcher
+
+**Build Team**:
+The PatientExploring Build Team: the people who build the app and sign off code sets and library variables.
+_Avoid_: study team, developer, Steve
+
 ### Admissions and time zero
 
 **Qualifying admission**:
