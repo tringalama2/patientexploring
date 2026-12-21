@@ -112,6 +112,9 @@ lib_load <- function() {
     } else if (!is.null(bad <- .calendar_part_used(sql))) {
       probs <- c(probs, sprintf("%s: uses a date's place in the calendar (%s), but PEDB dates are shifted by up to a year; only admission year is allowed", id, bad))
     }
+    if (!is.null(e$at_risk) && (!nzchar(.lib_template_sql(e$at_risk$template, tdir)) || !nzchar(e$at_risk$label %||% ""))) {
+      probs <- c(probs, sprintf("%s: at_risk needs a template that exists and a label", id))
+    }
     if (!(e$anchor %||% "t0") %in% c("t0", "discharge")) probs <- c(probs, sprintf("%s: anchor must be t0 or discharge", id))
     if (!is.null(e$needs) && !identical(e$needs, "comorb")) probs <- c(probs, sprintf("%s: unknown needs %s", id, e$needs))
     if (!is.null(e$params$codeset) && !e$params$codeset %in% cs$id) {

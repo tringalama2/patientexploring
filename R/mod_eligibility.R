@@ -45,6 +45,9 @@ mod_eligibility_ui <- function(id) {
     shiny::div(class = "d-flex gap-3",
       shiny::numericInput(ns("age_min"), "Youngest age", 18, min = 0, max = PE_AGE_CAP, step = 1, width = "150px"),
       shiny::numericInput(ns("age_max"), "Oldest age (blank = no limit)", NA, min = 0, max = PE_AGE_CAP, step = 1, width = "220px")),
+    shiny::radioButtons(ns("icu_admission"), "ICU admission (the unit the stay was admitted to)",
+      choiceNames = c("Keep all stays", "Only stays admitted to the ICU", "Leave out stays admitted to the ICU"),
+      choiceValues = c("any", "icu_only", "no_icu"), inline = TRUE, width = "100%"),
     shiny::selectizeInput(ns("exclusions"), "Leave out admissions with (present on admission)", choices = NULL,
       multiple = TRUE, width = "100%", options = list(placeholder = "No exclusions")),
     bslib::accordion(open = FALSE,
@@ -98,6 +101,7 @@ mod_eligibility_server <- function(id, state) {
       shiny::updateCheckboxInput(session, "include_observation", value = isTRUE(e$include_observation))
       shiny::updateNumericInput(session, "age_min", value = e$age_min %||% NA)
       shiny::updateNumericInput(session, "age_max", value = e$age_max %||% NA)
+      shiny::updateRadioButtons(session, "icu_admission", selected = e$icu_admission %||% "any")
     }, ignoreInit = TRUE)
 
     # inputs -> study
@@ -111,6 +115,7 @@ mod_eligibility_server <- function(id, state) {
     age <- function(x) if (is.null(x) || is.na(x)) NULL else x
     shiny::observeEvent(input$age_min, edit(function(s) { s$eligibility$age_min <- age(input$age_min); s }))
     shiny::observeEvent(input$age_max, edit(function(s) { s$eligibility$age_max <- age(input$age_max); s }))
+    shiny::observeEvent(input$icu_admission, edit(function(s) { s$eligibility$icu_admission <- input$icu_admission; s }))
     shiny::observeEvent(input$exclusions, edit(function(s) { s$eligibility$exclusions <- as.list(input$exclusions %||% character(0)); s }),
       ignoreNULL = FALSE)
 

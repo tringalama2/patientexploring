@@ -16,7 +16,9 @@ study_new <- function(pathway = "association") {
     unit = "index_admission",
     eligibility = list(
       index_codeset = NULL, dx_position = "poa_any", include_observation = FALSE,
-      age_min = 18L, age_max = NULL, exclusions = list()
+      age_min = 18L, age_max = NULL, exclusions = list(),
+      # "any", "icu_only" or "no_icu": the stay's admitting unit (Steve, 2026-12-21)
+      icu_admission = "any"
     ),
     time_zero = list(anchor = "admission_date"),
     exposure = list(variable = NULL),
@@ -84,6 +86,9 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     err <- c(err, "The youngest age is above the oldest age.")
   }
   for (x in e$exclusions) err <- c(err, check_set(x, "An exclusion"))
+  if (!(e$icu_admission %||% "any") %in% c("any", "icu_only", "no_icu")) {
+    err <- c(err, "Choose which stays to keep by ICU admission: all, ICU admissions only, or no ICU admissions.")
+  }
 
   check_var <- function(id, role, what) {
     if (is.null(id)) return(sprintf("Choose %s.", what))
@@ -185,7 +190,8 @@ study_fill_defaults <- function(s) {
   ok <- .is_id(s$pathway) && .is_id(s$unit) && (is.null(s$title) || (is.character(s$title) && length(s$title) == 1L)) &&
     .is_opt_id(e$index_codeset) && .is_id(e$dx_position) && is.logical(e$include_observation) &&
     length(e$include_observation) == 1L && .is_opt_num(e$age_min) && .is_opt_num(e$age_max) &&
-    .is_id_list(e$exclusions %||% list()) && .is_id(s$time_zero$anchor) &&
+    .is_id_list(e$exclusions %||% list()) && (is.null(e$icu_admission) || .is_id(e$icu_admission)) &&
+    .is_id(s$time_zero$anchor) &&
     .is_opt_id(s$exposure$variable) && .is_opt_id(s$outcome$variable) &&
     .is_id_list(s$covariates %||% list()) && .is_id_list(s$describe %||% list())
   if (identical(s$pathway, "tte")) {

@@ -29,7 +29,7 @@
   registered <- character(0)
   on.exit({
     for (t in c("s_analytic", paste0("s_var_", .study_vars(study)), "s_hfrs", "s_charlson", "s_elix",
-                "s_dx_base", "s_flow", "s_units", "s_units_all", "s_var_strategy", "s_cand")) {
+                "s_dx_base", "s_flow", "s_units", "s_units_all", "s_units_pre_risk", "s_var_strategy", "s_cand")) {
       try(DBI::dbExecute(con, sprintf("drop table if exists %s", t)), silent = TRUE)
     }
     for (r in registered) try(duckdb::duckdb_unregister(con, r), silent = TRUE)
@@ -73,7 +73,7 @@ build_analytic <- function(con, study, lib = lib_load(), codesets = list()) {
 #' @return a named numeric vector: `units`, `patients`
 #' @keywords internal
 count_units <- function(con, study, lib = lib_load(), codesets = list()) {
-  .with_study(con, study, lib, codesets, steps = c("cand", "units", "units_all", "new_user"), collect = function(sql) {
+  .with_study(con, study, lib, codesets, steps = c("cand", "units", "units_all", "new_user", "at_risk_pre", "at_risk"), collect = function(sql) {
     r <- DBI::dbGetQuery(con, "select count(*)::double as units, count(distinct patient_id)::double as patients from s_units")
     c(units = r$units, patients = r$patients)
   })

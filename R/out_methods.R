@@ -84,10 +84,17 @@ out_methods <- function(study, lib, results = list()) {
     t0_min = .fmt_date(bounds[1]), t0_max = .fmt_date(bounds[2]),
     followup_text = if (h == 0) "follow-up through the end of the hospital stay" else
       sprintf("at least %d days of follow-up after %s", h, if (disch) "discharge" else "admission"),
-    exclusion_sentence = if (length(unlist(e$exclusions))) {
-      sprintf(" Admissions with a present-on-admission code from %s were excluded.",
-        .fmt_list(cs$title[cs$id %in% unlist(e$exclusions)]))
-    } else "",
+    exclusion_sentence = paste0(
+      if (length(unlist(e$exclusions))) {
+        sprintf(" Admissions with a present-on-admission code from %s were excluded.",
+          .fmt_list(cs$title[cs$id %in% unlist(e$exclusions)]))
+      } else "",
+      switch(e$icu_admission %||% "any",
+        icu_only = " Only admissions whose admitting unit was an intensive care unit (ICU) were included.",
+        no_icu = " Admissions whose admitting unit was an intensive care unit (ICU) were excluded.",
+        ""),
+      if (!is.null(ov$at_risk$methods)) paste0(" ", ov$at_risk$methods) else ""
+    ),
     exposure_text = if (!tte) .text_label(lib[[study$exposure$variable]]$label) else "",
     outcome_text = .text_label(ov$label),
     covariate_sentence = if (length(covs)) sprintf("Adjusted models included %s. ", .fmt_list(cov_labels)) else

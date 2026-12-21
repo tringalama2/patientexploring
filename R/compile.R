@@ -115,6 +115,18 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   } else {
     "select null::varchar as encounter_id where false"
   }
+  # ICU admission as an eligibility rule (Steve, 2026-12-21): from the
+  # admitting unit in DEPARTMENTS. A stay with no admitting unit can't be
+  # placed, so either limit drops it.
+  icu_rule <- e$icu_admission %||% "any"
+  icu_join <- if (identical(icu_rule, "any")) "" else .fill(paste0(
+    "left join (\n  select departments_encounter_id as encounter_id,\n",
+    "         bool_or(regexp_matches(upper(department_name), '{{icu_regex}}')) as is_icu\n",
+    "  from std_departments where upper(trim(department_type)) = '{{admit_type}}'\n",
+    "  group by 1\n) icu using (encounter_id)"
+  ), list(icu_regex = PE_ICU_UNIT_REGEX, admit_type = PE_DEPT_ADMIT_TYPE))
+  icu_expr <- switch(icu_rule, any = "true", icu_only = "coalesce(icu.is_icu, false)",
+    no_icu = "coalesce(not icu.is_icu, false)")
   index_only <- identical(study$unit, "index_admission")
   tte <- identical(study$pathway, "tte")
   strat <- study$strategies
@@ -127,7 +139,8 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
         else if (identical(study$pathway, "tte")) "coded.any_principal_poa" else "coded.any_principal",
       include_obs = if (isTRUE(e$include_observation)) "true" else "false",
       t0_min = format(bounds[1]), t0_max = format(bounds[2]), followup = .followup_sql(ovar),
-      age_min = as.integer(e$age_min %||% 0L), age_max = as.integer(e$age_max %||% 999L)
+      age_min = as.integer(e$age_min %||% 0L), age_max = as.integer(e$age_max %||% 999L),
+      icu_join = icu_join, icu_expr = icu_expr
     )),
     units = .fill(.pe_sql("units", "study"), list(index_filter = if (index_only) "rn = 1" else "true"))
   )
@@ -137,7 +150,22 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
     strat_sql <- .strategy_sql(strat)
     out[["new_user"]] <- strat_sql[["new_user"]]
   }
+  # Outcomes some units can't have (icu_transfer: admitted straight to the
+  # ICU) drop those units as the last flow step (Steve, 2026-12-21).
+  at_risk <- ovar$at_risk
+  dept_slots <- list(icu_regex = PE_ICU_UNIT_REGEX, admit_type = PE_DEPT_ADMIT_TYPE)
+  if (!is.null(at_risk)) {
+    out[["at_risk_pre"]] <- "create or replace temp table s_units_pre_risk as select * from s_units"
+    out[["at_risk"]] <- paste0(
+      "delete from s_units where unit_id in (\n",
+      .fill(.pe_sql(at_risk$template, "var"), c(list(units = "s_units"), dept_slots)), "\n)"
+    )
+  }
   out[["flow"]] <- .fill(.pe_sql("flow", "study"), list(
+    icu_step = if (identical(icu_rule, "any")) "" else sprintf(paste0(
+      "union all\nselect 6.5, '%s', count(*), count(distinct patient_id)\n",
+      "from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok"
+    ), if (identical(icu_rule, "icu_only")) "Admitted to the ICU" else "Not admitted to the ICU"),
     type_label = if (isTRUE(e$include_observation)) "Admission or observation stay" else "Inpatient admission",
     last_step = if (tte) {
       sprintf(paste0(
@@ -150,6 +178,20 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       ""
     }
   ))
+  if (!is.null(at_risk)) {
+    n_last <- if (tte) 8L else if (index_only) 7L else 6L
+    # the steps before this one count the units before the at-risk drop
+    out[["flow"]] <- sub("from s_units\\s*$", "from s_units_pre_risk", out[["flow"]])
+    out[["flow"]] <- paste0(out[["flow"]], sprintf(
+      "\nunion all\nselect %d, '%s', count(*), count(distinct patient_id)\nfrom s_units",
+      n_last + 1L, gsub("'", "''", at_risk$label)
+    ))
+  }
+  out[["flow"]] <- paste0(
+    "create or replace temp table s_flow as\n",
+    "select (row_number() over (order by step_order))::integer as step_order, step, n_units, n_patients\nfrom (\n",
+    out[["flow"]], "\n) f"
+  )
 
   if (.study_needs_comorb(study, lib)) {
     cs <- as.list(vapply(PE_COMORB_CODESETS, .cs_table, ""))
@@ -167,7 +209,8 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       measure = .param_ok(p$measure, "^[A-Z_]+$"), weight = .param_ok(p$weight, "^[a-z][a-z0-9_]*$"),
       elix_measures = .cs_table(PE_COMORB_CODESETS[["elix_measures"]]),
       charlson_weights = .cs_table(PE_COMORB_CODESETS[["charlson_weights"]]),
-      match_x = .cs_match("x.icd10_norm"), match_d = .cs_match("d.icd10_norm")
+      match_x = .cs_match("x.icd10_norm"), match_d = .cs_match("d.icd10_norm"),
+      icu_regex = dept_slots$icu_regex, admit_type = dept_slots$admit_type
     ))
     out[[paste0("var_", id)]] <- sprintf("create or replace temp table s_var_%s as\n%s", id, body)
   }

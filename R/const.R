@@ -88,7 +88,7 @@ PE_MIN_HEADER_MATCH <- 0.8
 
 # Bump whenever the std_* layout or load rules change: a cached pedb.duckdb
 # built under another version is rebuilt on open (dev spec 4.1 step 6).
-PE_SCHEMA_VERSION <- 8L
+PE_SCHEMA_VERSION <- 9L # 9: departments table (2026-12-21)
 
 # Study defaults (dev spec 4.4/4.5). Not used by the spike yet.
 PE_LOOKBACK_DAYS <- 365L
@@ -125,3 +125,15 @@ PE_SUGGESTED_COVARIATES <- c("age", "sex", "race", "ethnicity", "insurance", "el
 # names from the PEDB MEDICATION_ORDERS columns medication_pharmaceutical_class,
 # medication_generic_name and medication_route, read by strategy_med.sql).
 PE_MED_FIELDS <- c("pharm_class", "generic_name", "route")
+
+# ICU units in PEDB DEPARTMENTS, matched on upper-case department_name. Real
+# Fresno names put the unit type in the name ("4N ICU CRMC", "10W NEURO ICU
+# CRMC", "1 ICU CCMC"); department_specialty is "Inpatient Unit" for wards and
+# ICUs alike, so it can't be used (real-export check, 2026-12-21). Steve chose
+# ICU only (2026-12-21): CVU, step-down and CPCU units do not count. NICU and
+# PICU are not matched (no prefix other than those listed).
+PE_ICU_UNIT_REGEX <- "\\b(M|S|CV|T|B|NEURO|NS)?ICU\\b|\\bCCU\\b|INTENSIVE CARE|CRITICAL CARE"
+# department_type of the unit a stay was admitted to. Each real admission has
+# exactly one "Admit" row; later units appear as untimed "Procedure" rows
+# and the last as "Discharge" (real-export check, 2026-12-21).
+PE_DEPT_ADMIT_TYPE <- "ADMIT"

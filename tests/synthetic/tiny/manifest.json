@@ -1,5 +1,5 @@
 {
-  "generator_version": 7,
+  "generator_version": 8,
   "seed": 42,
   "n_patients": 2000,
   "profile": "light",
@@ -28,7 +28,8 @@
     "coverage": 2000,
     "medication_orders": 4007,
     "lab": 4000,
-    "vitals": 2000
+    "vitals": 2000,
+    "departments": 676
   },
   "sf_rows": {
     "patients": 101,
@@ -40,7 +41,8 @@
     "coverage": 101,
     "medication_orders": 202,
     "lab": 202,
-    "vitals": 101
+    "vitals": 101,
+    "departments": 20
   },
   "n_bad_encounterdate": 4,
   "n_admissions_fresno": 314,
@@ -61,6 +63,7 @@
     "subset02labs.csv",
     "subset03labs.csv",
     "vitals.csv",
+    "departments.csv",
     "FLOWSHEETROWDIM.csv"
   ]
 }

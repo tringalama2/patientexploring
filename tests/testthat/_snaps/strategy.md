@@ -6,7 +6,8 @@
       -- s_cand: every admission carrying an index code, with one flag per
       -- eligibility step (design spec 4.1 and 6, screen 2).
       -- Needs: d_admissions, d_admission_dx, the registered code set table
-      -- codeset_cap_v1, and the exclusion code sets (the excl CTE below).
+      -- codeset_cap_v1, and the exclusion code sets (the excl CTE below);
+      -- std_departments when the study limits on ICU admission (icu_ok).
       -- Produces: TEMP TABLE s_cand.
       create or replace temp table s_cand as
       with coded as (
@@ -28,9 +29,11 @@
              (false or not a.is_observation) as type_ok,
              (a.t0 between date '2020-06-01' and date '2025-05-01' and true) as t0_ok,
              coalesce(a.age_at_t0 between 18 and 999, false) as age_ok,
-             a.encounter_id not in (select encounter_id from excl where encounter_id is not null) as excl_ok
+             a.encounter_id not in (select encounter_id from excl where encounter_id is not null) as excl_ok,
+             true as icu_ok
       from d_admissions a
       join coded using (encounter_id)
+      
       
       -- s_units: the study's units of analysis, one row per admission that passes
       -- every eligibility step; for "index admission" only the patient's first
@@ -39,7 +42,7 @@
       create or replace temp table s_units as
       with ok as (
         select * from s_cand
-        where rule_ok and type_ok and t0_ok and age_ok and excl_ok
+        where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok
       ),
       ranked as (
         select *, row_number() over (partition by patient_id order by t0, encounter_id) as rn
@@ -77,10 +80,13 @@
             or exists (select 1 from codeset_glucocorticoid_systemic_v1 c where c.field = 'route' and c.value = upper(trim(m.medication_route))))
       )
       
+      create or replace temp table s_flow as
+      select (row_number() over (order by step_order))::integer as step_order, step, n_units, n_patients
+      from (
       -- s_flow: cumulative counts at each eligibility step, for the cohort flow
       -- diagram and the live counts (design spec 7.1, dev spec 5.4).
-      -- Needs: s_cand, s_units. Produces: TEMP TABLE s_flow.
-      create or replace temp table s_flow as
+      -- Needs: s_cand, s_units. Produces: the steps' rows; compile_study() wraps
+      -- them into TEMP TABLE s_flow, numbering the steps 1, 2, 3 in order.
       select 1 as step_order, 'Admissions with an index code' as step,
              count(*)::double as n_units, count(distinct patient_id)::double as n_patients
       from s_cand
@@ -99,12 +105,14 @@
       union all
       select 6, 'No exclusion diagnosis', count(*), count(distinct patient_id)
       from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok
+      
       union all
       select 7, 'First qualifying admission per patient', count(*), count(distinct patient_id)
       from s_units_all
       union all
       select 8, 'New users: no treatment in the 90 days before admission', count(*), count(distinct patient_id)
       from s_units
+      ) f
       
       -- s_dx_base: each unit's baseline diagnosis codes, the input to every
       -- comorbidity score (plan M3, decision 4). Two sources:
