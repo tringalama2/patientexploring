@@ -100,23 +100,24 @@ Whether choosing one treatment strategy over another changes outcomes, answered 
 _Avoid_: causal question, TTE question, pathway B
 
 **Exposure**:
-In an association question, the characteristic the cohort is compared by. It must be known at time zero.
-_Avoid_: using it for treatment strategies
+In an association question, the characteristic the cohort is compared by (the I in PICO). It must be known at time zero.
+_Avoid_: using it in a treatment-decision question (that is the intervention)
 
 **Outcome**:
 What happens to a study admission after time zero, within its follow-up period (e.g., in-hospital death, LOS, 30-day readmission, a complication).
 _Avoid_: endpoint, result
 
 **Comparison group**:
-The group the exposure group is compared against (the C in PICO); odds ratios are measured relative to it. In a treatment-decision question, it is the arm of the comparator strategy.
+The group the exposure group is compared against (the C in PICO); odds ratios are measured relative to it. In a treatment-decision question, it is the study admissions assigned to the other treatment strategy.
 _Avoid_: reference group, control group, unexposed
 
 **Treatment strategy**:
 In a treatment-decision question, one of the two choices a clinician could make, started within the grace period.
-_Avoid_: exposure, treatment group
+_Avoid_: exposure, treatment group, arm
 
-**Arm**:
-The group of study admissions assigned to one treatment strategy.
+**Intervention**:
+In a treatment-decision question, the treatment strategy being tested (the I in PICO), and the group of study admissions assigned to it. It plays the role the exposure plays in an association question.
+_Avoid_: arm, treatment arm, exposure
 
 ### Windows and periods
 
