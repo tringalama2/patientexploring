@@ -607,6 +607,39 @@ fresno_checks <- function(con, data_dir = NULL) {
     bin_tbl(tvb, "Admissions in window with such a line dated inside the stay", "Before admission")
   )
 
+  # 22. Can medication orders time a treatment within the stay? (Steve,
+  # 2026-12-21: Fresno has no surgical procedures, so pathway B may use
+  # medication strategies.) Aggregates only: linkage of orders to inpatient
+  # stays, days from admission to the order start date, whether times are
+  # filled, and the order modes, classes and pharmaceutical classes seen.
+  mo <- "m AS (
+    SELECT a.encounter_id, a.t0, a.discharge_date, o.*
+    FROM dadm a JOIN std_medication_orders o ON o.medication_orders_encounter_id = a.encounter_id)"
+  mlink <- .fc_q(con, sprintf(
+    "WITH %s, %s SELECT (SELECT count(*) FROM dadm)::DOUBLE AS n_adm,
+       count(DISTINCT encounter_id)::DOUBLE AS adm_with,
+       count(*)::DOUBLE AS rows,
+       count(*) FILTER (WHERE medication_order_start_date IS NOT NULL)::DOUBLE AS start_dated,
+       count(*) FILTER (WHERE nullif(trim(medication_order_start_time), '') IS NOT NULL)::DOUBLE AS start_timed,
+       count(*) FILTER (WHERE nullif(trim(medication_order_ordered_time), '') IS NOT NULL)::DOUBLE AS ord_timed
+     FROM m", dadm, mo))
+  mdays <- .fc_q(con, sprintf(
+    "WITH %s, %s, d AS (SELECT date_diff('day', t0, medication_order_start_date) AS d FROM m)
+     SELECT %s FROM d", dadm, mo, bins("d")))
+  out$med_order_timing <- rbind(
+    tibble::tibble(measure = c("Inpatient admissions in window", "... with any medication order on the admission",
+      "Medication order rows on those admissions", "... with a start date", "... with a start time", "... with an ordered time"),
+      value = c(.fc_small(mlink$n_adm), .fc_share(mlink$adm_with, mlink$n_adm), .fc_small(mlink$rows),
+        .fc_share(c(mlink$start_dated, mlink$start_timed, mlink$ord_timed), rep(mlink$rows, 3)))),
+    bin_tbl(mdays, "Orders: days from admission to start date", "Started before admission")
+  )
+  out$med_order_modes <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s, %s SELECT concat_ws(' / ', coalesce(medication_order_mode, '(no mode)'), coalesce(medication_order_class, '(no class)')) AS label,
+            count(DISTINCT encounter_id)::DOUBLE AS n FROM m GROUP BY 1", dadm, mo)))
+  out$med_pharm_classes <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s, %s SELECT medication_pharmaceutical_class AS label, count(DISTINCT encounter_id)::DOUBLE AS n
+     FROM m GROUP BY 1", dadm, mo)))
+
   out
 }
 
