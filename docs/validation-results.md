@@ -44,7 +44,23 @@ encounters, except vitals, which were exported without that limit.
 | Admissions with a full year of orders before them | 43.6% |
 | Admissions with a weight on the stay / year before / 90 days after discharge | 1.4% / 19.6% / 8.9% |
 
-**Interpretation.** Drugs and labs can be found reliably. Inpatient stop dates can't be used as they
-stand, so duration studies wait for a closer check (27h). Vitals come almost entirely from home care
+**Interpretation.** Drugs and labs can be found reliably. Inpatient stop dates, taking the discontinued
+date first, could not be used, which led to the rerun below. Vitals come almost entirely from home care
 and clinic visits, so they don't describe the hospital stay. The export held almost no outpatient
 encounters, so prescriptions written in clinic are probably missing from it.
+
+### Rerun with all encounters, diagnoses and medications (27h, 27i)
+
+| Measure | Antibiotics | IV loop diuretics |
+|---|---|---|
+| Scheduled end between the start and the discharge day | 89.6% | 95.2% |
+| Scheduled end 1-7 days after discharge / later | 3.5% / 0% | 2.6% / 0% |
+| Discontinued date more than 30 days after discharge | 51.3% | 54.1% |
+| Stays whose last order stops on or before the discharge day | 77.0% | 91.2% |
+
+Medication orders now come from outpatient encounters too (21% of orders, 88% of patients).
+
+**Interpretation.** The scheduled end is usable for inpatient orders, and the discontinued date is not.
+Antibiotics as a whole just missed the 80% bar set beforehand. That bar counted patients who were still
+on treatment at discharge as failures, so it is replaced by a check on each study's own drug and cohort
+(M8 design, section 7).

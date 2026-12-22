@@ -37,7 +37,7 @@ Everything else in this document is Claude's proposal. The ones worth checking a
 | Generic names can carry strength and form | Names must be grouped into drugs | Check 27: cutting names at the first number halves the list |
 | Labs always had a LOINC code and a collection time; about 10% of results are not plain numbers and 12% have no unit | LOINC finds labs, with the name as a backup. Text results need rules | Check 27 |
 | Discharge prescriptions usually have a stop date (86%, antibiotics 99%), but 28% of the antibiotic ones run over 30 days | A long prescription may be long-term treatment, so its length can't be taken at face value (section 7) | Check 27 |
-| Inpatient orders have stop dates, but 61% of antibiotic orders stop after the patient went home | An inpatient order's stop can't be trusted as it stands (section 7) | Check 27 |
+| Inpatient orders: the scheduled end fits the stay (90% of antibiotic and 95% of IV loop diuretic orders end between the start and the discharge day). The discontinued date does not (over half fall more than 30 days after discharge) | Inpatient orders end at the scheduled end (section 7) | Check 27 |
 | Vitals come almost entirely from home care and clinic visits. 1.4% of admissions have a weight of their own, 20% have one in the year before, and 9% in the 90 days after discharge | Vitals can't describe the hospital stay, and most patients would be "not measured", so vitals are left out (section 12) | Check 27 |
 | Vitals are only BP, BMI, height and weight, dated to the encounter | Change between visits works. Change within one stay can't be timed | PEDB field dictionary |
 | Downloads are often limited to some encounters, to keep files small | Earlier labs and orders are missing, which can look like "never had it" (section 6, rule 9) | Steve, 2026-12-22 |
@@ -132,10 +132,14 @@ The preview shows the size of each group and the drugs that matched. **It never 
 
 ## 7. Duration
 
-**On hold until check 27h.** Both the main method and the fallback need to know when treatment stopped in hospital. In the first real-data run, 61% of inpatient antibiotic orders had a stop date after discharge. That run used the discontinued date first. The scheduled end may be closer to the truth, so check 27h compares both dates with the discharge day. It also looks at IV loop diuretics, which usually stop before a patient goes home.
+**Can the data support it?** Yes, for drugs that pass a check inside the app. The bar set before check 27h was that 80% of stays have their last order stop on or before the discharge day:
 
-- **Build it** if, taking the earlier of the two dates, at least 80% of stays have their last order stop on or before the discharge day.
-- **Otherwise leave duration out.** Cutting every order off at discharge would make nearly every course look as long as the stay, so the comparison would really be short stays vs. long stays.
+| Drugs | Stays that met it | Bar |
+|---|---|---|
+| IV loop diuretics | 91% | Met |
+| Antibiotics, all together | 77% | Just missed |
+
+That bar was too blunt. It counted an order planned to end a few days after discharge as a failure, although such a patient was simply still on treatment when they left. No scheduled end fell more than 7 days after discharge for either group. What does make a course unknown is an order with no stop date (5% of antibiotic orders). So the overall yes or no is replaced by a check on each study's own drug and cohort: **at least 80% of patients must have a known last day of treatment in hospital, or the app does not run the comparison.**
 
 **The problem.** A patient who dies on day 3 can never complete 7 days, so grouping patients by the days they completed makes longer courses look better (immortal time bias).
 
@@ -150,16 +154,21 @@ The preview shows the size of each group and the drugs that matched. **It never 
 **Counting days**
 - Orders for any drug in the treatment set are joined into one course. An IV to oral switch continues the course if both drugs are in the set.
 - A gap of up to 1 day doesn't end a course. The gap is adjustable.
-- An inpatient order's last day is the earlier of its discontinued date and its scheduled end date, and never later than discharge.
+- An inpatient order's last day is the earlier of its scheduled end and its discontinued date. In practice that is the scheduled end.
+- An inpatient order that runs past discharge ends on the discharge day, and the patient counts as still on treatment when they left. What happens next depends on the discharge prescription.
+- An inpatient order with no stop date makes the course unknown from that order's start, unless a later order for the treatment shows it continued. Both copies are censored there.
+- An order whose stop is before its start (1 to 2% of orders) is treated as cancelled.
 - A discharge prescription continues the course until the earlier of its two dates.
 - A discharge prescription longer than a limit the investigator sets (30 days unless changed) may be long-term treatment. Its length counts as unknown.
 
 **If the discharge prescription has no usable end date**, how long the patient continued is unknown. Both copies are censored at discharge.
 
+**If the patient went to another facility** (such as skilled nursing) without a matching prescription, the course may have continued there, and the export would not show it. This also counts as unknown from discharge.
+
 **Fallback: hospital days only.** If fewer than 80% of the matching discharge prescriptions in the cohort have a usable end date (present, and within the limit above), the app switches to hospital days:
 - On the first real-data run, all antibiotics together would fall below 80% (99% have a date, but 28% of those run over 30 days). A single drug may pass.
 - The question becomes "days of the drug ordered in hospital".
-- Patients sent home on a matching prescription are censored at discharge. Patients sent home without one stopped that day.
+- Patients sent home on a matching prescription are censored at discharge. Patients sent home without one stopped on their last order day. Patients sent to another facility are censored at discharge.
 - The screen, methods text and results title all say "in hospital", and a warning explains why.
 - If more than half the cohort goes home still on the drug, the app does not run the comparison, because too few courses are fully seen.
 
@@ -197,7 +206,7 @@ Opening a study on a different download re-runs the definitions there. If a drug
 | T10 | Outcomes creatinine 1.5 times baseline, and heart failure readmission within 30 days | Change from baseline and cause-specific readmission |
 | T11 | IV loop diuretic for 3 days or less vs. 5 days or more, death by day 30 | Duration, and how often the fallback is needed |
 
-T11 runs only if duration passes check 27h. For T9, about half of the admissions with a year of labs before them had a ferritin in that year or during the stay, so expect many patients to be "not measured".
+For T9, about half of the admissions with a year of labs before them had a ferritin in that year or during the stay, so expect many patients to be "not measured".
 
 About 300 patients is enough to check that definitions pick the right patients. It is probably too few to run every study, because the app requires 50 patients per group and 10 events. So each test has two parts:
 
@@ -221,9 +230,10 @@ These are software tests, not studies. T11 is confounded by how sick the patient
 9. AKI ships as a DRAFT ready-made outcome using the creatinine part of the [KDIGO definition](https://pmc.ncbi.nlm.nih.gov/articles/PMC4089595): a rise of 0.3 mg/dL within 48 hours, or 1.5 times baseline within 7 days. The builder can make the second half but not the 48-hour half. Steve signs it off before it loses the DRAFT label.
 10. History that a limited download doesn't cover counts as "not known", never as "no" (section 6, rule 9).
 
-11. Inpatient orders end at the earlier of their two stop dates and never after discharge, and duration is built only if check 27h supports it (section 7).
+11. Inpatient orders end at the earlier of their two stop dates and never after discharge. A duration study runs only if at least 80% of its patients have a known last day of treatment in hospital. Antibiotics as a whole just missed the earlier bar (section 7).
 12. A discharge prescription over 30 days counts as unknown length in a duration study.
 13. "New user" needs outpatient history in the download, not only a full year of hospital records (section 6, rule 9).
+14. In a duration study, discharge to another facility without a matching prescription counts as unknown, not as stopped.
 
 ## 12. Not in this phase
 

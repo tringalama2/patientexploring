@@ -21,7 +21,7 @@ Each part is its own branch and PR, and is useful without the next.
 | 0 | Check 27 on real data | Right heart failure (RHF) download, about 300 patients |
 | 1 | Custom variables, diagnosis and medication builders, built treatments, T9 (iron sets) | PR 27 merged, Part 0 output |
 | 2 | Labs, readmission, combining, eligibility, T9 (lab eligibility), T10 | Part 1 |
-| 3 | Duration, T11 | Part 1, and check 27h must pass (spec section 7). Otherwise this part is dropped |
+| 3 | Duration, T11 | Part 1. Check 27h supports it, with a check on each study's own drug (spec section 7) |
 
 M6 (PR 22) Tasks 2 and 3 are absorbed by Tasks 1, 2 and 5 here. The rest of M6 can run after Part 1.
 
@@ -95,7 +95,7 @@ lab_catalog(con)                     # -> name, loinc, unit, n_patients
 - [x] Vitals source: rows and patients by kind of encounter (inpatient, ED, other outpatient), rows with no encounter link, the share of encounters with a reading, and rows by year.
 - [x] Steve ran it on the RHF download (2026-12-22). Shares are in `docs/validation-results.md`. Settled: collection times are usable, LOINC finds labs, the blank-generic-name rule is needed (3% of inpatient orders).
 - [x] 27h: inpatient stop dates against the discharge day, for all drugs, antibiotics and IV loop diuretics. 27i: the kinds of encounters that diagnoses, orders and labs come from.
-- [ ] Steve reruns it. Decide whether Part 3 is built.
+- [x] Steve reran it with full encounters, diagnoses and medications (2026-12-22). The scheduled end is usable and the discontinued date is not. Part 3 goes ahead with a check on each study's own drug.
 
 ---
 
@@ -147,7 +147,7 @@ lab_catalog(con)                     # -> name, loinc, unit, n_patients
 - [ ] Write failing tests: a medication table that starts 100 days before admission gives "not known" for an order that isn't found, and "yes" for one that is; a full-history table changes nothing, so existing results stay the same.
 - [ ] `table_reach(con)`: the start of each table's data (1st percentile of its dates, so stray early rows don't count), stored with the database.
 - [ ] Also test whether each table's history includes outpatient encounters. A download with hospital encounters only can't confirm "new user" or "not on the drug".
-- [ ] Inpatient orders in the washout and "active" rules end no later than their own discharge, so an old hospital order can't look like current use.
+- [ ] Inpatient orders in the washout and "active" rules end at the earlier of their two stop dates, and no later than their own discharge. The discontinued date alone is often months after discharge, so an old hospital order would look like current use.
 - [ ] Baseline definitions return unknown when nothing is found and the table doesn't cover the lookback.
 - [ ] Washout: count patients whose washout isn't fully covered at the new-user flow step, and add a sensitivity analysis without them. Above 20%, warn on screen and name the table.
 
@@ -225,15 +225,16 @@ Left out of this phase by Steve, 2026-12-22 (spec section 12). The number is kep
 
 ## Part 3: Duration
 
-**Do not start unless check 27h passes** (spec section 7): at least 80% of stays have their last inpatient order stop on or before the discharge day, for antibiotics and for IV loop diuretics.
+Before starting, rerun check 27h. It now counts stays with an order that has no stop date separately from stays whose last order runs past discharge.
 
 ### Task 13: Courses
 
 **Files:** `inst/sql/study/course.sql`, `R/compile.R`, `R/timing.R`, `tests/testthat/test-course.R`
 
-- [ ] Write failing tests: overlapping orders count once; an IV to oral switch is one course; a 1-day gap continues and a 2-day gap ends it; the earlier of the discontinued date and the scheduled end is used; an inpatient order never runs past discharge; a discharge prescription over the length limit is unknown; a discharge prescription extends the course; one without an end date marks it unknown from discharge; an order that stops before it starts is ignored; an order's first day is day 1.
+- [ ] Write failing tests: overlapping orders count once; an IV to oral switch is one course; a 1-day gap continues and a 2-day gap ends it; the earlier of the discontinued date and the scheduled end is used; an inpatient order planned past discharge ends that day and counts as still on treatment; an order with no stop date makes the course unknown unless a later order continues it; discharge to another facility without a prescription is unknown; a discharge prescription over the length limit is unknown; a discharge prescription extends the course; one without an end date marks it unknown from discharge; an order that stops before it starts counts as cancelled; an order's first day is day 1.
 - [ ] Produce per unit: start day, last known treated day, reason it ended (stopped, died, unknown at discharge).
 - [ ] New time zero `treatment_start`, limited to the grace period, with covariates still as of admission.
+- [ ] Refuse the study when fewer than `PE_MIN_KNOWN_COURSE` (0.80) of patients have a known last day of treatment in hospital, and say which orders caused it.
 - [ ] Fallback: compute the share of matching discharge prescriptions with a usable stop. Below `PE_MIN_RX_STOP_SHARE` (0.80), use hospital days. Refuse when more than `PE_MAX_HOME_ON_DRUG` (0.50) go home on the drug under the fallback.
 
 ### Task 14: Clone, censor, weight

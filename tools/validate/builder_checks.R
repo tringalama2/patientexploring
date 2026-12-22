@@ -305,10 +305,12 @@ builder_checks <- function(con) {
         from bc_stop where %s group by 1)
       select count(*)::double as n, count(*) filter (where not open and last < dis)::double as bef,
         count(*) filter (where not open and last = dis)::double as onday,
-        count(*) filter (where open or last > dis)::double as aft,
+        count(*) filter (where not open and last > dis)::double as aft,
+        count(*) filter (where open)::double as never,
         count(*) filter (where last_start >= dis - 1)::double as late from a", groups[[g]]))
     tibble::tibble(drugs = g, measure = c("Stays with an inpatient order", "... last order stops before the discharge day",
-        "... on the discharge day", "... after discharge, or never", "... a new order in the last 2 days of the stay"),
+        "... on the discharge day", "... after discharge", "... at least one order has no stop date",
+        "... a new order in the last 2 days of the stay"),
       value = c(.fc_small(q$n), pct(unlist(q[1, -1]), q$n)))
   }))
 

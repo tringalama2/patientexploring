@@ -132,7 +132,7 @@ test_that("inpatient stops are placed relative to discharge, using the earlier d
   expect_equal(at("no date", "earlier_of_the_two"), "1/3")
   l <- res$last_inpatient_stop
   l <- l[l$drugs == "IV loop diuretics", ]
-  expect_equal(l$value[1:4], c("2", "1/2", "0/2", "1/2"))
+  expect_equal(l$value[1:5], c("2", "1/2", "0/2", "0/2", "1/2"))
   k <- res$rows_by_encounter_kind
   expect_equal(k$rows_from[k$table == "lab"], "Encounter not in the download")
   expect_equal(k$rows_from[k$table == "medication_orders"], "Inpatient encounter")
