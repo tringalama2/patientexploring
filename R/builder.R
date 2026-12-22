@@ -57,14 +57,19 @@ study_with_definition <- function(study, def) {
     new$id <- id <- def$edit
     s$custom_variables <- s$custom_variables[-n]
     s$custom_variables[[match(id, vapply(s$custom_variables, `[[`, "", "id"))]] <- new
-  } else if (isTRUE(def$keep_only)) {
-    # saved to build another definition from; used by nothing yet
-  } else if (def$role == "covariate") {
-    s$covariates <- c(s$covariates %||% list(), list(id))
-  } else if (def$role == "eligibility") {
-    s$eligibility$require_vars <- c(s$eligibility$require_vars %||% list(), list(id))
-  } else {
-    s[[if (def$role == "outcome") "outcome" else "exposure"]]$variable <- id
+  } else if (!isTRUE(def$keep_only)) {
+    # A combined definition takes the place of its parts, which would
+    # otherwise be required, or adjusted for, on their own as well.
+    parts <- as.character(unlist(def$parts))
+    without <- function(x) Filter(function(i) !i %in% parts, x %||% list())
+    if (def$role == "covariate") {
+      s$covariates <- c(without(s$covariates), list(id))
+    } else if (def$role == "eligibility") {
+      s$eligibility$exclude_vars <- without(s$eligibility$exclude_vars)
+      s$eligibility$require_vars <- c(without(s$eligibility$require_vars), list(id))
+    } else {
+      s[[if (def$role == "outcome") "outcome" else "exposure"]]$variable <- id
+    }
   }
   attr(s, "new_id") <- id
   s
@@ -204,9 +209,14 @@ builder_preview <- function(con, study, def, lib = lib_load()) {
   fmt <- function(n) format(n, big.mark = ",")
   med <- identical(def$what, "med")
   p <- if (med) med_preview(con, .normalize_codeset(def$rows))
+  lab <- if (identical(def$what, "lab")) lab_preview(con, def$rows)
   drugs <- p$drugs
   if (length(p$near)) attr(drugs, "near") <- p$near
-  lines <- if (med) sprintf("%s patients in this download have a matching order at any time.", fmt(p$patients))
+  lines <- if (med) sprintf("%s patients in this download have a matching order at any time.", fmt(p$patients)) else if (!is.null(lab)) c(
+    sprintf("%s patients in this download have a usable result at any time%s.", fmt(lab$patients),
+      if (length(lab$labs)) paste0(", under the names: ", paste(utils::head(lab$labs, 10L), collapse = "; ")) else ""),
+    if (lab$other_unit) sprintf("%s results are in another unit and are not used.", fmt(lab$other_unit)),
+    if (lab$text) sprintf("%s results are text, not numbers, and are not used.", fmt(lab$text)))
   s <- study_with_definition(study, def)
   id <- attr(s, "new_id")
   attr(s, "new_id") <- NULL
@@ -215,6 +225,8 @@ builder_preview <- function(con, study, def, lib = lib_load()) {
   if (tr && is.null(s$strategies$treat)) return(list(lines = lines, drugs = drugs))
   s$covariates <- list()
   s$describe <- list()
+  # count everyone the definition could keep or leave out
+  for (k in c("require_vars", "exclude_vars")) if (length(s$eligibility[[k]])) s$eligibility[[k]] <- Filter(function(x) !identical(x, id), s$eligibility[[k]])
   if (!identical(def$role, "outcome")) s$outcome$variable <- if (tr && .tz_discharge(s)) "readmit_30d" else "inhospital_death"
   if (!tr) {
     # count the definition in the cohort before any treatment rule
@@ -224,7 +236,7 @@ builder_preview <- function(con, study, def, lib = lib_load()) {
     s$unit <- if (identical(study$pathway, "tte")) "index_admission" else study$unit
     s$time_zero$anchor <- "admission_date"
     s$exposure$variable <- "admission_year"
-    if (identical(def$role, "exposure_a")) s$exposure$variable <- id else if (identical(def$role, "covariate")) s$covariates <- list(id)
+    if (identical(def$role, "exposure_a")) s$exposure$variable <- id else if (def$role %in% c("covariate", "eligibility")) s$covariates <- list(id) else s$outcome$variable <- id
   }
   v <- study_validate(s, lib)
   if (!v$ok) return(list(lines = c(lines, v$errors), drugs = drugs))
@@ -237,7 +249,7 @@ builder_preview <- function(con, study, def, lib = lib_load()) {
     x <- b$data[[id]]
     unit <- if (identical(s$unit, "all_admissions")) "admissions" else "patients"
     lines <- c(lines, sprintf("In your study: %s of %s %s are \u201cyes\u201d.", fmt(sum(x %in% TRUE)), fmt(length(x)), unit),
-      if (anyNA(x)) sprintf("For %s it is not known.", fmt(sum(is.na(x)))))
+      if (anyNA(x)) sprintf("For %s it is not known or not measured.", fmt(sum(is.na(x)))))
   }
   list(lines = lines, drugs = drugs)
 }

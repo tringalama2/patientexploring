@@ -253,13 +253,13 @@ study_definitions_table <- function(con, study) {
     df <- if (!is.null(set)) sets[[set]]
     if (!is.null(con) && !is.null(df) && .is_labset(df)) {
       p <- lab_preview(con, df)
-      return(tibble::tibble(name = title, use = use, definition = words, drugs = paste(p$labs, collapse = "; "), patients = p$patients))
+      return(tibble::tibble(name = title, use = use, definition = words, drugs = paste(p$labs, collapse = "; "), patients = p$patients, kind = "lab"))
     }
     p <- if (!is.null(con) && "field" %in% names(df)) med_preview(con, df)
     d <- p$drugs$drug
     tibble::tibble(name = title, use = use, definition = words,
       drugs = if (is.null(p)) NA_character_ else paste(c(tolower(d[!is.na(d)]), if (anyNA(d)) sprintf("drugs ordered for fewer than %d patients", PE_SMALL_CELL_MAX + 1L)), collapse = "; "),
-      patients = if (is.null(p)) NA_real_ else p$patients)
+      patients = if (is.null(p)) NA_real_ else p$patients, kind = if (is.null(p)) "" else "medication")
   }
   vars <- study$custom_variables %||% list()
   rows <- c(

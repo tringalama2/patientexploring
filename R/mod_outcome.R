@@ -18,7 +18,7 @@ mod_outcome_ui <- function(id) {
     shiny::p(help_text("outcome.what")),
     shiny::uiOutput(ns("choices")),
     shiny::uiOutput(ns("about")),
-    .builder_panel(ns, "build", "outcome", "Build your own outcome from diagnoses or medications")
+    .builder_panel(ns, "build", "outcome", "Build your own outcome from diagnoses, medications, labs or readmissions")
   )
 }
 

@@ -13,6 +13,11 @@
 # The screen and the Word export both read this list, so their numbering
 # always agrees.
 
+# What the second analyses of plan M8 part 2 are for, when the study has them.
+.extra_sens_notes <- function(rows) {
+  c(if (PE_SENS_GAPS %in% rows) help_text("results.gaps"), if (PE_SENS_POSITION %in% rows) help_text("results.position"))
+}
+
 #' The numbered results of a study
 #' @param results a `pe_results`
 #' @param lib from [lib_load()]
@@ -55,8 +60,9 @@ out_result_items <- function(results, lib, exact_counts = FALSE) {
       item("regression", "Table 2", sprintf("Association of %s With %s", tc(expo), tc(outc)),
         c("Unadjusted and adjusted estimates with 95% CIs; the adjusted model includes the covariates listed in the methods.",
           days, "CI, confidence interval."), short = "Table 2: Association"),
-      item("sensitivity", "Table 3", "Sensitivity Analysis Using the Other Diagnosis Rule",
-        if (.exposure_follows_rule(study, lib)) help_text("results.no_other_rule") else help_text("results.sensitivity"),
+      item("sensitivity", "Table 3", if (length(.extra_sens_notes(results$sensitivity$rule))) "Sensitivity Analyses" else "Sensitivity Analysis Using the Other Diagnosis Rule",
+        c(if (.exposure_follows_rule(study, lib)) help_text("results.no_other_rule") else help_text("results.sensitivity"),
+          .extra_sens_notes(results$sensitivity$rule)),
         short = "Table 3: Sensitivity")
     ), defs(1L)))
   }
@@ -77,7 +83,8 @@ out_result_items <- function(results, lib, exact_counts = FALSE) {
       c(tx$notes, "CI, confidence interval."), short = "Table 3: Outcomes"),
     item("sensitivity", "Table 4", "Sensitivity Analyses",
       c(if (known) help_text("results.washout_known"), if (.tz_discharge(study)) "The main analysis repeated with the other diagnosis rule." else
-        "The main analysis repeated with the other diagnosis rule, and excluding patients who died within the grace period.", hidden),
+        "The main analysis repeated with the other diagnosis rule, and excluding patients who died within the grace period.",
+        .extra_sens_notes(results$sensitivity$description), hidden),
       short = "Table 4: Sensitivity"),
     item("protocol", "eTable 1", "Protocol of the Target Trial and Its Emulation", supplement = TRUE),
     item("balance", "eTable 2", "Standardized Mean Differences Before and After Weighting",

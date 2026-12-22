@@ -116,10 +116,13 @@ out_sensitivity <- function(sens, exact_counts = FALSE) {
     ev[(d_n | d_e | small(sens$n - sens$events)) & adm != "<11" & ev != "<11"] <- PE_SECONDARY_MARK
   }
   note <- .est_note(if ("min_cell" %in% names(sens)) sens$min_cell else rep(NA_real_, nrow(sens)), exact_counts)
-  data.frame(Analysis = sens$analysis, `Diagnosis rule` = sens$rule, Comparison = ifelse(is.na(sens$label), "", sens$label),
+  out <- data.frame(Analysis = sens$analysis, `Diagnosis rule` = sens$rule, Comparison = ifelse(is.na(sens$label), "", sens$label),
     Admissions = adm, Events = ev,
     `Adjusted estimate (95% CI)` = ifelse(note == "", .fmt_est(sens$estimate, sens$conf_low, sens$conf_high), ""),
     Note = ifelse(note == "", sens$note, note), check.names = FALSE)
+  # more than the diagnosis rule varies when a lab or a readmission is the outcome
+  if (any(sens$rule %in% c(PE_SENS_GAPS, PE_SENS_POSITION))) names(out)[2] <- "What was analysed"
+  out
 }
 
 #' Flow table for export
@@ -150,7 +153,9 @@ out_flow_table <- function(flow, exact_counts = FALSE, groups = NULL) {
 out_definitions <- function(defs, exact_counts = FALSE) {
   if (is.null(defs) || !nrow(defs)) return(NULL)
   n <- .fmt_n(defs$patients, exact_counts)
-  data.frame(Definition = defs$name, `Used as` = defs$use, Meaning = defs$definition,
+  out <- data.frame(Definition = defs$name, `Used as` = defs$use, Meaning = defs$definition,
     `Drugs matched in the download` = ifelse(is.na(defs$drugs), "", defs$drugs),
     `Patients with a matching order` = n, check.names = FALSE)
+  if ("lab" %in% defs[["kind"]]) names(out)[4:5] <- c("Drugs or labs matched in the download", "Patients with a matching order or usable result")
+  out
 }

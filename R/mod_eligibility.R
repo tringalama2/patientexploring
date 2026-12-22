@@ -58,6 +58,8 @@ mod_eligibility_ui <- function(id) {
       multiple = TRUE, width = "100%", options = list(placeholder = "No exclusions")),
     bslib::accordion(open = FALSE,
       bslib::accordion_panel("Make a custom exclusion code set", mod_codepicker_ui(ns("pick_excl")))),
+    shiny::uiOutput(ns("defs_ui")),
+    .builder_panel(ns, "build", "eligibility", "Keep or leave out admissions by a lab, a medication or a combination"),
     shiny::p(class = "small mt-2 mb-0", shiny::strong(shiny::textOutput(ns("window"), inline = TRUE))),
     shiny::p(class = "small text-muted", help_text("elig.window")),
     shiny::uiOutput(ns("count"))
@@ -69,6 +71,7 @@ mod_eligibility_server <- function(id, state) {
     lib <- lib_load()
     mod_codepicker_server("pick_index", state, "index")
     mod_codepicker_server("pick_excl", state, "exclusion")
+    mod_builder_server("build", state, "eligibility")
     # Only a real change touches the study (and clears old results).
     edit <- function(f) {
       s <- state$study
@@ -134,10 +137,41 @@ mod_eligibility_server <- function(id, state) {
     shiny::observeEvent(input$exclusions, edit(function(s) { s$eligibility$exclusions <- as.list(input$exclusions %||% character(0)); s }),
       ignoreNULL = FALSE)
 
+    # Definitions the investigator built (plan M8 part 2). Redrawn only when
+    # the definitions or their use changed elsewhere, not on each pick here.
+    defs <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      s <- state$study
+      x <- list(choices = study_definitions(s, "eligibility"), require = as.character(unlist(s$eligibility$require_vars)),
+        exclude = as.character(unlist(s$eligibility$exclude_vars)))
+      now <- shiny::isolate(defs())
+      here <- shiny::isolate(list(as.character(input$require_vars), as.character(input$exclude_vars)))
+      if (is.null(now) || !identical(x$choices, now$choices) || !identical(list(x$require, x$exclude), here)) defs(x)
+    })
+    output$defs_ui <- shiny::renderUI({
+      d <- defs()
+      if (!length(d$choices)) return(NULL)
+      pick <- function(id, label, sel) shiny::selectizeInput(session$ns(id), label, choices = d$choices, selected = sel, multiple = TRUE,
+        width = "100%", options = list(placeholder = "None"))
+      shiny::tagList(
+        pick("require_vars", "Keep only admissions with (your definitions)", d$require),
+        pick("exclude_vars", "Leave out admissions with (your definitions)", d$exclude),
+        shiny::p(class = "small text-muted", help_text("elig.definitions")))
+    })
+    set_defs <- function(k) function(s) {
+      s$eligibility[[k]] <- as.list(input[[k]] %||% character(0))
+      s
+    }
+    for (k in c("require_vars", "exclude_vars")) local({
+      k <- k
+      shiny::observeEvent(input[[k]], if (!identical(as.character(input[[k]]), as.character(unlist(state$study$eligibility[[k]])))) edit(set_defs(k)),
+        ignoreNULL = FALSE, ignoreInit = TRUE)
+    })
+
     # live count
     count_message <- shiny::reactiveVal(NULL)
     elig <- shiny::debounce(shiny::reactive(list(state$study$eligibility, state$study$unit, state$study$outcome$variable,
-      state$study$custom_codesets)), 500)
+      state$study$custom_codesets, state$study$custom_variables)), 500)
     shiny::observe({
       elig()
       s <- shiny::isolate(state$study)

@@ -28,6 +28,8 @@
       sprintf("%s, %s%s", cs$title[match(e$index_codeset %||% "", cs$id)] %||% "not chosen",
         if (identical(e$dx_position, "principal")) "principal diagnosis" else "coded and present on admission",
         if (identical(e$admission_types, "nonelective")) "; elective admissions left out" else "")),
+    if (length(.elig_vars(study))) shiny::tagList(
+      shiny::tags$dt(class = "col-sm-4", "Also"), shiny::tags$dd(class = "col-sm-8", .uc_first(.elig_words(study, lib)))),
     if (identical(study$pathway, "tte")) {
       st <- study$strategies
       shiny::tagList(

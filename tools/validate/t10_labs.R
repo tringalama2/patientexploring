@@ -1,0 +1,101 @@
+# Test cases T9b and T10 on real data (plan M8 task 12): how well lab values,
+# kidney injury and cause-specific readmission work on a Fresno export.
+#
+# Prints AGGREGATES ONLY: counts, with 1 to 10 shown as "<11" and any count
+# that would give one away by subtraction shown as "hidden". Lab names are
+# listed only when at least 11 patients have a result. No IDs, dates or free
+# text. Writes nothing.
+#
+# Usage (from the repo root):
+#   R_ENVIRON_USER=/dev/null PE_REAL_DATA=~/Downloads/rhf Rscript tools/validate/t10_labs.R
+#   # another cohort: add its code set, e.g. ... tools/validate/t10_labs.R cap_v1
+#
+# Questions answered:
+#   labs      which ferritin, transferrin saturation and creatinine results
+#             exist, under which code and unit (a lab with no code, or in a
+#             unit other than the one used below, is missed)
+#   patients  yes / no / not known for each definition, first admissions
+#   coded     the same for patients who also carry the iron deficiency code
+#             (E61.1): how far the lab definition and the code agree
+
+suppressMessages(pkgload::load_all(".", quiet = TRUE, helpers = FALSE))
+
+T10_LABS <- list(ferritin = c("2276-4", "ng/mL"), tsat = c("2502-3", "%"), creatinine = c("2160-0", "mg/dL"))
+
+# Iron deficiency as heart failure trials define it (AFFIRM-AHF, Ponikowski
+# 2020): ferritin below 100 ng/mL, or 100 to 299 with a transferrin saturation
+# below 20%.
+t10_study <- function(index = "hf_v1") {
+  s <- study_new()
+  s$title <- "T10"
+  s$eligibility$index_codeset <- index
+  s$exposure$variable <- "sex"
+  s$outcome$variable <- "aki_kdigo"
+  s$covariates <- list("age")
+  keep <- function(s, ...) study_with_definition(s, list(role = "covariate", keep_only = TRUE, ...))
+  lab <- function(s, title, l, rule, when = "baseline", ...) keep(s, title = title, what = "lab", when = when, rule = rule,
+    rows = data.frame(field = c("loinc", "unit"), value = T10_LABS[[l]], label = c(title, "")), ...)
+  s <- lab(s, "Ferritin below 100", "ferritin", list(type = "cutoff", op = "below", value = 100))
+  s <- lab(s, "Ferritin 100 to 299", "ferritin", list(type = "cutoff", op = "between", value = 100, value2 = 299))
+  s <- lab(s, "Saturation below 20", "tsat", list(type = "cutoff", op = "below", value = 20))
+  s <- keep(s, title = "Ferritin 100 to 299 and low saturation", what = "combine", when = "all", parts = c("custom_var_2", "custom_var_3"))
+  s <- keep(s, title = "Iron deficiency by labs", what = "combine", when = "any", parts = c("custom_var_1", "custom_var_4"))
+  s <- lab(s, "Creatinine 1.5 times baseline within 7 days", "creatinine",
+    list(type = "change", op = "rise", measure = "ratio", value = 1.5, stat = "highest"), "within", from_day = 1L, days = 7L)
+  s <- keep(s, title = "Heart failure readmission within 30 days", what = "readmit", when = "after_discharge", days = 30L,
+    rows = data.frame(code = "I50", match = "prefix"))
+  s <- keep(s, title = "Iron deficiency code (E61.1)", what = "dx", when = "baseline", rows = data.frame(code = "E611", match = "exact"))
+  attr(s, "new_id") <- NULL
+  s
+}
+
+# yes / no / not known, with small counts and the ones that give them away
+# hidden. `all`: the same three counts in a group these patients are part of.
+.t10_part <- function(x, all = NULL) {
+  n <- c(yes = sum(x %in% TRUE), no = sum(x %in% FALSE), not_known = sum(is.na(x)))
+  small <- function(v) v >= 1 & v <= PE_SMALL_CELL_MAX
+  out <- ifelse(small(n), "<11", format(n, big.mark = ",", trim = TRUE))
+  if (!is.null(all)) out[out != "<11" & small(all - n)] <- "hidden"
+  if (sum(out == "<11") + sum(out == "hidden") == 1L) { # the total gives a lone hidden count away
+    rest <- which(!out %in% c("<11", "hidden") & n > 0)
+    if (length(rest)) out[rest[which.min(n[rest])]] <- "hidden"
+  }
+  list(shown = out, n = n)
+}
+
+t10_report <- function(con, index = "hf_v1") {
+  lib <- lib_load()
+  s <- t10_study(index)
+  get <- function(id, position = NULL) {
+    x <- s
+    # an outcome is looked at as the outcome, everything else as a covariate
+    out <- "outcome" %in% lib_for_study(x, lib)[[id]]$roles && !"covariate" %in% lib_for_study(x, lib)[[id]]$roles
+    if (out) x$outcome$variable <- id else x$covariates <- c(x$covariates, list(id))
+    if (!is.null(position)) x <- .any_position(x)
+    build_analytic(con, x, lib)$data[[id]]
+  }
+  ids <- c("custom_var_1", "custom_var_3", "custom_var_5", "custom_var_8", "aki_kdigo", "custom_var_6", "custom_var_7")
+  title <- function(id) lib_for_study(s, lib)[[id]]$label
+  x <- lapply(ids, get)
+  names(x) <- vapply(ids, title, "")
+  x[["Heart failure readmission, diagnosis in any position"]] <- get("custom_var_7", "any")
+  p <- lapply(x, .t10_part)
+  coded <- x[["Iron deficiency code, E61.1"]] %in% TRUE
+  with_code <- lapply(x[1:3], function(v) .t10_part(v[coded], .t10_part(v)$n))
+  tab <- function(l) data.frame(definition = names(l), do.call(rbind, lapply(l, `[[`, "shown")), row.names = NULL)
+  cat <- lab_catalog(con)
+  labs <- cat[grepl("ferritin|transferrin|iron sat|tsat|creatinine", cat$label, ignore.case = TRUE) | cat$value %in% vapply(T10_LABS, `[`, "", 1L), ]
+  used <- do.call(rbind, T10_LABS)
+  labs$used <- ifelse(paste(labs$value, toupper(labs$unit)) %in% paste(used[, 1], toupper(used[, 2])), "yes", "")
+  list(labs = as.data.frame(labs), patients = tab(p), coded = tab(with_code), raw = x)
+}
+
+if (sys.nframe() == 0L) {
+  real <- Sys.getenv("PE_REAL_DATA")
+  if (!nzchar(real)) stop("Set PE_REAL_DATA to the export folder first.", call. = FALSE)
+  a <- commandArgs(trailingOnly = TRUE)
+  r <- t10_report(pe_build_db(path.expand(real)), if (length(a)) a[1] else "hf_v1")
+  cat("\nLabs in the export (patients):\n"); print(r$labs, row.names = FALSE)
+  cat("\nEach patient's first admission:\n"); print(r$patients, row.names = FALSE)
+  cat("\nAmong patients who also have the iron deficiency code (E61.1):\n"); print(r$coded, row.names = FALSE)
+}

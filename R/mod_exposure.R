@@ -45,7 +45,7 @@ mod_exposure_ui <- function(id) {
     shiny::uiOutput(ns("about")),
     shiny::uiOutput(ns("pico")),
     shiny::conditionalPanel("output.pathway == 'association'", ns = ns,
-      .builder_panel(ns, "build", "exposure_a", "Build your own exposure from diagnoses or medications")),
+      .builder_panel(ns, "build", "exposure_a", "Build your own exposure from diagnoses, medications or labs")),
     shiny::conditionalPanel("output.pathway == 'tte'", ns = ns,
       shiny::p(class = "small text-muted", help_text("builder.limit_treatment")),
       .builder_panel(ns, "build_treat", "treat", "Build your own treatment"),

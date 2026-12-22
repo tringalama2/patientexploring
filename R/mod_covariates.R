@@ -11,7 +11,7 @@ mod_covariates_ui <- function(id) {
     shiny::p(class = "small text-muted", help_text("elig.no_season")),
     shiny::h5("Adjust for"),
     shiny::uiOutput(ns("groups")),
-    .builder_panel(ns, "build", "covariate", "Build your own covariate from diagnoses or medications"),
+    .builder_panel(ns, "build", "covariate", "Build your own covariate from diagnoses, medications or labs"),
     shiny::h5(class = "mt-3", "Describe in Table 1 only"),
     shiny::checkboxInput(ns("describe_elix"), "All 38 AHRQ Elixhauser conditions, as N (%)", TRUE, width = "100%"),
     shiny::p(class = "small text-muted", help_text("covariates.describe")),

@@ -142,8 +142,7 @@ PE_LAB_CUTOFFS <- c("Below" = "below", "Above" = "above", "Between" = "between")
 #'   `patients`, most common first
 #' @keywords internal
 lab_catalog <- function(con) {
-  empty <- tibble::tibble(field = character(0), value = character(0), label = character(0), unit = character(0), patients = numeric(0))
-  if (!DBI::dbExistsTable(con, "std_lab")) return(empty)
+  if (!DBI::dbExistsTable(con, "std_lab")) return(lab_catalog_empty())
   r <- DBI::dbGetQuery(con, sprintf(paste0(
     "with l as (\n  select l.patient_id, nullif(upper(trim(l.loinc_code)), '') as loinc, %s as name,\n",
     "         coalesce(nullif(trim(l.lab_unit), ''), '%s') as unit\n  from std_lab l\n),\n",
@@ -153,7 +152,10 @@ lab_catalog <- function(con) {
     "from k join nm using (field, value) where k.value is not null\n",
     "group by k.field, k.value, upper(k.unit) having count(distinct k.patient_id) >= %d order by patients desc, label, unit"),
     .lab_name_sql(), PE_NO_UNIT, PE_SMALL_CELL_MAX + 1L))
-  if (nrow(r)) tibble::as_tibble(r) else empty
+  if (nrow(r)) tibble::as_tibble(r) else lab_catalog_empty()
+}
+lab_catalog_empty <- function() {
+  tibble::tibble(field = character(0), value = character(0), label = character(0), unit = character(0), patients = numeric(0))
 }
 
 #' Search the lab catalog

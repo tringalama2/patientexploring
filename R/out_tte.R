@@ -12,6 +12,14 @@
 # "admitted", or without elective admissions (plan M6).
 .admitted <- function(e) if (identical(e$admission_types, "nonelective")) "admitted non-electively" else "admitted"
 
+# Definitions that decide who is in the study, in words: "with "Iron
+# deficiency" and without "On dialysis"" (plan M8 part 2).
+.elig_words <- function(study, lib) {
+  q <- function(k) vapply(as.character(unlist(study$eligibility[[k]])), function(v) sprintf("\u201c%s\u201d", lib[[v]]$label %||% v), "")
+  need <- q("require_vars"); out <- q("exclude_vars")
+  paste(c(if (length(need)) paste("with", .fmt_list(need)), if (length(out)) paste("without", .fmt_list(out))), collapse = ", and ")
+}
+
 #' Protocol table: the target trial and how these data emulate it
 #' @param study a pathway B `pe_study`
 #' @param lib from [lib_load()]
@@ -31,8 +39,14 @@ out_protocol_table <- function(study, lib) {
   rule <- if (identical(e$dx_position, "principal")) "as the principal diagnosis, not marked as arising during the stay (POA = N)" else
     "coded and not marked as arising during the stay (POA = N)"
   w <- .tte_words(study)
-  if (w$active || w$disch) return(.protocol_m7(study, lib, w, idx, ov, covs, rule, nu))
-  data.frame(
+  extra <- function(tab) {
+    if (!length(.elig_vars(study))) return(tab)
+    tab[["Target trial"]][1] <- sprintf("%s Only patients %s.", tab[["Target trial"]][1], .elig_words(study, lib))
+    tab$Emulation[1] <- paste(tab$Emulation[1], "Patients for whom these could not be worked out, such as a lab not measured, were not eligible.")
+    tab
+  }
+  if (w$active || w$disch) return(extra(.protocol_m7(study, lib, w, idx, ov, covs, rule, nu)))
+  extra(data.frame(
     Component = c("Eligibility criteria", "Treatment strategies", "Assignment procedures", "Follow-up period",
       "Outcome", "Causal contrast", "Analysis plan"),
     `Target trial` = c(
@@ -57,7 +71,7 @@ out_protocol_table <- function(study, lib) {
       "Same, weighted by stabilized inverse probability of treatment weights from a logistic propensity score model, with robust confidence intervals."
     ),
     check.names = FALSE, stringsAsFactors = FALSE
-  )
+  ))
 }
 
 # Protocol table for an active comparator and/or time zero at discharge
