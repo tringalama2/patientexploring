@@ -201,11 +201,19 @@ if (sys.nframe() == 0L) {
     quit(status = 1L, save = "no")
   }
   suppressMessages(pkgload::load_all(".", quiet = TRUE, helpers = FALSE))
+  # Large downloads come as many files that can repeat rows. The loader counts
+  # a repeated row once from schema version 10 on; older loaders would inflate
+  # every count here.
+  if (PE_SCHEMA_VERSION < 10L) {
+    cat("This copy of the app counts rows repeated across split files more than once.\n")
+    cat("Run this check from a version that has the split-export fix (PR 27).\n")
+    quit(status = 1L, save = "no")
+  }
   source("tools/validate/fresno_checks.R", local = (fc <- new.env()))
-  list2env(mget(c(".fc_small", ".fc_share", ".fc_q", ".fc_labels"), envir = fc), environment())
+  list2env(mget(c(".fc_small", ".fc_share", ".fc_q", ".fc_labels", "fc_export_files"), envir = fc), environment())
   cat("Loading (first time can take several minutes)...\n")
   con <- pe_build_db(real)
-  res <- builder_checks(con)
+  res <- c(list(export_files = fc_export_files(con)), builder_checks(con))
   old <- options(width = 200)
   for (nm in names(res)) {
     cat("\n## ", nm, "\n", sep = "")
