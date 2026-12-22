@@ -23,6 +23,7 @@ mod_results_ui <- function(id) {
   shiny::tagList(
     shiny::uiOutput(ns("warnings")),
     shiny::uiOutput(ns("tabs")),
+    shiny::p(class = "small text-muted fst-italic mt-2", help_text("limits.results")),
     shiny::hr(),
     shiny::h5("Export"),
     shiny::p(class = "small", help_text("results.export")),
