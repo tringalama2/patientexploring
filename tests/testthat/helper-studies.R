@@ -105,14 +105,18 @@ t6_study <- function() {
   s <- study_new("tte")
   s$title <- "IV vs oral iron in heart failure with iron deficiency"
   s$eligibility$index_codeset <- "hf_v1"
-  s$eligibility$also_required <- list("iron_deficiency_v1")
-  s$eligibility$exclusions <- list("anemia_v1")
+  # Steve, 2026-12-22: include patients with anemia and adjust for it (IV
+  # iron at Fresno goes mostly to patients with anemia; none of 209 without
+  # it got IV iron). No iron deficiency diagnosis is required: E61.1 is
+  # almost never coded, and the iron order itself marks the clinician's
+  # diagnosis. also_required stays tested in test-t6.R.
+  s$eligibility$exclusions <- list()
   s$time_zero$anchor <- "discharge_date"
   s$strategies$treat <- "iron_iv_v1"
   s$strategies$control <- "iron_oral_v1"
   s$strategies$new_user_days <- 90L
   s$outcome$variable <- "readmit_30d"
-  s$covariates <- list("age", "sex", "elix_count")
+  s$covariates <- list("age", "sex", "elix_count", "anemia")
   s
 }
 

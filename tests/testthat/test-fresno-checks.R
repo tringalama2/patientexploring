@@ -118,6 +118,7 @@ test_that("check 28 says whether a heart failure export can confirm names and ru
     "ready_t6_flow", "ready_t6_feasibility", "ready_verdict"))
   v <- stats::setNames(r$ready_verdict$answer, r$ready_verdict$question)
   expect_equal(unname(v[grepl("^Run the T6", names(v))]), "yes")
+  expect_match(unname(v[grepl("iron deficiency coded", names(v))]), "%$")
   expect_equal(unname(v[grepl("IV iron names", names(v))]), "enough")
   f <- r$ready_files
   expect_false(any(f$rows == "NA"))
@@ -131,4 +132,16 @@ test_that("check 28 says whether a heart failure export can confirm names and ru
   # the tiny export has no heart failure: the studies say they can't run
   t <- fc_readiness(pe_test_con(), pe_test_dir())
   expect_match(t$ready_verdict$answer[5], "^no")
+})
+
+test_that("check 25's iron search skips spironolactone but finds ferrous and ferric salts", {
+  con <- DBI::dbConnect(duckdb::duckdb())
+  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  x <- DBI::dbGetQuery(con, "select n, regexp_matches(upper(n), '(^|[^A-Z])IRON|FERR|FERUMOXYTOL') as hit from (values
+    ('spironolactone 25 mg tablet'), ('ferrous sulfate 325 mg (65 mg iron) tablet'), ('iron sucrose 20 mg/mL'),
+    ('ferric carboxymaltose'), ('POLYSACCHARIDE IRON COMPLEX')) t(n)")
+  expect_equal(x$hit, c(FALSE, TRUE, TRUE, TRUE, TRUE))
+  # and the app's sets never match spironolactone
+  ms <- .normalize_codeset(lib_codeset("iron_oral_v1"))
+  expect_false(any(startsWith("SPIRONOLACTONE 25 MG TABLET", ms$value[ms$field == "generic_name"])))
 })

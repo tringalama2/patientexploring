@@ -58,8 +58,11 @@
       -- medication strategy (plan M5b task 3): drop a unit whose patient had any
       -- codeset_glucocorticoid_systemic_v1 order, inpatient or outpatient, on any encounter, that was
       -- running in the 90 days before T0: it started before T0 and its
-      -- stop (discontinued date, else end date, else start date) falls on or after
-      -- T0 - 90. A chronic order started long ago and still open
+      -- stop (the earlier of the end and discontinued dates, else the start date)
+      -- falls on or after T0 - 90. The earlier date, because in the
+      -- Fresno export a finished hospital order's discontinued date is often
+      -- stamped 31-364 days after discharge while its scheduled end falls within
+      -- the stay (Steve's right heart failure export, check 27h, 2026-12-22). A chronic order started long ago and still open
       -- counts (M5b review I1). Cancelled orders (discontinued before their start
       -- date) don't count.
       -- Needs: s_units_all, std_medication_orders, codeset_glucocorticoid_systemic_v1. Produces: s_units.
@@ -70,7 +73,7 @@
         select 1 from std_medication_orders m
         where m.patient_id = u.patient_id
           and m.medication_order_start_date < u.t0
-          and coalesce(m.medication_order_discontinued_date, m.medication_order_end_date, m.medication_order_start_date)
+          and coalesce(least(m.medication_order_end_date, m.medication_order_discontinued_date), m.medication_order_start_date)
               >= u.t0 - 90
           and m.medication_order_start_date is not null
           and (m.medication_order_discontinued_date is null or m.medication_order_discontinued_date >= m.medication_order_start_date)

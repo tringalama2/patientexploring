@@ -162,4 +162,11 @@ test_that("a long-running order that started before the washout but runs into it
     .ord("p1", "e0", "2022-06-01", mode = "Outpatient", end = "2023-06-01", disc = "2022-07-01") # stopped early
   ))
   expect_equal(r$unit_id, c("u1", "u2"))
+  # A hospital order from an old stay: scheduled to end within that stay, but
+  # its discontinued date was stamped months later (real Fresno export, check
+  # 27h, 2026-12-22). It ended before the washout, so u1 is still a new user.
+  r <- .med_con(.ords(
+    .ord("p1", "e0", "2022-09-01", end = "2022-09-05", disc = "2022-12-20")
+  ))
+  expect_equal(r$unit_id, c("u1", "u2"))
 })

@@ -1,5 +1,6 @@
 # Test case T6 (plan M7): IV iron during the stay vs oral iron at discharge,
-# in heart failure admissions with iron deficiency (E61.1) and no anemia;
+# in heart failure admissions, adjusted for anemia (Steve, 2026-12-22: first
+# planned as E61.1 without anemia, which the Fresno data can't support);
 # time zero at discharge; readmission within 30 days. The synthetic data
 # plant age confounding and no iron effect (true risk difference 0).
 
@@ -16,7 +17,8 @@ test_that("T6 validates, and the M7 rules refuse what they should", {
   expect_true(study_validate(s, lib)$ok)
   a <- t1_study(); a$time_zero$anchor <- "discharge_date"
   expect_match(study_validate(a, lib)$errors, "treatment-decision questions only", all = FALSE)
-  s <- t6_study(); s$eligibility$exclusions <- list("iron_deficiency_v1")
+  s <- t6_study(); s$eligibility$also_required <- list("iron_deficiency_v1")
+  s$eligibility$exclusions <- list("iron_deficiency_v1")
   expect_match(study_validate(s, lib)$errors, "both required and excluded", all = FALSE)
 })
 
@@ -26,8 +28,9 @@ test_that("T6 runs end to end: flow steps, groups, no grace sensitivity, weighti
   expect_equal(r$table1$groups, c("Oral iron", "IV iron"))
   expect_equal(r$flow_groups$group, c("Comparison: Oral iron", "Intervention: IV iron"))
   steps <- r$flow$step
-  expect_true(all(c("Also coded with iron deficiency", "Alive at discharge, not to hospice",
-    "Received one of the two strategies") %in% steps))
+  expect_true(all(c("Alive at discharge, not to hospice", "Received one of the two strategies") %in% steps))
+  expect_false(any(grepl("Also coded", steps)))
+  expect_true("Anemia" %in% r$balance$variable | any(grepl("Anemia", unlist(r$table1))))
   expect_match(r$flow$reason[steps == "Received one of the two strategies"], "neither IV iron nor oral iron during the stay")
   expect_false(any(r$feasibility$status == "hard_fail"))
   expect_equal(nrow(r$sensitivity), 2L) # no grace-period analysis at discharge
@@ -38,6 +41,19 @@ test_that("T6 runs end to end: flow steps, groups, no grace sensitivity, weighti
   expect_gt(crude, 0.03) # IV iron goes to older patients, who are readmitted more
   expect_lt(abs(r$effect$rd$estimate), abs(crude))
   expect_true(r$effect$rd$lo <= 0 && r$effect$rd$hi >= 0)
+})
+
+test_that("a second required diagnosis (also_required) adds its flow step and narrows the cohort", {
+  s <- t6_study()
+  s$eligibility$also_required <- list("iron_deficiency_v1")
+  s$eligibility$exclusions <- list("anemia_v1")
+  s$covariates <- list("age", "sex", "elix_count")
+  f <- build_analytic(pe_t6_con(), s, lib_load())$flow
+  st <- f$step[grepl("Also coded with iron deficiency", f$step)]
+  expect_length(st, 1)
+  i <- which(f$step == st)
+  expect_lt(f$n_units[i], f$n_units[i - 1L])
+  expect_match(f$reason[i], "No iron deficiency")
 })
 
 test_that("T6 excludes in-hospital deaths and hospice discharges (Review Focus 2)", {
@@ -108,4 +124,18 @@ test_that("the T5 methods wording is unchanged by M7 (no treatment, time zero at
   m <- paste(t5_results()$methods, collapse = " ")
   expect_match(m, "We compared two strategies: systemic corticosteroids within 1 day of admission \\(time zero\\), and no systemic corticosteroids in that period")
   expect_match(m, "a sensitivity analysis excluded everyone who died within the grace period. A second sensitivity analysis repeated")
+})
+
+test_that("T6 runs on an export without labs or billing (the smaller iron-order download)", {
+  d <- withr::local_tempdir(pattern = "pe nolab ")
+  keep <- list.files(pe_t6_dir(), pattern = "[.]csv$", full.names = TRUE)
+  keep <- keep[!grepl("labs|billing", basename(keep))]
+  file.copy(keep, d)
+  con <- pe_build_db(d)
+  expect_equal(DBI::dbGetQuery(con, "select count(*) n from std_lab")$n, 0)
+  r <- pe_run_study(con, t6_study(), lib_load())
+  pe_close(pe_paths(d)$db)
+  full <- t6_results()
+  expect_equal(r$flow_groups$n, full$flow_groups$n) # labs and billing play no part in T6
+  expect_equal(r$effect$rd$estimate, full$effect$rd$estimate, tolerance = 1e-8)
 })
