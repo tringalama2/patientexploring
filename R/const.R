@@ -148,3 +148,7 @@ PE_ICU_UNIT_REGEX <- "\\b(M|S|CV|T|B|NEURO|NS)?ICU\\b|\\bCCU\\b|INTENSIVE CARE|C
 # exactly one "Admit" row; later units appear as untimed "Procedure" rows
 # and the last as "Discharge" (real-export check, 2026-12-21).
 PE_DEPT_ADMIT_TYPE <- "ADMIT"
+
+# Width of the flow diagram in inches: a US Letter page (8.5 in) less 1-inch
+# margins, the Word export's body width (officer default page).
+PE_FLOW_WIDTH_IN <- 6.5

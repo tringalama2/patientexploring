@@ -30,7 +30,9 @@ out_result_items <- function(results, lib, exact_counts = FALSE) {
   }
   hidden <- if (!exact_counts) sprintf("Counts of 1 to %d are shown as <%d.", PE_SMALL_CELL_MAX, PE_SMALL_CELL_MAX + 1L) else character(0)
   flow <- item("flow", "Figure 1", "Selection of the Study Cohort",
-    c("Each box gives the admissions and patients remaining after that eligibility step.", hidden), short = "Figure 1: Flow")
+    c(paste("Boxes on the left give the admissions and patients remaining after each eligibility step; boxes on the right",
+      "give the admissions excluded at that step and why. The analysed admissions are split by",
+      if (tte) "treatment strategy." else "exposure group, when the exposure has groups."), hidden), short = "Figure 1: Flow")
   smd_note <- "SMD, standardized mean difference; an absolute SMD under 0.10 indicates that the groups are similar on that characteristic."
   if (!tte) {
     expo <- .text_label(lib[[study$exposure$variable]]$label)

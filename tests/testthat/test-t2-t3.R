@@ -22,6 +22,8 @@ test_that("T2 (insurance and in-hospital death in aortic stenosis) runs end to e
 test_that("T3 runs end to end on tiny synthetic data with association-only wording", {
   r <- pe_run_study(pe_test_con(), read_case("t3_sepsis_cirrhosis.json"), lib_load())
   expect_equal(r$table1$groups, c("No", "Yes"))
+  expect_equal(sum(r$flow_groups$n), utils::tail(r$flow$n_units, 1))
+  expect_match(r$flow_groups$group[1], ": No$")
   pat <- paste0("\\b(", paste(PE_BANNED_CAUSAL, collapse = "|"), ")\\b")
   expect_false(grepl(pat, tolower(r$methods)))
   expect_match(r$methods, "Gilbert 2018")

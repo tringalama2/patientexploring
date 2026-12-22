@@ -50,6 +50,38 @@
   as.character(glue::glue(sql, .envir = list2env(vals), .open = "{{", .close = "}}"))
 }
 
+# Why each eligibility step drops admissions, in plain words, for the side
+# boxes of the flow diagram (STROBE item 13; Steve, 2026-12-21).
+.flow_reasons <- function(study, bounds, tte) {
+  e <- study$eligibility
+  day <- function(d) sub(" 0", " ", format(as.Date(d), "%B %d, %Y"))
+  amin <- as.integer(e$age_min %||% 0L)
+  amax <- as.integer(e$age_max %||% 999L)
+  age <- if (amin > 0 && amax < 999) sprintf("Younger than %d or older than %d years", amin, amax) else
+    if (amin > 0) sprintf("Younger than %d years", amin) else
+    if (amax < 999) sprintf("Older than %d years", amax) else "Age not recorded"
+  excl <- as.character(unlist(e$exclusions))
+  cs <- .codesets_for(study)
+  titles <- vapply(excl, function(id) {
+    t <- cs$title[cs$id == id]
+    if (length(t) && nzchar(t[1])) trimws(sub("\\s*\\([^)]*\\)\\s*$", "", t[1])) else id
+  }, "")
+  principal <- identical(e$dx_position, "principal")
+  list(
+    rule_reason = if (!principal) "Index code not present on admission" else if (tte)
+      "Index code not the principal diagnosis present on admission" else "Index code not the principal diagnosis",
+    type_reason = if (isTRUE(e$include_observation)) "Not an inpatient admission or observation stay" else
+      "Observation stay, not an inpatient admission",
+    window_reason = sprintf("Admitted outside the study window (%s to %s)", day(bounds[1]), day(bounds[2])),
+    age_reason = age,
+    excl_reason = if (length(excl)) sprintf("Exclusion diagnosis present on admission (%s)", paste(titles, collapse = "; ")) else
+      "Exclusion diagnosis present on admission",
+    first = "Later admissions of the same patient (only the first qualifying admission counts)",
+    new_user = if (tte) sprintf("Treated in the %d days before admission (not new users)",
+      as.integer(study$strategies$new_user_days)) else ""
+  )
+}
+
 # Variables a study needs, in run order: exposure, outcome, covariates, then
 # Table-1-only variables (`describe`).
 .study_vars <- function(study) {
@@ -161,35 +193,41 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       .fill(.pe_sql(at_risk$template, "var"), c(list(units = "s_units"), dept_slots)), "\n)"
     )
   }
-  out[["flow"]] <- .fill(.pe_sql("flow", "study"), list(
+  rs <- .flow_reasons(study, bounds, tte)
+  q <- function(x) gsub("'", "''", x)
+  first_adm <- sprintf(
+    "union all\nselect 7, 'First qualifying admission per patient', count(*), count(distinct patient_id), '%s'\nfrom ",
+    q(rs$first))
+  out[["flow"]] <- .fill(.pe_sql("flow", "study"), c(lapply(rs[c("rule_reason", "type_reason", "window_reason", "age_reason", "excl_reason")], q), list(
     icu_step = if (identical(icu_rule, "any")) "" else sprintf(paste0(
-      "union all\nselect 6.5, '%s', count(*), count(distinct patient_id)\n",
+      "union all\nselect 6.5, '%s', count(*), count(distinct patient_id), '%s'\n",
       "from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok"
-    ), if (identical(icu_rule, "icu_only")) "Admitted to the ICU" else "Not admitted to the ICU"),
+    ), if (identical(icu_rule, "icu_only")) "Admitted to the ICU" else "Not admitted to the ICU",
+      q(if (identical(icu_rule, "icu_only")) "Not admitted to the ICU, or admitting unit not recorded" else
+        "Admitted to the ICU, or admitting unit not recorded")),
     type_label = if (isTRUE(e$include_observation)) "Admission or observation stay" else "Inpatient admission",
     last_step = if (tte) {
-      sprintf(paste0(
-        "union all\nselect 7, 'First qualifying admission per patient', count(*), count(distinct patient_id)\nfrom s_units_all\n",
-        "union all\nselect 8, 'New users: no treatment in the %d days before admission', count(*), count(distinct patient_id)\nfrom s_units"
-      ), as.integer(strat$new_user_days))
+      paste0(first_adm, "s_units_all\n", sprintf(
+        "union all\nselect 8, 'New users: no treatment in the %d days before admission', count(*), count(distinct patient_id), '%s'\nfrom s_units",
+        as.integer(strat$new_user_days), q(rs$new_user)))
     } else if (index_only) {
-      "union all\nselect 7, 'First qualifying admission per patient', count(*), count(distinct patient_id)\nfrom s_units"
+      paste0(first_adm, "s_units")
     } else {
       ""
     }
-  ))
+  )))
   if (!is.null(at_risk)) {
     n_last <- if (tte) 8L else if (index_only) 7L else 6L
     # the steps before this one count the units before the at-risk drop
     out[["flow"]] <- sub("from s_units\\s*$", "from s_units_pre_risk", out[["flow"]])
     out[["flow"]] <- paste0(out[["flow"]], sprintf(
-      "\nunion all\nselect %d, '%s', count(*), count(distinct patient_id)\nfrom s_units",
-      n_last + 1L, gsub("'", "''", at_risk$label)
+      "\nunion all\nselect %d, '%s', count(*), count(distinct patient_id), '%s'\nfrom s_units",
+      n_last + 1L, q(at_risk$label), q(at_risk$excluded %||% "Could not have the outcome")
     ))
   }
   out[["flow"]] <- paste0(
     "create or replace temp table s_flow as\n",
-    "select (row_number() over (order by step_order))::integer as step_order, step, n_units, n_patients\nfrom (\n",
+    "select (row_number() over (order by step_order))::integer as step_order, step, n_units, n_patients, reason\nfrom (\n",
     out[["flow"]], "\n) f"
   )
 

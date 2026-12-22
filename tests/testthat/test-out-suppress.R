@@ -58,3 +58,27 @@ test_that("flow steps that exclude 1 to 10 are merged with the next box", {
   expect_equal(s$step, c("a", "b; c", "d"))
   expect_false(any(diff(-s$n_units) %in% 1:10))
 })
+
+test_that("merged flow steps keep both exclusion reasons", {
+  f <- tibble::tibble(step_order = 1:3, step = c("a", "b", "c"),
+    n_units = c(500, 495, 300), n_patients = c(400, 396, 250), reason = c("", "Too young", "Excluded code"))
+  s <- out_suppress_flow(f)
+  expect_equal(s$reason, c("", "Too young\nExcluded code"))
+})
+
+test_that("flow groups hide 1 to 10, and a second group when one alone would be revealed by subtraction", {
+  g <- tibble::tibble(group = c("A", "B", "C"), n = c(5, 40, 300))
+  s <- out_suppress_groups(g, 345)
+  expect_equal(s$hidden, c("small", "secondary", ""))
+  expect_true(all(is.na(s$n[1:2])))
+  t <- out_flow_table(
+    tibble::tibble(step_order = 1:2, step = c("a", "b"), n_units = c(500, 345), n_patients = c(400, 300), reason = c("", "Old")),
+    groups = g)
+  expect_equal(t$Admissions[t$Step == "B (analysed)"], PE_SECONDARY_MARK)
+  expect_equal(t$Admissions[t$Step == "A (analysed)"], "<11")
+  expect_equal(t[["Reason excluded at this step"]][2], "Old")
+  two <- out_suppress_groups(tibble::tibble(group = c("A", "B"), n = c(4, 7)), NA)
+  expect_true(all(two$hidden == "small"))
+  ok <- out_suppress_groups(tibble::tibble(group = c("A", "B"), n = c(40, 70)), 110)
+  expect_equal(ok$n, c(40, 70))
+})

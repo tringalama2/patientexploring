@@ -43,10 +43,13 @@ out_word <- function(results, path, exact_counts = FALSE) {
   par <- function(d, txt, style = "Normal") officer::body_add_par(d, txt, style = style)
   items <- out_result_items(results, lib_load(), exact_counts)
   fl <- if (exact_counts) results$flow else out_suppress_flow(results$flow)
+  fg <- if (exact_counts) results$flow_groups else out_suppress_groups(results$flow_groups, utils::tail(fl$n_units, 1))
+  flow_gg <- out_flow(fl, fg)
   tte <- identical(results$study$pathway, "tte")
   m <- results$model
   extra <- list(
     table1 = if (!exact_counts) PE_SECONDARY_NOTE,
+    flow = if (any(.flow_hidden(fg) == "secondary")) PE_SECONDARY_NOTE,
     regression = c(
       if (!is.null(m$p_trend) && !is.na(m$p_trend)) sprintf("p for linear trend across admission years: %s", .fmt_p(m$p_trend)),
       if (identical(m$se_type, "cluster (patient)")) "Standard errors are clustered by patient."))
@@ -57,7 +60,7 @@ out_word <- function(results, path, exact_counts = FALSE) {
       supp_started <- TRUE
     }
     content <- switch(it$key,
-      flow = list(gg = out_flow(fl), h = 0.8 + 0.9 * nrow(fl)),
+      flow = list(gg = flow_gg, h = attr(flow_gg, "height_in")),
       table1 = out_table1(results$table1, exact_counts),
       table1w = out_table1_weighted(results$table1_weighted, results$table1$groups, exact_counts),
       love = if (!is.null(results$plots$love)) list(gg = results$plots$love, h = 0.6 + 0.3 * max(nrow(results$balance %||% data.frame()), 4)),
@@ -71,7 +74,7 @@ out_word <- function(results, path, exact_counts = FALSE) {
     if (is.null(content) || (is.data.frame(content) && !nrow(content))) next
     doc <- par(doc, .item_heading(it), "heading 2")
     doc <- if (is.data.frame(content)) flextable::body_add_flextable(doc, .ft(content)) else
-      officer::body_add_gg(doc, content$gg, width = 6.5, height = content$h)
+      officer::body_add_gg(doc, content$gg, width = PE_FLOW_WIDTH_IN, height = content$h)
     for (n in c(it$notes, extra[[it$key]])) doc <- par(doc, n)
   }
   doc
@@ -103,7 +106,7 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
       balance = out_balance(results$balance),
       effect = out_effect(results$effect, exact_counts),
       protocol = results$protocol,
-      flow = out_flow_table(results$flow, exact_counts),
+      flow = out_flow_table(results$flow, exact_counts, results$flow_groups),
       sensitivity = out_sensitivity_tte(results$sensitivity, exact_counts),
       feasibility = results$feasibility[c("check", "status", "message")]
     )
@@ -111,7 +114,7 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
     list(
       table1 = out_table1(results$table1, exact_counts),
       regression = out_regression(results$model, exact_counts),
-      flow = out_flow_table(results$flow, exact_counts),
+      flow = out_flow_table(results$flow, exact_counts, results$flow_groups),
       sensitivity = out_sensitivity(results$sensitivity, exact_counts),
       feasibility = results$feasibility[c("check", "status", "message")]
     )

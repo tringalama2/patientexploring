@@ -104,9 +104,18 @@ out_sensitivity <- function(sens, exact_counts = FALSE) {
 #' @param flow `pe_results$flow`
 #' @param exact_counts TRUE to skip suppression
 #' @keywords internal
-out_flow_table <- function(flow, exact_counts = FALSE) {
+out_flow_table <- function(flow, exact_counts = FALSE, groups = NULL) {
   f <- if (exact_counts) flow else out_suppress_flow(flow)
-  data.frame(Step = f$step, Admissions = .fmt_n(f$n_units, TRUE), Patients = .fmt_n(f$n_patients, TRUE),
-    check.names = FALSE) |>
+  reason <- gsub("\n", "; ", if ("reason" %in% names(f)) f$reason else rep("", nrow(f)), fixed = TRUE)
+  out <- data.frame(Step = f$step, Admissions = .fmt_n(f$n_units, TRUE), Patients = .fmt_n(f$n_patients, TRUE),
+    `Reason excluded at this step` = reason, check.names = FALSE) |>
     (\(x) { x$Admissions[is.na(f$n_units)] <- "<11"; x$Patients[is.na(f$n_patients)] <- "<11"; x })()
+  g <- if (exact_counts) groups else out_suppress_groups(groups, utils::tail(f$n_units, 1))
+  if (!is.null(g) && nrow(g) > 1) {
+    adm <- .fmt_n(g$n, TRUE)
+    adm[is.na(g$n)] <- ifelse(.flow_hidden(g)[is.na(g$n)] == "secondary", PE_SECONDARY_MARK, "<11")
+    out <- rbind(out, data.frame(Step = paste(g$group, "(analysed)"), Admissions = adm, Patients = "",
+      `Reason excluded at this step` = "", check.names = FALSE))
+  }
+  out
 }
