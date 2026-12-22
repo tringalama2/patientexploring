@@ -231,7 +231,15 @@ an_table1_weighted <- function(fit, study, lib) {
     gtsummary::tbl_svysummary(des, by = ".group", include = gtsummary::all_of(vars),
       label = as.list(stats::setNames(p$labels[vars], vars)),
       statistic = list(gtsummary::all_categorical() ~ "{p}%", gtsummary::all_continuous() ~ "{median} ({p25}, {p75})"),
-      missing = "no")
+      missing = "no") |>
+      # The standardized difference after weighting (the balance table's),
+      # which the app's weighted Table 1 lacked (Steve, 2026-12-21).
+      gtsummary::modify_table_body(function(b) {
+        b$smd <- ifelse(b$row_type == "label", sprintf("%.2f", bal$smd_after[match(b$variable, bal$variable)]), NA)
+        b$smd[b$smd == "NA"] <- NA
+        b
+      }) |>
+      gtsummary::modify_header(smd = "**SMD after weighting**")
   }, error = function(e) NULL)
   list(data = data, gt = gt)
 }

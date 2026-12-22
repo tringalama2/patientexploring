@@ -54,6 +54,12 @@ test_that("the weighted Table 1 has percentages, medians and SMDs but no counts"
   age <- t1w$data[t1w$data$variable == "age", ]
   expect_lt(abs(diff(age$median[age$group != "Overall"])), 3)
   expect_false(is.null(t1w$gt))
+  # the app's table shows the SMD after weighting (Steve, 2026-12-21)
+  b <- t1w$gt$table_body
+  bal <- an_balance(fit, sim_study(), lib_load())$table
+  expect_equal(b$smd[b$variable == "age" & b$row_type == "label"], sprintf("%.2f", bal$smd_after[bal$variable == "age"]))
+  expect_match(t1w$gt$table_styling$header$label[t1w$gt$table_styling$header$column == "smd"], "after weighting")
+  expect_true("SMD after weighting" %in% names(out_table1_weighted(t1w, fit$prep$groups)))
 })
 
 test_that("weight and overlap plots are ggplots", {
