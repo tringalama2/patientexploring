@@ -1,40 +1,37 @@
-# Test case T6 (plan M7): IV iron during the stay vs oral iron at discharge,
-# in heart failure admissions, adjusted for anemia (Steve, 2026-12-22: first
-# planned as E61.1 without anemia, which the Fresno data can't support);
-# time zero at discharge; readmission within 30 days. The synthetic data
-# plant age confounding and no iron effect (true risk difference 0).
+# Comparing two treatments (an active comparator) with time zero at discharge:
+# IV iron during the stay vs oral iron, in heart failure admissions, with
+# readmission within 30 days. The synthetic data plant age confounding and no
+# iron effect (true risk difference 0).
 
-test_that("T6 validates, and the M7 rules refuse what they should", {
+test_that("the study validates, and its rules refuse what they should", {
   lib <- lib_load()
-  expect_true(study_validate(t6_study(), lib)$ok)
-  s <- t6_study(); s$strategies$control <- s$strategies$treat
+  expect_true(study_validate(comparator_study(), lib)$ok)
+  s <- comparator_study(); s$strategies$control <- s$strategies$treat
   expect_match(study_validate(s, lib)$errors, "are the same", all = FALSE)
-  s <- t6_study(); s$strategies$control <- "hf_v1"
+  s <- comparator_study(); s$strategies$control <- s$eligibility$index_codeset
   expect_match(study_validate(s, lib)$errors, "comparison treatment must be a medication", all = FALSE)
-  s <- t6_study(); s$outcome$variable <- "death_30d"
+  s <- comparator_study(); s$outcome$variable <- "death_30d"
   expect_match(study_validate(s, lib)$errors, "counted from discharge", all = FALSE)
-  s <- t6_study(); s$outcome$variable <- "death_30d_discharge"
+  s <- comparator_study(); s$outcome$variable <- "death_30d_discharge"
   expect_true(study_validate(s, lib)$ok)
   a <- t1_study(); a$time_zero$anchor <- "discharge_date"
   expect_match(study_validate(a, lib)$errors, "treatment-decision questions only", all = FALSE)
-  s <- t6_study(); s$eligibility$also_required <- list("iron_deficiency_v1")
-  s$eligibility$exclusions <- list("iron_deficiency_v1")
+  s <- comparator_study(); s$eligibility$also_required <- s$eligibility$exclusions <- list("cirrhosis_v1")
   expect_match(study_validate(s, lib)$errors, "both required and excluded", all = FALSE)
 })
 
-test_that("T6 runs end to end: flow steps, groups, no grace sensitivity, weighting toward the truth", {
-  r <- t6_results()
+test_that("the study runs end to end: flow steps, groups, no grace sensitivity, weighting toward the truth", {
+  r <- comparator_results()
   expect_s3_class(r, "pe_results")
   expect_equal(r$table1$groups, c("Oral iron", "IV iron"))
   expect_equal(r$flow_groups$group, c("Comparison: Oral iron", "Intervention: IV iron"))
   steps <- r$flow$step
   expect_true(all(c("Alive at discharge, not to hospice", "Received one of the two strategies") %in% steps))
   expect_false(any(grepl("Also coded", steps)))
-  expect_true("Anemia" %in% r$balance$variable | any(grepl("Anemia", unlist(r$table1))))
   expect_match(r$flow$reason[steps == "Received one of the two strategies"], "neither IV iron nor oral iron during the stay")
   expect_false(any(r$feasibility$status == "hard_fail"))
   expect_equal(nrow(r$sensitivity), 2L) # no grace-period analysis at discharge
-  d <- build_analytic(pe_t6_con(), t6_study(), lib_load())$data
+  d <- build_analytic(pe_hf_con(), comparator_study(), lib_load())$data
   expect_equal(anyDuplicated(d$patient_id), 0)
   expect_false(any(d$died_in_grace %in% TRUE))
   crude <- mean(d$readmit_30d[d$treated], na.rm = TRUE) - mean(d$readmit_30d[!d$treated], na.rm = TRUE)
@@ -44,11 +41,13 @@ test_that("T6 runs end to end: flow steps, groups, no grace sensitivity, weighti
 })
 
 test_that("a second required diagnosis (also_required) adds its flow step and narrows the cohort", {
-  s <- t6_study()
-  s$eligibility$also_required <- list("iron_deficiency_v1")
-  s$eligibility$exclusions <- list("anemia_v1")
-  s$covariates <- list("age", "sex", "elix_count")
-  f <- build_analytic(pe_t6_con(), s, lib_load())$flow
+  s <- comparator_study()
+  s <- study_add_custom_codeset(s, "Iron deficiency", data.frame(code = "E611", match = "exact"))
+  s$eligibility$also_required <- list(attr(s, "new_id"))
+  s <- study_add_custom_codeset(s, "Anemia", data.frame(code = "D50", match = "prefix"))
+  s$eligibility$exclusions <- list(attr(s, "new_id"))
+  attr(s, "new_id") <- NULL
+  f <- build_analytic(pe_hf_con(), s, lib_load())$flow
   st <- f$step[grepl("Also coded with iron deficiency", f$step)]
   expect_length(st, 1)
   i <- which(f$step == st)
@@ -56,9 +55,9 @@ test_that("a second required diagnosis (also_required) adds its flow step and na
   expect_match(f$reason[i], "No iron deficiency")
 })
 
-test_that("T6 excludes in-hospital deaths and hospice discharges (Review Focus 2)", {
-  con <- pe_t6_con()
-  b <- build_analytic(con, t6_study(), lib_load())
+test_that("the study excludes in-hospital deaths and hospice discharges (Review Focus 2)", {
+  con <- pe_hf_con()
+  b <- build_analytic(con, comparator_study(), lib_load())
   enc <- DBI::dbGetQuery(con, "select encounter_id, inhospital_death, discharge_disposition from d_admissions")
   d <- merge(b$data[c("unit_id")], enc, by.x = "unit_id", by.y = "encounter_id")
   expect_gt(nrow(d), 100)
@@ -69,7 +68,13 @@ test_that("T6 excludes in-hospital deaths and hospice discharges (Review Focus 2
 test_that("the treatment window at discharge: both counts as IV once, a clinic order after discharge never counts (Review Focus 1, 3)", {
   con <- DBI::dbConnect(duckdb::duckdb(shared_home = FALSE))
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
-  for (id in c("iron_iv_v1", "iron_oral_v1")) duckdb::duckdb_register(con, .cs_table(id), .normalize_codeset(lib_codeset(id)))
+  # sets in the shipped format: a generic name matched by how it starts
+  sets <- list(
+    iv = data.frame(field = c("generic_name", "generic_name", "route"), value = c("IRON SUCROSE", "FERRIC CARBOXYMALTOSE", "INTRAVENOUS"),
+      match = c("prefix", "prefix", "exact")),
+    oral = data.frame(field = c("generic_name", "generic_name", "route"), value = c("FERROUS SULFATE", "FERROUS FUMARATE", "ORAL"),
+      match = c("prefix", "prefix", "exact")))
+  for (id in names(sets)) duckdb::duckdb_register(con, .cs_table(id), .normalize_codeset(sets[[id]]))
   DBI::dbExecute(con, "create table s_units as select * from (values
     ('A', 'p1', 'A', date '2023-01-01', date '2023-01-05'),
     ('B', 'p2', 'B', date '2023-01-01', date '2023-01-05'),
@@ -98,15 +103,15 @@ test_that("the treatment window at discharge: both counts as IV once, a clinic o
   DBI::dbExecute(con, "alter table std_medication_orders add column medication_pharmaceutical_class varchar")
   DBI::dbExecute(con, "alter table std_medication_orders add column medication_order_discontinued_date date")
   hits <- function(id) DBI::dbGetQuery(con, .med_hits(.med_match(.cs_table(id)), "s_units", TRUE, 1L))$unit_id
-  expect_setequal(hits("iron_iv_v1"), c("A", "E"))
-  expect_setequal(hits("iron_oral_v1"), c("A", "B"))
+  expect_setequal(hits("iv"), c("A", "E"))
+  expect_setequal(hits("oral"), c("A", "B"))
   # at admission (grace 1 day, inpatient only), only A's day-1 IV order counts
-  expect_setequal(DBI::dbGetQuery(con, .med_hits(.med_match(.cs_table("iron_iv_v1")), "s_units", FALSE, 1L))$unit_id, "A")
-  expect_length(DBI::dbGetQuery(con, .med_hits(.med_match(.cs_table("iron_oral_v1")), "s_units", FALSE, 1L))$unit_id, 0)
+  expect_setequal(DBI::dbGetQuery(con, .med_hits(.med_match(.cs_table("iv")), "s_units", FALSE, 1L))$unit_id, "A")
+  expect_length(DBI::dbGetQuery(con, .med_hits(.med_match(.cs_table("oral")), "s_units", FALSE, 1L))$unit_id, 0)
 })
 
-test_that("T6 words: methods, protocol and risk title name both strategies and time zero at discharge", {
-  r <- t6_results()
+test_that("the study words: methods, protocol and risk title name both strategies and time zero at discharge", {
+  r <- comparator_results()
   lib <- lib_load()
   m <- paste(r$methods, collapse = " ")
   expect_match(m, "IV iron during the hospital stay, and oral iron during the hospital stay \\(an active comparator\\)")
@@ -120,22 +125,22 @@ test_that("T6 words: methods, protocol and risk title name both strategies and t
   expect_match(out_effect_text(r, lib, TRUE)$title, "IV iron during the hospital stay vs oral iron")
 })
 
-test_that("the T5 methods wording is unchanged by M7 (no treatment, time zero at admission)", {
+test_that("the T5 methods wording is unchanged by the second treatment (no treatment, time zero at admission)", {
   m <- paste(t5_results()$methods, collapse = " ")
   expect_match(m, "We compared two strategies: systemic corticosteroids within 1 day of admission \\(time zero\\), and no systemic corticosteroids in that period")
   expect_match(m, "a sensitivity analysis excluded everyone who died within the grace period. A second sensitivity analysis repeated")
 })
 
-test_that("T6 runs on an export without labs or billing (the smaller iron-order download)", {
+test_that("the study runs on an export without labs or billing (the smaller iron-order download)", {
   d <- withr::local_tempdir(pattern = "pe nolab ")
-  keep <- list.files(pe_t6_dir(), pattern = "[.]csv$", full.names = TRUE)
+  keep <- list.files(pe_hf_dir(), pattern = "[.]csv$", full.names = TRUE)
   keep <- keep[!grepl("labs|billing", basename(keep))]
   file.copy(keep, d)
   con <- pe_build_db(d)
   expect_equal(DBI::dbGetQuery(con, "select count(*) n from std_lab")$n, 0)
-  r <- pe_run_study(con, t6_study(), lib_load())
+  r <- pe_run_study(con, comparator_study(), lib_load())
   pe_close(pe_paths(d)$db)
-  full <- t6_results()
-  expect_equal(r$flow_groups$n, full$flow_groups$n) # labs and billing play no part in T6
+  full <- comparator_results()
+  expect_equal(r$flow_groups$n, full$flow_groups$n) # labs and billing play no part in it
   expect_equal(r$effect$rd$estimate, full$effect$rd$estimate, tolerance = 1e-8)
 })

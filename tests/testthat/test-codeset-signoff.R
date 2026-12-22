@@ -24,12 +24,10 @@ test_that("sepsis adds organism-specific and postprocedural codes", {
   expect_true(all(x$match[x$code %in% c("A392", "A393", "A394", "T8144", "T8112")] == "prefix"))
 })
 
-test_that("every shipped code set is signed off except the M7, M6 and M8 drafts (Steve, 2026-12-20; M5b sets 2026-12-21)", {
+test_that("every shipped code set is signed off except the M6 drafts (Steve, 2026-12-20; M5b sets 2026-12-21)", {
   cs <- lib_codesets()
-  m7_drafts <- c("hf_v1", "iron_deficiency_v1", "anemia_v1", "iron_iv_v1", "iron_oral_v1")
   m6_drafts <- c("arrhythmia_quan2005_v1", "prior_mi_v1", "hyperlipidemia_v1", "tobacco_use_v1", "med_nonadherence_v1", "admission_type_v1")
-  m8_drafts <- "creatinine_v1"
-  expect_true(all(cs$id[cs$draft] %in% c(m7_drafts, m6_drafts, m8_drafts)))
+  expect_setequal(cs$id[cs$draft], m6_drafts)
   expect_equal(cs$version[match(signed, cs$id)], c(2L, 2L, 3L))
 })
 
@@ -42,12 +40,3 @@ test_that("choosing cirrhosis puts the reason for its code set in the methods", 
   expect_false(grepl("Shearer", out_methods(t1_study(), lib_load())))
 })
 
-test_that("M7 condition sets: anemia leaves out iron deficiency and sickle-cell trait; heart failure has I50 and I11.0", {
-  m <- function(id, codes) {
-    x <- lib_codeset(id)
-    vapply(codes, function(cd) any((x$match == "exact" & x$code == cd) | (x$match == "prefix" & startsWith(cd, x$code))), TRUE)
-  }
-  expect_equal(unname(m("anemia_v1", c("E611", "D509", "D649", "D573", "D571"))), c(FALSE, TRUE, TRUE, FALSE, TRUE))
-  expect_equal(unname(m("hf_v1", c("I5022", "I110", "I119", "I0981"))), c(TRUE, TRUE, FALSE, TRUE))
-  expect_equal(unname(m("iron_deficiency_v1", c("E611", "D509"))), c(TRUE, FALSE))
-})

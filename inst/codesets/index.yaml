@@ -196,61 +196,6 @@
     labelled "Injection" would also count. Plan M5b.
   signed_off_by: Steve
   signed_off_date: 2026-12-21
-- id: hf_v1
-  role: condition
-  title: Heart failure (ICD-10-CM I50, I09.81, I11.0, I13.0, I13.2)
-  kind: codes
-  file: hf_v1.csv
-  version: 1
-  source_citation: >-
-    ICD-10-CM FY2025. The heart failure code list of Healthy People 2030
-    objective HDS-09 (I09.81, I11.0, I13.0, I13.2, I50.x), the same codes
-    as the CMS heart failure readmission measure cohort. Plan M7 (T6).
-- id: iron_deficiency_v1
-  role: condition
-  title: Iron deficiency (ICD-10-CM E61.1, without anemia)
-  kind: codes
-  file: iron_deficiency_v1.csv
-  version: 1
-  source_citation: >-
-    ICD-10-CM FY2025 E61.1 (Iron deficiency); iron deficiency anemia is
-    D50.x and is in anemia_v1. A coded stand-in until lab-defined iron
-    deficiency (ferritin, TSAT) exists. Plan M7 (T6).
-- id: anemia_v1
-  role: condition
-  title: Anemia (ICD-10-CM D50 to D64, not sickle-cell trait)
-  kind: codes
-  file: anemia_v1.csv
-  version: 1
-  source_citation: >-
-    ICD-10-CM FY2025 chapter 3 blocks D50-D53 (nutritional anemias),
-    D55-D59 (hemolytic anemias) and D60-D64 (aplastic and other anemias).
-    D57.3 (sickle-cell trait) is left out because trait is not anemia.
-    Used as an exclusion for "iron deficiency without anemia". Plan M7 (T6).
-- id: iron_iv_v1
-  role: strategy
-  title: IV iron (intravenous iron orders)
-  kind: medication
-  file: iron_iv_v1.csv
-  version: 1
-  source_citation: >-
-    Medication orders whose generic name is an intravenous iron product
-    (iron sucrose, ferric carboxymaltose, ferumoxytol, ferric
-    derisomaltose, sodium ferric gluconate, iron dextran), given by an
-    intravenous or injection route. Names are a draft until check 25 shows
-    the Fresno export's spellings. Plan M7 (T6).
-- id: iron_oral_v1
-  role: strategy
-  title: Oral iron (iron tablets or liquid by mouth)
-  kind: medication
-  file: iron_oral_v1.csv
-  version: 1
-  source_citation: >-
-    Medication orders whose generic name is an oral iron salt (ferrous
-    sulfate, gluconate or fumarate, polysaccharide-iron complex, iron
-    bisglycinate, carbonyl iron), by mouth or feeding tube. Ferric citrate
-    is left out: it is prescribed as a phosphate binder in kidney disease,
-    not to replace iron. Names are a draft until check 25. Plan M7 (T6).
 - id: arrhythmia_quan2005_v1
   title: Cardiac arrhythmia (Quan 2005 Elixhauser list)
   kind: codes
@@ -304,12 +249,3 @@
     newborn, trauma). HCUP's NIS ELECTIVE field counts only the elective
     type as elective. A draft until check 24 shows the Fresno export's
     spellings. Plan M6.
-- id: creatinine_v1
-  title: Creatinine in serum or plasma (LOINC 2160-0)
-  kind: lab
-  file: creatinine_v1.csv
-  version: 1
-  source_citation: >-
-    LOINC 2160-0 (Creatinine [Mass/volume] in Serum or Plasma), in mg/dL.
-    Used by the KDIGO 2012 creatinine criteria for acute kidney injury.
-    Plan M8 part 2.

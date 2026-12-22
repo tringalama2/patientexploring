@@ -142,8 +142,8 @@ test_that("the treatment menus refresh only when a definition changes, not on ev
   sent <- 0L
   local_mocked_bindings(updateSelectInput = function(...) sent <<- sent + 1L, .package = "shiny")
   pe_test_server(mod_exposure_server, args = list(state = app_state_b(s)), {
-    session$setInputs(treat = "iron_iv_v1", control = "none", grace = 2, new_user = 365)
-    session$setInputs(treat = "iron_oral_v1")
+    session$setInputs(treat = "glucocorticoid_systemic_v1", control = "none", grace = 2, new_user = 365)
+    session$setInputs(treat = "")
     expect_equal(sent, 0L)
     state$study <- study_with_definition(state$study, .steroid("treat"))
     session$flushReact()

@@ -7,7 +7,7 @@
 # rounded to 5%. No outcome by group. No IDs, dates or free text. Writes
 # nothing.
 #
-# Usage (from the repo root):
+# Usage (from the repo root), or run all the M8 checks with m8_checks.R:
 #   R_ENVIRON_USER=/dev/null PE_REAL_DATA=~/Downloads/rhf Rscript tools/validate/t11_duration.R
 #
 # Questions answered:
@@ -21,9 +21,16 @@
 suppressMessages(pkgload::load_all(".", quiet = TRUE, helpers = FALSE))
 
 T11_DRUGS <- c("FUROSEMIDE", "BUMETANIDE", "TORSEMIDE")
-t11_study <- function(index = "hf_v1") {
+# Heart failure, for these checks only: a list made in the study, as an
+# investigator would, not a signed-off one. `index`: a shipped set instead.
+T11_HF <- data.frame(code = c("I50", "I110", "I130", "I132"), match = c("prefix", "exact", "exact", "exact"))
+t11_study <- function(index = NULL) {
   s <- study_new("tte")
   s$title <- "T11"
+  if (is.null(index)) {
+    s <- study_add_custom_codeset(s, "Heart failure", T11_HF)
+    index <- attr(s, "new_id")
+  }
   s$eligibility$index_codeset <- index
   s <- study_add_custom_medset(s, "IV loop diuretic", data.frame(
     field = c(rep("drug", length(T11_DRUGS)), rep("route", 3)),
@@ -86,12 +93,17 @@ t11_tables <- function(con, study = t11_study()) {
   )
 }
 
-if (sys.nframe() == 0L) {
-  real <- Sys.getenv("PE_REAL_DATA")
-  if (!nzchar(real)) stop("Set PE_REAL_DATA to the export folder first.", call. = FALSE)
-  r <- t11_tables(pe_build_db(path.expand(real)))
+t11_print <- function(con, study = t11_study()) {
+  r <- t11_tables(con, study)
+  cat("\nT11. IV loop diuretic, 3 days or less vs. 5 days or more:\n")
   for (n in names(r)) {
     cat("\n==", n, "==\n")
     print(r[[n]], row.names = FALSE, right = FALSE)
   }
+}
+
+if (sys.nframe() == 0L) {
+  real <- Sys.getenv("PE_REAL_DATA")
+  if (!nzchar(real)) stop("Set PE_REAL_DATA to the export folder first.", call. = FALSE)
+  t11_print(pe_build_db(path.expand(real)))
 }

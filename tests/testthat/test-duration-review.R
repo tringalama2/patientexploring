@@ -68,10 +68,11 @@ test_that("exported counts can't be worked out from each other", {
 })
 
 test_that("leaving a duration comparison brings back the comparison treatment on the screen", {
-  s <- t5_study(); s$strategies$control <- "iron_oral_v1"; s$time_zero$anchor <- "discharge_date"; s$outcome$variable <- NULL
+  s <- study_add_custom_medset(t5_study(), "Furosemide", data.frame(field = "drug", value = "furosemide"))
+  s$strategies$control <- attr(s, "new_id"); s$time_zero$anchor <- "discharge_date"; s$outcome$variable <- NULL
   st <- shiny::reactiveValues(study = s, study_rev = 0L, con = NULL, results = NULL, notes = character(0))
   pe_test_server(mod_exposure_server, args = list(state = st), {
-    session$setInputs(treat = "glucocorticoid_systemic_v1", control = "iron_oral_v1", grace = 1, new_user = 90, compare = "treatment")
+    session$setInputs(treat = "glucocorticoid_systemic_v1", control = "custom_1", grace = 1, new_user = 90, compare = "treatment")
     session$setInputs(compare = "duration")
     expect_equal(state$study$strategies$control, "none")
     expect_match(paste(state$notes, collapse = " "), "Time zero was changed")
@@ -79,7 +80,7 @@ test_that("leaving a duration comparison brings back the comparison treatment on
     expect_equal(state$study$strategies$control, "none")
     expect_length(state$notes, 0)
     session$setInputs(compare = "treatment")
-    expect_equal(state$study$strategies$control, "iron_oral_v1")
+    expect_equal(state$study$strategies$control, "custom_1")
   })
 })
 

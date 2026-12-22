@@ -65,21 +65,16 @@
   if (!is.null(.any_position(study))) "Another analysis counted readmissions with the diagnosis in any position, present on admission. " else "")
 
 # How lab results were read and chosen, once for all lab definitions, so a
-# reader could rebuild them; and the kidney injury definition, which is ours.
+# reader could rebuild them.
 .lab_methods_sentence <- function(study, lib) {
   ids <- .with_parts(study, .study_and_eligibility_vars(study))
   t <- vapply(ids, function(id) lib[[id]]$template %||% "", "")
-  aki <- "aki_kdigo" %in% t
-  baseline <- aki || any(t == "lab_baseline") || any(vapply(ids, function(id) identical(lib[[id]]$params$rule$type, "change"), TRUE))
+  baseline <- any(t == "lab_baseline") || any(vapply(ids, function(id) identical(lib[[id]]$params$rule$type, "change"), TRUE))
   covs <- setdiff(as.character(unlist(c(study$covariates, study$describe))), study$outcome$variable)
   covs <- .with_parts(study, covs)
   own <- any(vapply(covs, function(id) identical(lib[[id]]$template, "lab_baseline"), TRUE))
-  if (!aki && !any(startsWith(t, "lab_"))) return("")
+  if (!any(startsWith(t, "lab_"))) return("")
   paste0(
-    if (aki) sprintf(paste(" Acute kidney injury followed the creatinine part of the KDIGO 2012 definition: a rise of at least %s mg/dL within 48 hours,",
-      "or a result at least %s times one from the previous %d days or, in the first %d days of the stay, %s times the baseline;",
-      "without collection times, 48 hours was taken as 2 calendar days, and urine output was not available."),
-      PE_AKI_RISE, PE_AKI_RATIO, PE_AKI_DAYS, PE_AKI_DAYS, PE_AKI_RATIO) else "",
     " Laboratory results recorded as text or in another unit were not used, and a result reported only as below or above a limit was used only where it settled the rule.",
     if (baseline) sprintf(" The baseline was the latest result from %d days before admission through the admission day (the first one of that day).", PE_LOOKBACK_DAYS) else "",
     if (baseline && identical(study$pathway, "tte")) " A result of the admission day collected after the first treatment order was skipped." else "",

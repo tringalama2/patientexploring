@@ -76,7 +76,7 @@ out_protocol_table <- function(study, lib) {
 }
 
 # Protocol table for an active comparator and/or time zero at discharge
-# (plan M7), e.g. T6: IV iron during the stay vs oral iron, from discharge.
+# (plan M7), e.g. IV iron during the stay vs oral iron, from discharge.
 .protocol_m7 <- function(study, lib, w, idx, ov, covs, rule, nu) {
   e <- study$eligibility
   also <- as.character(unlist(e$also_required))

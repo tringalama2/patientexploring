@@ -204,12 +204,6 @@ PE_NOT_MEASURED <- "Not measured"
 # groups differ by more than this many percentage points (plan M8 task 11).
 PE_MAX_UNMEASURED <- 0.20
 PE_MAX_UNMEASURED_GAP <- 10
-# Acute kidney injury, the creatinine part of KDIGO 2012: a rise of 0.3 mg/dL
-# within 48 hours, or 1.5 times baseline within 7 days (Kidney Int Suppl
-# 2012;2:1-138; PMC4089595).
-PE_AKI_RISE <- 0.3
-PE_AKI_RATIO <- 1.5
-PE_AKI_DAYS <- 7L
 
 # Comparing durations (plan M8 part 3, design section 7).
 # A gap of up to this many days without an order doesn't end a course.

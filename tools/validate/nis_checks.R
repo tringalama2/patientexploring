@@ -103,6 +103,17 @@ nis_checks <- function(con) {
   out
 }
 
+# Needs fresno_checks.R's helpers.
+nis_print <- function(con) {
+  res <- c(list(export_files = fc_export_files(con)), nis_checks(con))
+  old <- options(width = 200)
+  on.exit(options(old))
+  for (nm in names(res)) {
+    cat("\n## ", nm, "\n", sep = "")
+    print(as.data.frame(res[[nm]]), row.names = FALSE)
+  }
+}
+
 if (sys.nframe() == 0L) {
   real <- Sys.getenv("PE_REAL_DATA")
   if (!nzchar(real)) {
@@ -119,12 +130,6 @@ if (sys.nframe() == 0L) {
   list2env(mget(c(".fc_small", ".fc_share", ".fc_q", ".fc_labels", "fc_export_files"), envir = fc), environment())
   cat("Loading (first time can take several minutes)...\n")
   con <- pe_build_db(real)
-  res <- c(list(export_files = fc_export_files(con)), nis_checks(con))
-  old <- options(width = 200)
-  for (nm in names(res)) {
-    cat("\n## ", nm, "\n", sep = "")
-    print(as.data.frame(res[[nm]]), row.names = FALSE)
-  }
-  options(old)
+  nis_print(con)
   pe_close(pe_paths(real)$db)
 }

@@ -74,3 +74,20 @@ test_that("the preview names similar drugs the set doesn't match", {
   p <- med_preview(con, data.frame(field = "drug", value = "METOPROLOL TARTRATE", match = "exact", include = TRUE))
   expect_equal(p$near, "METOPROLOL TARTRATE XR")
 })
+
+test_that("classes and drugs in the picker carry patient counts, small ones hidden, and rare drugs get one line", {
+  con <- cat_con(rbind(.o(paste0("p", 1:12), "metformin 500 mg tablet"), .o(paste0("p", 1:3), "phenformin 25 mg tablet"),
+    .o(paste0("p", 1:4), "oddity 1 mg tablet", class = "ODD CLASS"), .o(paste0("p", 9:1500), "glipizide 5 mg tablet", class = "SULFONYLUREAS")))
+  k <- med_catalog(con)
+  h <- med_search(k, "bigu")
+  expect_match(h$label, "1 listed drug", fixed = TRUE)
+  expect_match(h$label, "12 patients$")
+  expect_match(med_search(k, "antihyper")$label, "1,500 patients$") # each patient once, however many classes
+  expect_match(med_search(k, "glip")$label, "1,492 patients$")
+  expect_match(med_search(k, "odd class")$label, "<11 patients$")
+  b <- med_browse(k, "ANTIHYPERGLYCEMICS")
+  expect_equal(b$value[1:3], c("ANTIHYPERGLYCEMICS", "BIGUANIDES", "METFORMIN"))
+  expect_match(b$label[3], "Drug: metformin, 12 patients", fixed = TRUE)
+  expect_true(attr(b, "rare"))
+  expect_no_match(paste(b$label, collapse = " "), "phenformin|oddity")
+})

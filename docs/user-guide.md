@@ -217,7 +217,7 @@ Based on Chen et al., *Thyroid* 2024;34(4):419-28 ([doi](https://doi.org/10.1089
 
 ### Example 7: Steroids in community-acquired pneumonia (treatment decision, STEP trial)
 
-Emulates the STEP trial (Blum et al., *Lancet* 2015;385:1511-8, [doi](https://doi.org/10.1016/S0140-6736(14)62447-8)): in adults admitted with CAP, does starting systemic steroids within a day of admission change death at 30 days? This is the app's own test study, and its code sets are DRAFT until signed off.
+Emulates the STEP trial (Blum et al., *Lancet* 2015;385:1511-8, [doi](https://doi.org/10.1016/S0140-6736(14)62447-8)): in adults admitted with CAP, does starting systemic steroids within a day of admission change death at 30 days? This is the app's own test study; its code sets are signed off.
 
 - **Download:** everyone with pneumonia or influenza codes (J09 to J18, A48.1), including COVID-19 (U07.1) and the non-community pneumonias, so the app can recognise and leave them out.
 - **Screen 1:** treatment decision.
@@ -261,6 +261,7 @@ To pick the drugs, the **medication picker** browses what is actually in your do
 
 - Ticking a class includes every drug in it; then untick what doesn't belong ("glucocorticoids, except hydrocortisone"). A drug you leave out stays out, even when its class is ticked.
 - Pick routes separately. Creams, eye drops and inhalers start unticked. Fresno orders may label IV drugs "injection" as well as "intravenous", so keep both for the IV form.
+- Each class and drug shows how many patients have an order for it.
 - Drugs ordered for fewer than 11 patients aren't listed by name. Type how the name starts to reach one.
 - **Read the list of matched drugs before you run.** Treatments come from orders, not doses given, and strength isn't considered.
 
@@ -268,7 +269,7 @@ To pick the drugs, the **medication picker** browses what is actually in your do
 
 The app has no ready-made lab outcomes, not even kidney injury. You define the rule yourself, and the methods paragraph states it word for word.
 
-- **Pick the lab.** Labs are matched by LOINC code. A result with no code is found only if you also pick that lab by name.
+- **Pick the lab.** The list starts with the labs most patients have, with each lab's units and number of patients. Search by name or LOINC code, or narrow by group if your download has groups. Labs are matched by LOINC code. A result with no code is found only if you also pick that lab by name.
 - **Confirm one unit.** Results in another unit aren't converted; they're left out and counted.
 - **Baseline** is the latest result from the year before through the admission day. On the admission day the first result counts, and never one drawn after treatment was ordered.
 - **Rule: a cut-off** ("ferritin below 100") **or a change from baseline**, as an amount, a percent or a ratio. A change needs a baseline; without one, the outcome is unknown.

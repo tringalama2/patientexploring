@@ -139,3 +139,23 @@ test_that("a change elsewhere in the study leaves a half-built definition alone 
     expect_equal(lengths(regmatches(output$parts_ui$html, gregexpr("checked=\"checked\"", output$parts_ui$html))), 2L)
   })
 })
+
+test_that("every definition is asked for as what, when and rule, and labs can be browsed without typing", {
+  for (role in c("treat", "covariate", "outcome", "eligibility")) {
+    h <- as.character(mod_builder_ui("b", role))
+    at <- vapply(c("1. What", "2. When", "3. Rule", "Name"), function(x) regexpr(x, h, fixed = TRUE)[[1]], 1)
+    expect_true(all(at > 0) && !is.unsorted(at), label = role)
+  }
+  con <- lab_app_con()
+  pe_test_server(mod_builder_server, args = list(state = lab_app_state(t1_study(), con), role = "outcome"), {
+    session$setInputs(what = "lab", lq = "")
+    session$elapse(400)
+    expect_match(output$lhits$html, "Transferrin saturation (LOINC 2502-3), %: 25 patients", fixed = TRUE)
+    expect_null(output$rule_ui)
+    session$setInputs(what = "combine")
+    expect_match(output$when_ui$html, "keeps the time")
+    expect_match(output$rule_ui$html, "A patient has it with")
+    session$setInputs(what = "dx")
+    expect_match(output$rule_ui$html, "Any code in your list")
+  })
+})

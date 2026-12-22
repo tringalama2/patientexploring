@@ -39,26 +39,34 @@ PE_DRUG_FORM_WORDS <- paste(c("TABLETS?", "TABS?", "CAPSULES?", "CAPS?", "ORAL",
 #' one "rare drugs" row per class, and the investigator can still type a name.
 #' @param con a connection from [pe_build_db()]
 #' @return a tibble: `therapeutic_class`, `pharm_class`, `pharm_subclass`,
-#'   `drug` (NA for the rare-drugs row), `patients`
+#'   `drug` (NA for the rare-drugs row), `patients`, and `n_therapeutic_class`,
+#'   `n_pharm_class`, `n_pharm_subclass`, `n_drug`: the patients of the whole
+#'   class or drug, wherever else it is filed
 #' @keywords internal
 med_catalog <- function(con) {
   if (!DBI::dbExistsTable(con, "std_medication_orders")) return(.empty_catalog())
   cls <- function(col) sprintf("coalesce(nullif(upper(trim(m.%s)), ''), '%s')", col, PE_NO_CLASS)
   r <- DBI::dbGetQuery(con, sprintf(paste0(
-    "with o as (\n  select m.patient_id, %s as therapeutic_class, %s as pharm_class, %s as pharm_subclass, %s as drug\n",
+    "with o as (\n  select m.patient_id, %2$s as therapeutic_class, %3$s as pharm_class, %4$s as pharm_subclass, %5$s as drug\n",
     "  from std_medication_orders m\n",
     "  where coalesce(nullif(trim(m.medication_generic_name), ''), m.medication_name) is not null\n),\n",
-    "n as (select drug, count(distinct patient_id) as pts from o group by 1)\n",
-    "select therapeutic_class, pharm_class, pharm_subclass, case when n.pts >= %d then o.drug end as drug,\n",
-    "       count(distinct o.patient_id)::double as patients\n",
-    "from o join n using (drug) group by all order by all"),
-    cls("medication_therapeutic_class"), cls("medication_pharmaceutical_class"), cls("medication_pharmaceutical_subclass"),
-    .drug_expr("m"), PE_SMALL_CELL_MAX + 1L))
+    "n as (select drug, count(distinct patient_id) as pts from o group by 1),\n",
+    "t as (select therapeutic_class, count(distinct patient_id)::double as n_therapeutic_class from o group by 1),\n",
+    "p as (select pharm_class, count(distinct patient_id)::double as n_pharm_class from o group by 1),\n",
+    "s as (select pharm_subclass, count(distinct patient_id)::double as n_pharm_subclass from o group by 1)\n",
+    "select therapeutic_class, pharm_class, pharm_subclass, case when n.pts >= %1$d then o.drug end as drug,\n",
+    "       count(distinct o.patient_id)::double as patients, n_therapeutic_class, n_pharm_class, n_pharm_subclass,\n",
+    "       case when n.pts >= %1$d then n.pts::double end as n_drug\n",
+    "from o join n using (drug) join t using (therapeutic_class) join p using (pharm_class) join s using (pharm_subclass)\n",
+    "group by all order by all"),
+    PE_SMALL_CELL_MAX + 1L, cls("medication_therapeutic_class"), cls("medication_pharmaceutical_class"), cls("medication_pharmaceutical_subclass"),
+    .drug_expr("m")))
   tibble::as_tibble(r)
 }
 .empty_catalog <- function() {
   tibble::tibble(therapeutic_class = character(0), pharm_class = character(0), pharm_subclass = character(0),
-    drug = character(0), patients = numeric(0))
+    drug = character(0), patients = numeric(0), n_therapeutic_class = numeric(0), n_pharm_class = numeric(0),
+    n_pharm_subclass = numeric(0), n_drug = numeric(0))
 }
 
 #' Routes in the loaded database, most common first
@@ -70,27 +78,50 @@ med_routes <- function(con) {
     "group by 1 order by count(distinct patient_id) desc, 1"), PE_NO_ROUTE))$route
 }
 
+# How a class or drug reads in the picker, with its patients.
+.med_label <- function(cat, field, value) {
+  x <- cat[cat[[field]] %in% value, ]
+  n <- x[[paste0("n_", field)]][1]
+  pts <- sprintf("%s patients", if (n <= PE_SMALL_CELL_MAX) sprintf("<%d", PE_SMALL_CELL_MAX + 1L) else trimws(format(n, big.mark = ",")))
+  if (field == "drug") return(sprintf("Drug: %s, %s", tolower(value), pts))
+  k <- length(unique(stats::na.omit(x$drug)))
+  sprintf("%s: %s (%d listed drug%s), %s", c(therapeutic_class = "Therapeutic class", pharm_class = "Class", pharm_subclass = "Subclass")[[field]],
+    tolower(value), k, if (k == 1L) "" else "s", pts)
+}
+.med_rows <- function(cat, field, value) {
+  data.frame(field = rep(field, length(value)), value = value, label = vapply(value, function(v) .med_label(cat, field, v), "", USE.NAMES = FALSE))
+}
+
 #' Search the medication catalog
 #' @param cat from [med_catalog()]
 #' @param q words the class or drug must contain
 #' @param max the most rows to return
-#' @return a data.frame: `field`, `value`, `label`, `patients`; classes first
+#' @return a data.frame: `field`, `value`, `label`; classes first
 #' @keywords internal
 med_search <- function(cat, q, max = 60L) {
   words <- strsplit(toupper(trimws(q %||% "")), "\\s+")[[1]]
   words <- words[nzchar(words)]
-  out <- data.frame(field = character(0), value = character(0), label = character(0))
+  out <- .med_rows(cat, "drug", character(0))
   if (!length(words) || !nrow(cat)) return(out)
   for (f in c("therapeutic_class", "pharm_class", "pharm_subclass", "drug")) {
     v <- sort(unique(cat[[f]][!is.na(cat[[f]])]))
     v <- v[Reduce(`&`, lapply(words, function(w) grepl(w, v, fixed = TRUE)), rep(TRUE, length(v)))]
-    if (!length(v)) next
-    named <- function(x) length(unique(stats::na.omit(cat$drug[cat[[f]] == x])))
-    lab <- switch(f, therapeutic_class = "Therapeutic class", pharm_class = "Class", pharm_subclass = "Subclass", drug = "Drug")
-    out <- rbind(out, data.frame(field = f, value = v, label = if (f == "drug") sprintf("Drug: %s", tolower(v)) else
-      sprintf("%s: %s (%d listed drug%s)", lab, tolower(v), vapply(v, named, 1L), ifelse(vapply(v, named, 1L) == 1L, "", "s"))))
+    out <- rbind(out, .med_rows(cat, f, utils::head(v, max - nrow(out))))
   }
-  utils::head(out, max)
+  out
+}
+
+# One therapeutic class opened up: its classes, each with its drugs. The
+# attribute `rare` says that some of its drugs are too rare to name.
+med_browse <- function(cat, class) {
+  x <- cat[cat$therapeutic_class == class, ]
+  out <- .med_rows(cat, "therapeutic_class", class)
+  for (cl in sort(unique(x$pharm_class))) {
+    out <- rbind(out, .med_rows(cat, "pharm_class", cl), .med_rows(cat, "drug", sort(unique(stats::na.omit(x$drug[x$pharm_class == cl])))))
+  }
+  out <- out[!duplicated(out[c("field", "value")]), ]
+  attr(out, "rare") <- anyNA(x$drug)
+  out
 }
 
 #' What a custom medication set matches in the loaded database

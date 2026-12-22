@@ -339,10 +339,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   var_sql <- function(id, units = "s_units", prefix = "s_var_") {
     var <- lib[[id]]
     p <- var$params
-    lab <- startsWith(var$template, "lab_") || identical(var$template, "aki_kdigo")
-    # A kidney injury counts from the day after admission; in a treatment
-    # question, from the day after the grace period, like every lab outcome.
-    if (identical(var$template, "aki_kdigo")) p$from_day <- if (tte) as.integer(strat$grace_days) + 1L else 1L
+    lab <- startsWith(var$template, "lab_")
     combine <- identical(var$template, "combine")
     .fill(.pe_sql(var$template, "var"), utils::modifyList(med_slots(var), c(if (lab) .lab_slots(study, p, units), list(
       units = units, lookback = PE_LOOKBACK_DAYS, age_cap = PE_AGE_CAP,
@@ -357,8 +354,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       combine_expr = if (combine) paste(sprintf("p_%s.value", p$parts), collapse = sprintf(" %s ", p$op)) else "",
       combine_early = if (combine) paste(ifelse(vapply(p$parts, function(q) isTRUE(lib[[q]]$marks_early), TRUE), sprintf("p_%s.early", p$parts), "false"),
         collapse = sprintf(" %s ", p$op)) else "",
-      combine_joins = if (combine) paste(sprintf("left join %1$s%2$s p_%2$s using (unit_id)", prefix, p$parts), collapse = "\n") else "",
-      aki_rise = .num_sql(PE_AKI_RISE), aki_ratio = .num_sql(PE_AKI_RATIO), aki_days = PE_AKI_DAYS
+      combine_joins = if (combine) paste(sprintf("left join %1$s%2$s p_%2$s using (unit_id)", prefix, p$parts), collapse = "\n") else ""
     ))))
   }
 

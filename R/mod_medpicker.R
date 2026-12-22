@@ -50,16 +50,7 @@
     k <- catalog()
     if (nzchar(trimws(mq() %||% ""))) return(med_search(k, mq()))
     b <- input$mbrowse %||% ""
-    if (!nzchar(b)) return(med_search(k, ""))
-    x <- k[k$therapeutic_class == b, ]
-    out <- med_search(x, b, max = 1L)
-    cls <- sort(unique(x$pharm_class))
-    rbind(out, do.call(rbind, lapply(cls, function(cl) {
-      y <- x[x$pharm_class == cl, ]
-      d <- sort(unique(stats::na.omit(y$drug)))
-      rbind(data.frame(field = "pharm_class", value = cl, label = sprintf("Class: %s", tolower(cl))),
-        if (length(d)) data.frame(field = "drug", value = d, label = sprintf("Drug: %s", tolower(d))))
-    }))) |> (\(z) z[!duplicated(z[c("field", "value")]), ])()
+    if (nzchar(b)) med_browse(k, b) else med_search(k, "")
   })
   output$mbrowse_ui <- shiny::renderUI({
     k <- catalog()
@@ -72,8 +63,10 @@
   output$mhits <- shiny::renderUI({
     h <- hits()
     if (!nrow(h)) return(if (nzchar(trimws(mq() %||% ""))) shiny::p(class = "text-muted small", help_text("medpicker.no_match")))
-    shiny::div(style = "max-height: 320px; overflow-y: auto;",
-      shiny::checkboxGroupInput(session$ns("mtick"), NULL, choiceNames = h$label, choiceValues = key(h), width = "100%"))
+    shiny::tagList(
+      shiny::div(style = "max-height: 320px; overflow-y: auto;",
+        shiny::checkboxGroupInput(session$ns("mtick"), NULL, choiceNames = h$label, choiceValues = key(h), width = "100%")),
+      if (isTRUE(attr(h, "rare"))) shiny::p(class = "text-muted small", help_text("medpicker.rare")))
   })
   add <- function(new) {
     cur <- picked()

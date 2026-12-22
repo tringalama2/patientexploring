@@ -73,19 +73,20 @@ pe_t5_dir <- function() {
 }
 pe_t5_con <- function() pe_build_db(pe_t5_dir())
 
-# A heart failure export for T6 (plan M7): IV vs oral iron.
-pe_t6_dir <- function() {
-  if (is.null(.synth_cache$t6)) {
-    d <- file.path(tempdir(), "pe data t6")
+# A heart failure export with IV and oral iron orders, for the comparison of
+# two treatments (comparator_study()).
+pe_hf_dir <- function() {
+  if (is.null(.synth_cache$hf)) {
+    d <- file.path(tempdir(), "pe data hf")
     unlink(d, recursive = TRUE)
     dir.create(d)
     synth_generate(d, n_patients = 40000, seed = 11, profile = "light",
       overrides = list(hf_rate = 0.5, cap_rate = 0, pe_rate = 0, sepsis_rate = 0, as_rate = 0))
-    .synth_cache$t6 <- d
+    .synth_cache$hf <- d
   }
-  .synth_cache$t6
+  .synth_cache$hf
 }
-pe_t6_con <- function() pe_build_db(pe_t6_dir())
+pe_hf_con <- function() pe_build_db(pe_hf_dir())
 
 # NIS-style studies (plan M6): hypothyroidism (T7) and hypertrophic
 # cardiomyopathy (T8) admissions.

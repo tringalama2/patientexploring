@@ -7,7 +7,7 @@ FERR <- data.frame(field = c("loinc", "unit"), value = c("2276-4", "ng/mL"), lab
 lr <- function(pid, day, value, time = "08:00", loinc = "2276-4", unit = "ng/mL", name = "Ferritin") data.frame(
   patient_id = pid, lab_collection_date = as.Date("2022-01-10") + day, lab_collection_time = time,
   lab_common_name = name, lab_name = name, lab_unit = unit, lab_value = as.character(value), loinc_code = loinc, stringsAsFactors = FALSE)
-put_labs <- function(con, ...) DBI::dbWriteTable(con, "std_lab", rbind(lr("NOBODY", 0, 1), ...), overwrite = TRUE)
+put_labs <- function(con, ...) DBI::dbWriteTable(con, "std_lab", rbind_fill(list(lr("NOBODY", 0, 1), ...)), overwrite = TRUE)
 # n patients P1..Pn admitted 2022-01-10 and discharged 2022-01-20
 lab_con <- function(n = 3, env = parent.frame(), extra = list()) {
   con <- mem_con(env)
@@ -132,10 +132,29 @@ test_that("the catalog groups a code's names, keeps labs without a code, and hid
   expect_equal(cat$label[1], "Ferritin")
   expect_equal(nrow(lab_search(cat, "ferr")), 2L)
   expect_equal(nrow(lab_search(cat, "2276")), 1L)
-  expect_equal(nrow(lab_search(cat, " ")), 0L)
+  # nothing typed: the labs most patients have, so there is something to browse
+  expect_equal(lab_search(cat, " ")$value, c("2276-4", "FERRITIN FRESNO"))
+  expect_equal(attr(cat, "rare"), 1L)
   put_labs(con, many(12), many(12, unit = "ug/L"), many(12)[1:2, ] |> transform(lab_value = "text"))
   p <- lab_preview(con, FERR)
   expect_equal(c(p$patients, p$other_unit, p$text), c(12 + 1, 12, 2))
+})
+
+test_that("the lab picker browses by group and shows each lab's units and patients", {
+  con <- mem_con()
+  many <- function(k, ..., group = NA_character_) transform(do.call(rbind, lapply(k, function(i) lr(paste0("P", i), 0, 5, ...))),
+    loinc_level_1 = "Laboratory", loinc_level_2 = group, loinc_level_3 = NA_character_)
+  put_labs(con, many(1:1200, group = "Chemistry"), many(1190:1215, unit = "ug/L", group = "Chemistry"), many(1:20, loinc = "718-7", name = "Hemoglobin", unit = "g/dL", group = "Hematology"),
+    many(1:15, loinc = NA, name = "Send-out ferritin", unit = NA), many(1:4, loinc = "1-1", name = "Rare lab", group = "Oddities"))
+  k <- lab_catalog(con)
+  expect_equal(lab_groups(k), c("CHEMISTRY", "HEMATOLOGY", toupper(PE_NO_LAB_GROUP))) # level 1 is the same for all, so level 2 is used
+  one <- lab_lines(lab_search(k, "ferr"))
+  expect_equal(one$text, c("Ferritin (LOINC 2276-4), ng/mL or ug/L: 1,216 patients", "Send-out ferritin (no LOINC code), no unit recorded: 15 patients"))
+  expect_equal(lab_lines(lab_search(k, "", group = "HEMATOLOGY"))$value, "718-7")
+  expect_equal(nrow(lab_search(k, "ferr", group = "HEMATOLOGY")), 0L)
+  # an export with no groups has nothing to browse by
+  put_labs(con, many(1:12))
+  expect_length(lab_groups(lab_catalog(con)), 0L)
 })
 
 test_that("definitions are refused in words when the rule makes no sense", {
@@ -297,62 +316,24 @@ test_that("a lab outcome gets a second analysis with the gaps counted as no", {
   expect_equal(r$definitions$drugs[1], "Ferritin")
 })
 
-# ---- Kidney injury ---------------------------------------------------------
-test_that("kidney injury follows the KDIGO creatinine rules", {
-  con <- lab_con(11)
-  put_labs(con,
-    cr("P1", 0, 1.0), cr("P1", 2, 1.3),                       # 0.3 in exactly 48 h
-    cr("P2", 0, 1.0), cr("P2", 2, 1.3, "08:01"),              # a minute too late, 1.3 times
-    cr("P3", 0, 1.0), cr("P3", 7, 1.5), cr("P3", 4, 1.25),    # 1.5 times on day 7
-    cr("P4", 0, 0.4), cr("P4", 3, 0.5), cr("P4", 5, 0.55), cr("P4", 8, 0.6), # 1.5 times, after day 7
-    cr("P5", 0, 1.0),                                         # nothing after admission
-    cr("P6", 1, 1.0), cr("P6", 2, 1.1),                       # no baseline
-    cr("P7", 1, 1.0), cr("P7", 2, 1.4),                       # no baseline, but a rise
-    cr("P8", -200, 1.0), cr("P8", 1, 1.6),                    # an outpatient baseline
-    cr("P9", 0, 1.0, NA), cr("P9", 2, 1.3, NA),               # no times: 2 calendar days
-    cr("P10", 0, 2.0), cr("P10", 1, 1.5))                     # falling
-  s <- t1_study("aki_kdigo"); s$covariates <- list("age")
-  expect_true(study_validate(s, lib_load())$ok)
-  expect_equal(unname(lval(con, s, "aki_kdigo")[paste0("P", 1:11)]),
-    c(TRUE, FALSE, TRUE, FALSE, NA, NA, TRUE, TRUE, TRUE, FALSE, NA))
-})
-
-test_that("in a treatment question kidney injury counts from after the grace period", {
-  sql <- compile_study({ s <- t5_study(); s$outcome$variable <- "aki_kdigo"; s$strategies$grace_days <- 2L; s })
-  expect_match(sql[["var_aki_kdigo"]], "(where day >= 3)", fixed = TRUE)
-})
-
-test_that("the 1.5 times rule looks back 7 days from any result, and an untimed rise is unknown (review, finding 1)", {
-  con <- lab_con(4)
-  put_labs(con,
-    cr("P1", 0, 1.0), cr("P1", 5, 1.0), cr("P1", 9, 4.0),     # a late injury, 4 days after a normal result
-    cr("P2", 0, 1.0), cr("P2", 9, 4.0),                       # nothing in between: when it rose isn't known
-    cr("P3", 0, 1.0), cr("P3", 9, 1.2),                       # no rise at all
-    cr("P4", 0, 1.0), cr("P4", 3, 1.2), cr("P4", 6, 1.4), cr("P4", 9, 1.6)) # a slow rise
-  s <- t1_study("aki_kdigo"); s$covariates <- list("age")
-  expect_equal(unname(lval(con, s, "aki_kdigo")[paste0("P", 1:4)]), c(TRUE, NA, FALSE, FALSE))
-})
-
-test_that("an injury or change already there before counting starts leaves the study, with its own flow step (review, finding 2)", {
+# ---- Review findings
+test_that("a change already there before counting starts leaves the study, with its own flow step (review, finding 2)", {
   con <- lab_con(4)
   put_labs(con, cr("P1", 0, 1.0), cr("P1", 1, 2.0), cr("P1", 3, 2.0),   # before the treatment window closed
     cr("P2", 0, 1.0), cr("P2", 3, 2.0), cr("P3", 0, 1.0), cr("P3", 3, 1.0), cr("P4", 0, 1.0))
   put_orders(con, transform(rx("P1", "2022-01-12", mode = "Inpatient", enc = "E1"), medication_order_start_time = "10:00"))
-  s <- tte_lab_study()
-  s$outcome$variable <- "aki_kdigo"
+  crea <- data.frame(field = c("loinc", "unit"), value = c("2160-0", "mg/dL"), label = c("Creatinine", ""))
+  s <- lab_study(chg("rise", "ratio", 1.5), "within", from_day = 3, days = 7, rows = crea, s = tte_lab_study())
   b <- build_analytic(con, s)
   o <- match(paste0("P", 1:4), b$data$patient_id)
-  expect_equal(b$data$aki_kdigo[o], c(NA, TRUE, FALSE, NA))
+  expect_equal(b$data[[s$outcome$variable]][o], c(NA, TRUE, FALSE, NA))
   expect_equal(b$data$started_early[o], c(TRUE, FALSE, FALSE, FALSE))
   expect_match(tail(.flow_with_early(b, s, lib_for_study(s))$reason, 1), "already met the outcome definition")
   expect_match(b$checks$message[b$checks$check == "early_starts"], "already met the outcome definition")
   # the second analysis fills only the gaps, not the early ones
-  expect_equal(.gaps_as_no(b, s, lib_for_study(s))$data$aki_kdigo[o], c(NA, TRUE, FALSE, FALSE))
-  # a change built by the investigator, alone and inside a combination
-  crea <- data.frame(field = c("loinc", "unit"), value = c("2160-0", "mg/dL"), label = c("Creatinine", ""))
-  s2 <- lab_study(chg("rise", "ratio", 1.5), "within", from_day = 3, days = 7, rows = crea, s = tte_lab_study())
-  expect_equal(build_analytic(con, s2)$data$started_early[o], c(TRUE, FALSE, FALSE, FALSE))
-  s3 <- study_with_definition(s2, list(role = "outcome", title = "High", what = "lab", when = "within", from_day = 3L, days = 7L, rows = crea,
+  expect_equal(.gaps_as_no(b, s, lib_for_study(s))$data[[s$outcome$variable]][o], c(NA, TRUE, FALSE, FALSE))
+  # inside a combination too
+  s3 <- study_with_definition(s, list(role = "outcome", title = "High", what = "lab", when = "within", from_day = 3L, days = 7L, rows = crea,
     rule = cut_rule("above", 1.8, stat = "highest")))
   s3 <- study_with_definition(s3, list(role = "outcome", title = "Either", what = "combine", when = "any", parts = c("custom_var_1", "custom_var_2")))
   b3 <- build_analytic(con, s3)
@@ -383,7 +364,6 @@ test_that("the methods say how lab results were chosen and what was left out (re
   r <- pe_run_study(con, o)
   expect_false(PE_SENS_GAPS %in% r$sensitivity$rule)
   expect_no_match(r$methods, "second analysis counted")
-  expect_match(out_methods({ a <- t1_study("aki_kdigo"); a }, lib_load()), "previous 7 days")
 })
 
 test_that("checks on the exposure see inside a combined definition (review, finding 7)", {

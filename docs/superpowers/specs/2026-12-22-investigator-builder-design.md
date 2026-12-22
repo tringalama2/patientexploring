@@ -48,7 +48,7 @@ Check 27 (`tools/validate/builder_checks.R`) measures the unknowns on real data:
 ## 4. Approaches considered
 
 1. **Keep adding to the shipped library.** Every definition is reviewed, but each new question waits for us. This is the problem Steve raised.
-2. **One builder, where every definition is "what, when, rule" (recommended, for Steve to confirm).** One set of screens and one timing check cover all roles. It extends the custom variables already designed in the M6 plan. It can't express every possible definition.
+2. **One builder, where every definition is "what, when, rule" (chosen by Steve, 2026-12-22).** One set of screens and one timing check cover all roles. It extends the custom variables already designed in the M6 plan. It can't express every possible definition.
 3. **A free query builder** with nested conditions on any field. It is the most flexible, but it is hard to use without coding experience, and timing mistakes would be easy to make and hard to detect.
 
 Approach 2 gives up some flexibility so that the app can check every definition for timing errors.
@@ -74,6 +74,8 @@ The same panel opens from eligibility, treatment, outcome and covariate screens,
  admission through the admission day was below 100 ng/mL."
                                                     [Save variable]
 ```
+
+The lab list opens with the labs most patients have, and narrows by LOINC group (when the download has groups) or by typing a name or code. Each line shows the lab's units and patients. Labs with fewer than 11 patients in any one unit are counted but not listed.
 
 (The numbers are made up.) The sentence at the bottom is the one that goes in the methods text.
 
@@ -192,6 +194,7 @@ Opening a study on a different download re-runs the definitions there. If a drug
 
 - **M6:** this design **absorbs M6 Tasks 2 and 3** (custom variables and the ICD-10 picker on screens 4 to 6). Their rules carry over unchanged, and they become the diagnosis part of this builder. Building them separately would mean writing the same screens twice. **The rest of M6 stays as planned** and follows Part 1: PICO screens, non-elective filter, NIS groupings, new code sets, reporting extras and the two test studies.
 - **M7:** Part 1 starts after PR 27 merges, since both change the treatment code. M7's active comparator, discharge time zero and drug-name matching are reused.
+- **What reaches main first (Steve, 2026-12-22):** M8 ships without the iron study. It carries M7's engine (active comparator, time zero at discharge, split exports, drug-name matching, the washout's stop date). The iron study itself (T6), its code sets and its real-data checks stay in PR 27.
 - **M7's "Later" list:** lab-defined eligibility and heart failure readmission are covered here.
 - **Test names:** M7 uses T6, so M6's tests become T7 and T8. This phase adds T9 to T11.
 
@@ -203,11 +206,11 @@ Opening a study on a different download re-runs the definitions there. If a drug
 
 | Test | Study | What it proves |
 |---|---|---|
-| T9 | IV vs. oral iron, both **built** in the app; iron deficiency by **ferritin and TSAT** | A built study gives the same groups as the signed-off iron sets (T6), and lab eligibility works |
-| T10 | Outcomes creatinine 1.5 times baseline, and heart failure readmission within 30 days | Change from baseline and cause-specific readmission |
+| T9 | Systemic steroids **built** in the app from a class and routes, vs. the signed-off set | A built treatment gives the same groups as a reviewed one |
+| T10 | Iron deficiency by **ferritin and TSAT**; outcomes creatinine 1.5 times baseline, and heart failure readmission within 30 days | Lab eligibility, combining, change from baseline and cause-specific readmission |
 | T11 | IV loop diuretic for 3 days or less vs. 5 days or more, death by day 30 | Duration, and how often the fallback is needed |
 
-For T9, about half of the admissions with a year of labs before them had a ferritin in that year or during the stay, so expect many patients to be "not measured".
+For T10, about half of the admissions with a year of labs before them had a ferritin in that year or during the stay, so expect many patients to be "not measured".
 
 About 300 patients is enough to check that definitions pick the right patients. It is probably too few to run every study, because the app requires 50 patients per group and 10 events. So each test has two parts:
 
@@ -216,7 +219,7 @@ About 300 patients is enough to check that definitions pick the right patients. 
 
 These are software tests, not studies. T11 is confounded by how sick the patient is, and its result should not be interpreted. The diuretic is used because it should be common in this download and is given in hospital.
 
-**Ready to use on real data when:** T9's groups match T6's apart from differences we can explain, no definition drops patients without a count on screen, and Steve can build T9 without help.
+**Ready to use on real data when:** T9's two versions give the same groups apart from differences we can explain, no definition drops patients without a count on screen, and Steve can build T9 without help.
 
 ## 11. Calls Claude made that Steve can override
 
@@ -228,7 +231,7 @@ These are software tests, not studies. T11 is confounded by how sick the patient
 6. A course survives a 1-day gap.
 7. Duration groups can't overlap, but can leave a gap (such as 5 days vs. 7 or more). A patient who falls between them is censored from both.
 8. Drugs ordered for fewer than 11 patients are not listed by name.
-9. AKI ships as a DRAFT ready-made outcome using the creatinine part of the [KDIGO definition](https://pmc.ncbi.nlm.nih.gov/articles/PMC4089595): a rise of 0.3 mg/dL within 48 hours, or 1.5 times baseline within 7 days. The builder can make the second half but not the 48-hour half. Steve signs it off before it loses the DRAFT label.
+9. **Changed by Steve, 2026-12-22:** no ready-made kidney injury outcome or creatinine set ships. Investigators define lab outcomes themselves, for example a creatinine at least 1.5 times baseline within 7 days, or up by 0.3 mg/dL, or either (combined). The builder compares with the baseline only, so a rise between any two results 48 hours apart, as in the [KDIGO definition](https://pmc.ncbi.nlm.nih.gov/articles/PMC4089595), can't be built yet.
 10. History that a limited download doesn't cover counts as "not known", never as "no" (section 6, rule 9).
 
 11. Inpatient orders end at the earlier of their two stop dates and never after discharge. A duration study runs only if at least 80% of its patients have a known last day of treatment in hospital. Antibiotics as a whole just missed the earlier bar (section 7).
@@ -240,11 +243,11 @@ Added while building Part 2 (labs, readmission, combining):
 
 15. A lab is matched by its LOINC code. Results with no code are matched only when the investigator picks that lab by name, so a code and a name can sit in one definition.
 16. Baseline is the latest result from 365 days before through the admission day: the first of that day, or the last of an earlier day. In a treatment-decision study a day-0 result collected after the first treatment order is skipped; one with no collection time is kept.
-17. A lab cut-off outcome can be met by a patient already past the cut-off at admission. The screen says so and suggests a change from baseline, or leaving those patients out on screen 2. A change (or AKI) already there between admission and the day counting starts is not a new event: those patients leave the analysis at their own flow step, with a warning.
+17. A lab cut-off outcome can be met by a patient already past the cut-off at admission. The screen says so and suggests a change from baseline, or leaving those patients out on screen 2. A change already there between admission and the day counting starts is not a new event: those patients leave the analysis at their own flow step, with a warning.
 18. The analysis that counts unmeasured outcomes as "no event" also covers results that don't settle the rule and changes with no baseline.
 19. "Any of" and "all of" work by three-valued logic and can be nested. Outcomes counted from admission and from discharge can't be mixed, and newly started medications can't be combined, because patients already on the drug leave the study.
 20. On screen 2, an admission where a definition can't be worked out is left out whether the definition is required or excluded, at its own flow step.
-21. AKI counts from the day after admission, or after the grace period. A result counts when it is 0.3 mg/dL above one from the previous 48 hours, 1.5 times one from the previous 7 days, or, to day 7 of the stay, 1.5 times the baseline. A result 1.5 times the baseline with nothing measured in the 7 days before it is unknown. Creatinine is LOINC 2160-0 in mg/dL only.
+21. (Removed with the ready-made kidney injury outcome; see 9.)
 
 Added while building Part 3 (duration):
 

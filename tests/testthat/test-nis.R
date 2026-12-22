@@ -214,28 +214,28 @@ test_that("the difference in mean length of stay is opt-in and matches a direct 
 
 test_that("p for trend is opt-in, only by admission year and only on yes/no rows", {
   d <- tibble::tibble(unit_id = as.character(1:400), patient_id = as.character(1:400), t0 = as.Date("2021-01-01"),
-    admission_year = rep(2021:2024, each = 100), anemia = rep(c(20, 30, 46, 50), each = 100) > rep(1:100, 4),
+    admission_year = rep(2021:2024, each = 100), cirrhosis = rep(c(20, 30, 46, 50), each = 100) > rep(1:100, 4),
     sex = rep(c("Female", "Male"), 200), inhospital_death = rep(c(TRUE, rep(FALSE, 9)), 40))
   s <- t1_study()
-  s$covariates <- list("sex", "anemia")
+  s$covariates <- list("sex", "cirrhosis")
   lib <- lib_load()
   expect_false("p for trend" %in% names(out_table1(an_table1(d, s, lib))))
   s$report$trend <- TRUE
   t1 <- an_table1(d, s, lib)
   want <- stats::prop.trend.test(c(19, 29, 45, 49), rep(100, 4), 2021:2024)$p.value
-  expect_equal(unique(t1$data$p_trend[t1$data$variable == "anemia"]), want)
+  expect_equal(unique(t1$data$p_trend[t1$data$variable == "cirrhosis"]), want)
   expect_true(all(is.na(t1$data$p_trend[t1$data$variable == "sex"])))
   tb <- out_table1(t1, exact_counts = TRUE)
-  expect_equal(tb$`p for trend`[tb$Characteristic == "Anemia"], .fmt_p(want))
+  expect_equal(tb$`p for trend`[tb$Characteristic == "Cirrhosis"], .fmt_p(want))
   # deaths are 10 a year, so the export withholds that p value
   sup <- out_table1(t1)
   expect_equal(sup$`p for trend`[grepl("death", sup$Characteristic)], PE_SECONDARY_MARK)
-  expect_equal(sup$`p for trend`[sup$Characteristic == "Anemia"], .fmt_p(want))
+  expect_equal(sup$`p for trend`[sup$Characteristic == "Cirrhosis"], .fmt_p(want))
   s$unit <- "all_admissions"
-  cl <- unique(an_table1(d, s, lib)$data$p_trend[t1$data$variable == "anemia"])
+  cl <- unique(an_table1(d, s, lib)$data$p_trend[t1$data$variable == "cirrhosis"])
   expect_true(cl > 0 && cl < 0.05)
   s$exposure$variable <- "sex"
-  s$covariates <- list("anemia")
+  s$covariates <- list("cirrhosis")
   expect_false("p for trend" %in% names(out_table1(an_table1(d, s, lib))))
 })
 

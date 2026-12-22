@@ -2,6 +2,9 @@
 # decides which kinds of definition and which times are offered, so a choice
 # that would break time zero never appears.
 
+# Every definition is "what, when, rule" (M8 design, section 4).
+.step_head <- function(n, title) shiny::h6(class = "mt-3 mb-2 fw-bold", sprintf("%s. %s", n, title))
+
 mod_builder_ui <- function(id, role) {
   ns <- shiny::NS(id)
   tr <- .is_treatment_role(role)
@@ -11,13 +14,18 @@ mod_builder_ui <- function(id, role) {
   shiny::tagList(
     shiny::uiOutput(ns("saved")),
     shiny::uiOutput(ns("editing")),
+    .step_head("1", "What"),
     if (!tr) shiny::radioButtons(ns("what"), "Built from", inline = TRUE, choices = what),
     if (!tr) shiny::conditionalPanel("input.what == 'dx' || input.what == 'readmit'", ns = ns, .codelist_ui(ns)),
     if (tr) .medlist_ui(ns) else shiny::conditionalPanel("input.what == 'med'", ns = ns, .medlist_ui(ns)),
-    if (!tr) shiny::conditionalPanel("input.what == 'lab'", ns = ns, .lablist_ui(ns, outcome)),
+    if (!tr) shiny::conditionalPanel("input.what == 'lab'", ns = ns, .lablist_ui(ns)),
     if (!tr) shiny::conditionalPanel("input.what == 'combine'", ns = ns, shiny::uiOutput(ns("parts_ui"))),
-    if (!tr) shiny::uiOutput(ns("when_ui")),
+    .step_head("2", "When"),
+    if (tr) shiny::p(class = "small", help_text("builder.when_treat")) else shiny::uiOutput(ns("when_ui")),
     if (outcome) shiny::uiOutput(ns("days_ui")),
+    .step_head("3", "Rule"),
+    if (tr) shiny::p(class = "small", help_text("builder.rule_med")) else shiny::uiOutput(ns("rule_ui")),
+    if (!tr) shiny::conditionalPanel("input.what == 'lab'", ns = ns, .labrule_ui(ns, outcome)),
     shiny::textInput(ns("title"), "Name", placeholder = switch(role, treat = , control = "e.g. Beta blockers", outcome = "e.g. Started a diuretic",
       "e.g. Taking a beta blocker"), width = "100%"),
     if (!tr) shiny::uiOutput(ns("keep_ui")),
@@ -63,11 +71,16 @@ mod_builder_server <- function(id, state, role) {
     first_day <- settled(function() if (identical(state$study$pathway, "tte")) as.integer(state$study$strategies$grace_days %||% PE_GRACE_DAYS) + 1L else 1L)
     what <- shiny::reactive(if (tr) "med" else input$what %||% "dx")
 
-    output$when_ui <- shiny::renderUI({
+    # A combination has no time of its own: its choice of "any" or "all" is
+    # its rule. Everything else picks a time here.
+    when_box <- function(label) {
       ch <- cv_windows(what(), timing)
       sel <- want()$when %||% ch[[1]]
-      shiny::radioButtons(session$ns("when"), if (what() == "combine") "A patient has it with" else "When it counts", choices = ch, selected = if (sel %in% ch) sel else ch[[1]], width = "100%")
-    })
+      shiny::radioButtons(session$ns("when"), label, choices = ch, selected = if (sel %in% ch) sel else ch[[1]], width = "100%")
+    }
+    output$when_ui <- shiny::renderUI(if (what() == "combine") shiny::p(class = "small", help_text("builder.when_combine")) else when_box("When it counts"))
+    output$rule_ui <- shiny::renderUI(switch(what(), lab = NULL, combine = when_box("A patient has it with"),
+      shiny::p(class = "small", help_text(paste0("builder.rule_", what())))))
     # Definitions that can go into a combined one: not itself, nor one that
     # would lead back to it; no newly started medications among outcomes.
     part_choices <- shiny::reactive({

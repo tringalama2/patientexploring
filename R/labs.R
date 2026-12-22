@@ -7,6 +7,10 @@
 # results that have no code, by their lab name; `unit` is the one unit used.
 PE_CUSTOM_LAB_FIELDS <- c("loinc", "name", "unit")
 PE_NO_UNIT <- "(no unit recorded)"
+# LOINC's own grouping of labs, broadest first, and what labs without one are
+# listed under.
+PE_LAB_GROUP_FIELDS <- c("loinc_level_1", "loinc_level_2", "loinc_level_3")
+PE_NO_LAB_GROUP <- "No group recorded"
 
 # The choices the builder offers, as shown.
 PE_LAB_STATS <- c("Highest" = "highest", "Lowest" = "lowest", "First" = "first", "Last" = "last")
@@ -139,39 +143,78 @@ PE_LAB_CUTOFFS <- c("Below" = "below", "Above" = "above", "Between" = "between")
 #' The labs in a download, for the lab picker
 #'
 #' One row per lab and unit. Results with a LOINC code are grouped by code,
-#' under their most common name; results without one are listed by name. A lab
-#' measured in fewer than 11 patients is not listed.
+#' under their most common name; results without one are listed by name. A unit
+#' with results from fewer than 11 patients is not listed; the attribute `rare`
+#' says how many labs have no unit left to list.
 #' @param con a connection from [pe_build_db()]
 #' @return a tibble: `field` (loinc or name), `value`, `label`, `unit`,
-#'   `patients`, most common first
+#'   `patients` (with a result in that unit), `lab_patients` (in any unit) and
+#'   `group` (upper case, NA when none is recorded), most common first
 #' @keywords internal
 lab_catalog <- function(con) {
   if (!DBI::dbExistsTable(con, "std_lab")) return(lab_catalog_empty())
-  r <- DBI::dbGetQuery(con, sprintf(paste0(
+  lv <- ifelse(PE_LAB_GROUP_FIELDS %in% DBI::dbListFields(con, "std_lab"), sprintf("nullif(upper(trim(l.%s)), '')", PE_LAB_GROUP_FIELDS), "null::varchar")
+  lab <- sprintf(paste0(
     "with l as (\n  select l.patient_id, nullif(upper(trim(l.loinc_code)), '') as loinc, %s as name,\n",
-    "         coalesce(nullif(trim(l.lab_unit), ''), '%s') as unit\n  from std_lab l\n),\n",
+    "         coalesce(nullif(trim(l.lab_unit), ''), '%s') as unit, %s\n  from std_lab l\n),\n",
     "k as (select *, case when loinc is null then 'name' else 'loinc' end as field, coalesce(loinc, upper(name)) as value from l),\n",
-    "nm as (select field, value, mode(name) as label from k group by 1, 2)\n",
-    "select k.field, k.value, coalesce(any_value(nm.label), k.value) as label, mode(k.unit) as unit, count(distinct k.patient_id)::double as patients\n",
-    "from k join nm using (field, value) where k.value is not null\n",
-    "group by k.field, k.value, upper(k.unit) having count(distinct k.patient_id) >= %d order by patients desc, label, unit"),
-    .lab_name_sql(), PE_NO_UNIT, PE_SMALL_CELL_MAX + 1L))
-  if (nrow(r)) tibble::as_tibble(r) else lab_catalog_empty()
+    "nm as (select field, value, mode(name) as label, count(distinct patient_id)::double as lab_patients,\n",
+    "              mode(g1) as g1, mode(g2) as g2, mode(g3) as g3 from k where value is not null group by 1, 2)\n"),
+    .lab_name_sql(), PE_NO_UNIT, paste(lv, c("as g1", "as g2", "as g3"), collapse = ", "))
+  r <- DBI::dbGetQuery(con, sprintf(paste0(lab,
+    "select k.field, k.value, coalesce(any_value(nm.label), k.value) as label, mode(k.unit) as unit, count(distinct k.patient_id)::double as patients,\n",
+    "       any_value(nm.lab_patients) as lab_patients, any_value(nm.g1) as g1, any_value(nm.g2) as g2, any_value(nm.g3) as g3\n",
+    "from k join nm using (field, value)\n",
+    "group by k.field, k.value, upper(k.unit) having count(distinct k.patient_id) >= %d order by 6 desc, 3, 2, 5 desc, 4"),
+    PE_SMALL_CELL_MAX + 1L))
+  if (!nrow(r)) return(lab_catalog_empty())
+  # the broadest level that tells labs apart
+  use <- Find(function(g) length(unique(stats::na.omit(r[[g]]))) > 1L, c("g1", "g2", "g3"))
+  r$group <- if (is.null(use)) NA_character_ else r[[use]]
+  r <- tibble::as_tibble(r[setdiff(names(r), c("g1", "g2", "g3"))])
+  attr(r, "rare") <- as.integer(DBI::dbGetQuery(con, paste0(lab, "select count(*)::int as n from nm"))$n) - nrow(unique(r[c("field", "value")]))
+  r
 }
 lab_catalog_empty <- function() {
-  tibble::tibble(field = character(0), value = character(0), label = character(0), unit = character(0), patients = numeric(0))
+  tibble::tibble(field = character(0), value = character(0), label = character(0), unit = character(0), patients = numeric(0),
+    lab_patients = numeric(0), group = character(0))
 }
 
-#' Search the lab catalog
+# The groups to browse by, "no group" last; none when the download has none.
+lab_groups <- function(cat) {
+  g <- sort(unique(stats::na.omit(cat$group)))
+  if (!length(g)) return(character(0))
+  c(g, if (anyNA(cat$group)) toupper(PE_NO_LAB_GROUP))
+}
+
+#' Search or browse the lab catalog
 #' @param cat from [lab_catalog()]
-#' @param q words the name or LOINC code must contain
+#' @param q words the name or LOINC code must contain; blank lists the labs
+#'   most patients have
+#' @param group one of `lab_groups()`, or blank for all
 #' @keywords internal
-lab_search <- function(cat, q, max = 40L) {
+lab_search <- function(cat, q, group = "", max = 40L) {
+  if (nzchar(group %||% "")) cat <- cat[ifelse(is.na(cat$group), toupper(PE_NO_LAB_GROUP), cat$group) == group, ]
   w <- strsplit(toupper(trimws(q %||% "")), "\\s+")[[1]]
   w <- w[nzchar(w)]
-  if (!length(w)) return(cat[0, ])
   hay <- toupper(paste(cat$label, cat$value))
-  utils::head(cat[Reduce(`&`, lapply(w, function(x) grepl(x, hay, fixed = TRUE)), rep(TRUE, nrow(cat))), ], max)
+  x <- cat[Reduce(`&`, lapply(w, function(x) grepl(x, hay, fixed = TRUE)), rep(TRUE, nrow(cat))), ]
+  key <- paste(x$field, x$value)
+  x[key %in% utils::head(unique(key), max), ]
+}
+
+# One line per lab, whatever its units: "Ferritin (LOINC 2276-4), ng/mL or
+# ug/L: 1,215 patients".
+lab_lines <- function(x) {
+  key <- paste(x$field, x$value)
+  first <- x[!duplicated(key), ]
+  units <- vapply(unique(key), function(k) {
+    u <- x$unit[key == k]
+    paste(ifelse(toupper(u) == toupper(PE_NO_UNIT), "no unit recorded", u), collapse = " or ")
+  }, "")
+  first$text <- sprintf("%s (%s), %s: %s patients", first$label, ifelse(first$field == "loinc", paste("LOINC", first$value), "no LOINC code"),
+    units, trimws(format(first$lab_patients, big.mark = ",")))
+  first
 }
 
 #' What a custom lab set matches in the loaded database

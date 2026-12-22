@@ -1,4 +1,4 @@
-# Test cases T9b and T10 (plan M8 task 12): iron deficiency by labs decides
+# Test case T10 (plan M8 task 12): iron deficiency by labs decides
 # who is in the study, and creatinine and heart failure readmission are
 # outcomes. The answers are planted, so the right result is known. Synthetic
 # patients only.
@@ -44,7 +44,7 @@ iron <- with(t10_data, { # by hand, in R's own three-valued logic
   (ferritin < 100) | (ferritin >= 100 & ferritin <= 299 & tsat < 20)
 })
 
-test_that("T9b: iron deficiency by ferritin or saturation decides who is in the study", {
+test_that("T10: iron deficiency by ferritin or saturation decides who is in the study", {
   source_t10()
   con <- t10_con(t10_data)
   s <- t10_study()
@@ -56,7 +56,7 @@ test_that("T9b: iron deficiency by ferritin or saturation decides who is in the 
   expect_match(f$reason[2], "^Not known: ")
 })
 
-test_that("T10: planted kidney injury and readmissions are found, and the estimate matches a hand-made model", {
+test_that("T10: planted creatinine rises and readmissions are found, and the estimate matches a hand-made model", {
   source_t10()
   con <- t10_con(t10_data)
   s <- t10_study()
@@ -93,7 +93,8 @@ test_that("T10: the real-data script finds the planted answers and hides small c
   n <- function(def) unlist(p[p$definition == def, c("yes", "no", "not_known")], use.names = FALSE)
   expect_equal(n("Iron deficiency by labs"), as.character(c(sum(iron, na.rm = TRUE), sum(!iron, na.rm = TRUE), sum(is.na(iron)))))
   expect_equal(n("Creatinine 1.5 times baseline within 7 days")[3], "24")
-  expect_equal(n("Acute kidney injury (creatinine criteria)"), n("Creatinine 1.5 times baseline within 7 days"))
+  # the planted rise is 0.6 on day 2, so either rule finds the same patients
+  expect_equal(n("Either creatinine rise"), n("Creatinine 1.5 times baseline within 7 days"))
   expect_equal(r$labs$used, rep("yes", 3))
   small <- .t10_part(c(rep(TRUE, 4), rep(FALSE, 50), rep(NA, 20)))$shown
   expect_equal(unname(small), c("<11", "50", "hidden"))

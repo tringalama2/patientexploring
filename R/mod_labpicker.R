@@ -2,16 +2,24 @@
 # Like the other pickers it is the shared part of a module: the caller passes
 # its own namespace and session.
 
-.lablist_ui <- function(ns, outcome = FALSE) {
-  num <- function(id, label) shiny::numericInput(ns(id), label, NA, width = "160px")
+# The labs and their unit: the "what" of a lab definition.
+.lablist_ui <- function(ns) {
   shiny::tagList(
     shiny::p(class = "small", help_text("labpicker.search")),
     shiny::textInput(ns("lq"), NULL, placeholder = "Type a lab (ferritin) or a LOINC code (2276-4)", width = "100%"),
+    shiny::uiOutput(ns("lbrowse_ui")),
     shiny::uiOutput(ns("lhits")),
     shiny::actionButton(ns("ladd"), "Add the ticked", class = "btn-sm"),
     shiny::hr(),
     shiny::uiOutput(ns("lcurrent")),
-    shiny::uiOutput(ns("lunit_ui")),
+    shiny::uiOutput(ns("lunit_ui"))
+  )
+}
+
+# What the result must be: the "rule".
+.labrule_ui <- function(ns, outcome = FALSE) {
+  num <- function(id, label) shiny::numericInput(ns(id), label, NA, width = "160px")
+  shiny::tagList(
     if (outcome) shiny::tagList(
       shiny::selectInput(ns("lstat"), "Which result", choices = PE_LAB_STATS, width = "240px"),
       shiny::radioButtons(ns("ltype"), "Compare it with", inline = TRUE,
@@ -46,19 +54,24 @@
   })
   key <- function(d) paste(d$field, d$value, sep = "|")
   lq <- shiny::debounce(shiny::reactive(input$lq), 300)
-  # one line per lab, whatever its units
-  hits <- shiny::reactive({
-    h <- lab_search(catalog(), lq())
-    h[!duplicated(key(h)), ]
+  hits <- shiny::reactive(lab_lines(lab_search(catalog(), lq(), input$lbrowse)))
+  output$lbrowse_ui <- shiny::renderUI({
+    g <- lab_groups(catalog())
+    if (!length(g)) return(NULL)
+    shiny::selectInput(session$ns("lbrowse"), "Only labs in this group", width = "100%", choices = c("All labs" = "", stats::setNames(g, tolower(g))))
   })
   output$lhits <- shiny::renderUI({
     k <- catalog()
     if (!nrow(k)) return(shiny::div(class = "alert alert-warning small", help_text("labpicker.none")))
     h <- hits()
-    if (!nrow(h)) return(if (nzchar(trimws(lq() %||% ""))) shiny::p(class = "text-muted small", help_text("labpicker.no_match")))
-    shiny::div(style = "max-height: 320px; overflow-y: auto;",
-      shiny::checkboxGroupInput(session$ns("ltick"), NULL, width = "100%", choiceValues = key(h),
-        choiceNames = sprintf("%s (%s): %s patients", h$label, ifelse(h$field == "loinc", paste("LOINC", h$value), "no LOINC code"), format(h$patients, big.mark = ","))))
+    rare <- attr(k, "rare") %||% 0L
+    shiny::tagList(
+      if (!nrow(h)) shiny::p(class = "text-muted small", help_text("labpicker.no_match")) else
+        shiny::div(style = "max-height: 320px; overflow-y: auto;",
+          shiny::checkboxGroupInput(session$ns("ltick"), if (nzchar(trimws(lq() %||% ""))) "Matches" else "Labs most patients have", width = "100%",
+            choiceValues = key(h), choiceNames = h$text)),
+      if (rare > 0L) shiny::p(class = "text-muted small", sprintf("%s more %s not listed: fewer than %d patients have a result in any one unit.",
+        format(rare, big.mark = ","), if (rare == 1L) "lab is" else "labs are", PE_SMALL_CELL_MAX + 1L)))
   })
   shiny::observeEvent(input$ladd, {
     h <- hits()

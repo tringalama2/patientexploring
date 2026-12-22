@@ -179,12 +179,12 @@ test_that("a resident can run T5 (steroids vs none in CAP) through all nine scre
   .e2e_phi_check(d, out, e)
 })
 
-test_that("an investigator can build both treatments on screen 4 and get T6's result (T9a)", {
+test_that("an investigator can build both treatments on screen 4 and get the same result as in code (T9)", {
   .e2e_skip()
   d <- file.path(tempdir(), "pe e2e t9")
   unlink(d, recursive = TRUE)
   dir.create(d)
-  file.copy(list.files(pe_t6_dir(), "[.]csv$", full.names = TRUE), d)
+  file.copy(list.files(pe_hf_dir(), "[.]csv$", full.names = TRUE), d)
   e <- .e2e_start(d)
   app <- e$app
   nxt <- e$nxt
@@ -193,7 +193,17 @@ test_that("an investigator can build both treatments on screen 4 and get T6's re
   nxt()
   app$set_inputs(`step_question-title` = "E2E built iron", `step_question-pathway` = "tte")
   nxt()
-  app$set_inputs(`step_eligibility-index_set` = "hf_v1")
+  codes <- function(x) paste0("step_eligibility-pick_index-", x)
+  app$run_js(sprintf("document.getElementById('%s').closest('.accordion-item').querySelector('.accordion-button').click()", codes("title")))
+  for (k in list(c("I50", "I50"), c("I11.0", "I110"))) {
+    do.call(app$set_inputs, stats::setNames(list(k[1]), codes("q")))
+    app$wait_for_js(sprintf("document.querySelector('#%s input[value=\"%s\"]') !== null", codes("tick"), k[2]), timeout = 60 * 1000)
+    do.call(app$set_inputs, stats::setNames(list(k[2]), codes("tick")))
+    app$click(codes("add"))
+    app$wait_for_js(sprintf("document.querySelector('#%s input[value=\"%s\"]') !== null", codes("drop"), k[2]), timeout = 60 * 1000)
+  }
+  do.call(app$set_inputs, stats::setNames(list("Heart failure"), codes("title")))
+  app$click(codes("save"))
   app$wait_for_js("document.querySelector('#live_count') !== null", timeout = 60 * 1000)
   nxt()
   app$set_inputs(`step_timezero-anchor` = "discharge_date")
@@ -211,10 +221,10 @@ test_that("an investigator can build both treatments on screen 4 and get T6's re
     app$click(id("save"))
     app$wait_for_idle(timeout = 60 * 1000)
   }
-  build("treat", "iron", "pharm_class|IRON PREPARATIONS", "INTRAVENOUS", "My IV iron")
-  build("control", "ferrous", c("drug|FERROUS SULFATE", "drug|FERROUS GLUCONATE"), "ORAL", "My oral iron")
-  expect_equal(app$get_value(input = "step_exposure-treat"), "custom_1")
-  expect_equal(app$get_value(input = "step_exposure-control"), "custom_2")
+  build("treat", "iron", "pharm_class|IRON PREPARATIONS", "INTRAVENOUS", "IV iron")
+  build("control", "ferrous", c("drug|FERROUS SULFATE", "drug|FERROUS GLUCONATE"), "ORAL", "Oral iron")
+  expect_equal(app$get_value(input = "step_exposure-treat"), "custom_2")
+  expect_equal(app$get_value(input = "step_exposure-control"), "custom_3")
   nxt()
   app$set_inputs(`step_outcome-outcome` = "readmit_30d")
   nxt()
@@ -226,11 +236,12 @@ test_that("an investigator can build both treatments on screen 4 and get T6's re
   app$wait_for_js("document.querySelector('#step_results-export_msg .alert-success') !== null", timeout = 120 * 1000)
   out <- list.dirs(file.path(d, ".patientexploring", "exports"), recursive = FALSE)
   st <- study_read(file.path(out, "study.json"))
-  shipped <- st
-  shipped$strategies[c("treat", "control")] <- list("iron_iv_v1", "iron_oral_v1")
-  con <- pe_t6_con()
-  expect_identical(build_analytic(con, st, lib_load())$data, build_analytic(con, shipped, lib_load())$data)
-  expect_equal(utils::read.csv(file.path(out, "definitions.csv"))$Definition, c("My IV iron", "My oral iron"))
+  con <- pe_hf_con()
+  same <- comparator_study()
+  same$covariates <- st$covariates
+  same$strategies$new_user_days <- st$strategies$new_user_days
+  expect_identical(build_analytic(con, st, lib_load())$data, build_analytic(con, same, lib_load())$data)
+  expect_equal(utils::read.csv(file.path(out, "definitions.csv"))$Definition, c("Heart failure", "IV iron", "Oral iron"))
   app$stop()
   .e2e_phi_check(d, out, e)
 })
