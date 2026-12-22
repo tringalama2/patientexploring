@@ -39,6 +39,8 @@
 #  25 heart failure cohort, dispositions, iron orders and timing, IV vs oral
 #     groups, iron labs (run on a heart failure export)
 #  26 ICU stays in the CAP cohort
+#  (printed first) export_files: files per table, rows repeated across split
+#     files, files cut off at the 1 million row export limit
 
 .fc_small <- function(n) {
   out <- format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
@@ -835,6 +837,21 @@ fresno_checks <- function(con, data_dir = NULL) {
   out
 }
 
+# Split exports (printed before the checks): files and rows per table, rows
+# repeated across files (counted once), and files at the export row limit.
+fc_export_files <- function(con) {
+  mt <- .fc_q(con, "SELECT table_name, n_files, n_rows_read, n_duplicate_rows FROM _meta_tables ORDER BY table_name")
+  ml <- .fc_q(con, "SELECT table_name, file, n_rows FROM _meta_load WHERE n_rows IS NOT NULL")
+  capped <- .capped_files(stats::setNames(ml$n_rows, ml$file))
+  n_capped <- vapply(mt$table_name, function(t) sum(ml$file[ml$table_name %in% t] %in% capped), 0L)
+  tibble::tibble(
+    table = mt$table_name, files = mt$n_files,
+    rows_read = .fc_small(mt$n_rows_read),
+    rows_in_2_files_counted_once = .fc_small(mt$n_duplicate_rows),
+    files_at_1m_limit_probably_cut_off = n_capped
+  )
+}
+
 if (sys.nframe() == 0L) {
   real <- Sys.getenv("PE_REAL_DATA")
   if (!nzchar(real)) {
@@ -853,7 +870,7 @@ if (sys.nframe() == 0L) {
   }
   cat("Loading (first time can take several minutes)...\n")
   con <- pe_build_db(real)
-  res <- fresno_checks(con, real)
+  res <- c(list(export_files = fc_export_files(con)), fresno_checks(con, real))
   old <- options(width = 200, pillar.print_max = 200)
   for (nm in names(res)) {
     cat("\n## ", nm, "\n", sep = "")

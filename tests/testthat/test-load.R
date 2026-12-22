@@ -145,3 +145,36 @@ test_that("POA labels map to CMS codes and heights in feet and inches parse", {
   # the doubled quote seen in the export's failed-value shapes
   expect_equal(DBI::dbGetQuery(con, "SELECT pe_height('5'' 7\"\"') AS v")$v, 67)
 })
+
+test_that("rows repeated across split files are counted once, repeats within a file are kept", {
+  d <- withr::local_tempdir(pattern = "pe split ")
+  file.copy(list.files(pe_test_dir(), full.names = TRUE), d)
+  # A second cohort export in a subfolder repeats some patients' rows.
+  sub <- file.path(d, "cohort 2")
+  dir.create(sub)
+  file.copy(file.path(d, "patients.csv"), sub)
+  dx1 <- readLines(file.path(d, "diagnoses1of2.csv"))
+  dx2 <- readLines(file.path(d, "diagnoses2of2.csv"))
+  # 50 + 30 rows already in other files, and one of them twice in this file:
+  # that row then has 2 copies in one file, so it is kept twice.
+  writeLines(c(dx1[1], dx1[2:51], dx2[2:31], dx1[2]), file.path(sub, "diagnoses.csv"))
+  m <- pe_test_manifest()
+  con <- pe_build_db(d)
+  n <- function(t) DBI::dbGetQuery(con, glue::glue("SELECT count(*)::DOUBLE n FROM std_{t}"))$n
+  expect_equal(n("diagnoses"), m$rows$diagnoses - m$sf_rows$diagnoses + 1)
+  expect_equal(n("patients"), m$rows$patients - m$sf_rows$patients)
+  mt <- DBI::dbGetQuery(con, "SELECT table_name, n_duplicate_rows FROM _meta_tables")
+  expect_equal(mt$n_duplicate_rows[mt$table_name == "diagnoses"], 80)
+  expect_equal(pe_db_summary(con)$duplicate_rows, 80 + mt$n_duplicate_rows[mt$table_name == "patients"])
+  expect_equal(pe_db_summary(con)$capped_files, 0)
+  pe_close(pe_paths(d)$db)
+})
+
+test_that("a file at the PatientExploreR export limit is flagged as cut off", {
+  expect_equal(PE_EXPORT_ROW_CAP, 1e6)
+  expect_equal(
+    .capped_files(c(a = 10, b = 1e6, c = 999999, d = 1e6 + 1)),
+    c("b", "c", "d")
+  )
+  expect_length(.capped_files(numeric(0)), 0)
+})

@@ -95,3 +95,12 @@ test_that("check 25 (heart failure and iron, plan M7) returns its tables with no
     expect_false(any(res[[n]]$admissions %in% 1:10), label = n)
   }
 })
+
+test_that("export_files lists files per table and suppresses small counts", {
+  ef <- fc_export_files(pe_test_con())
+  expect_true(all(c("table", "files", "rows_read", "rows_in_2_files_counted_once",
+    "files_at_1m_limit_probably_cut_off") %in% names(ef)))
+  expect_equal(ef$files[ef$table == "lab"], 3)
+  expect_true(all(ef$files_at_1m_limit_probably_cut_off == 0))
+  expect_equal(.fc_small(c(0, 5, 11)), c("0", "<11", "11"))
+})
