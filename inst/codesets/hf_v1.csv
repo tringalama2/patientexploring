@@ -1,0 +1,6 @@
+code,code_type,match,description
+I0981,icd10,exact,Rheumatic heart failure
+I110,icd10,exact,Hypertensive heart disease with heart failure
+I130,icd10,exact,Hypertensive heart and chronic kidney disease with heart failure and stage 1 through stage 4 chronic kidney disease
+I132,icd10,exact,Hypertensive heart and chronic kidney disease with heart failure and with stage 5 chronic kidney disease or end stage renal disease
+I50,icd10,prefix,Heart failure (all I50 codes)

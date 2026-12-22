@@ -2,7 +2,7 @@ source(file.path(pe_repo_root(), "tools", "validate", "fresno_checks.R"), local 
 
 test_that("Fresno checks run on synthetic data and return aggregates only", {
   res <- fresno_checks(pe_test_con(), pe_test_dir())
-  expect_length(res, 19 + 2 + 2 + 3 + 4 + 3 + 4 - 5 + 2) # check 26 (ICU) has two tables; TAVR tables removed: check 19 (1), check 20 (1), check 21 (3); check 23 has four tables; check 22 has three; check 21 has one; check 20 has two; check 19 removed; check 18 has three tables # check 4 and check 8 have two tables each
+  expect_length(res, 19 + 2 + 2 + 3 + 4 + 3 + 4 - 5 + 2 + 9) # check 25 (HF iron) has nine tables; check 26 (ICU) has two tables; TAVR tables removed: check 19 (1), check 20 (1), check 21 (3); check 23 has four tables; check 22 has three; check 21 has one; check 20 has two; check 19 removed; check 18 has three tables # check 4 and check 8 have two tables each
   expect_true(nrow(res$principal_dx_candidate) > 0)
   # the synthetic set has unparseable encounter dates; their shapes are listed
   expect_true("encounterdate" %in% res$failed_value_shapes$column_name)
@@ -78,4 +78,20 @@ test_that("check 23 uses the shipped CAP code sets and check 26 counts ICU stays
   expect_equal(iu$measure[1], "T5 (CAP) admissions")
   expect_false(any(grepl("^([1-9]|10)$", iu$value)))
   expect_s3_class(res$icu_unit_names, "tbl_df")
+})
+
+test_that("check 25 (heart failure and iron, plan M7) returns its tables with no raw small counts", {
+  res <- fresno_checks(pe_test_con(), pe_test_dir())
+  nm <- c("hf_iron_cohort", "hf_dispositions", "hf_iron_drugs", "hf_iron_classes", "hf_iron_modes",
+    "hf_iron_timing", "hf_iron_groups", "hf_iron_labs", "hf_iron_lab_names")
+  expect_true(all(nm %in% names(res)))
+  expect_equal(nrow(res$hf_iron_cohort), 9L)
+  expect_equal(nrow(res$hf_iron_labs), 11L)
+  for (n in c("hf_iron_cohort", "hf_iron_timing", "hf_iron_groups", "hf_iron_labs")) {
+    v <- suppressWarnings(as.numeric(gsub(",", "", res[[n]]$value)))
+    expect_false(any(v %in% 1:10), label = n)
+  }
+  for (n in c("hf_dispositions", "hf_iron_drugs", "hf_iron_classes", "hf_iron_modes", "hf_iron_lab_names")) {
+    expect_false(any(res[[n]]$admissions %in% 1:10), label = n)
+  }
 })

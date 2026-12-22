@@ -35,6 +35,10 @@
 #  20 whether billed CPT service dates are real procedure dates (they are not)
 #  21 which fields procedure orders fill and how they link to admissions
 #  22, 23 medication order timing; CAP cohort and steroid orders (M5b)
+# v1 milestone 7 (IV vs oral iron in heart failure, T6):
+#  25 heart failure cohort, dispositions, iron orders and timing, IV vs oral
+#     groups, iron labs (run on a heart failure export)
+#  26 ICU stays in the CAP cohort
 
 .fc_small <- function(n) {
   out <- format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
@@ -639,6 +643,158 @@ fresno_checks <- function(con, data_dir = NULL) {
       value = c(.fc_share(c(pr$p90, pr$p365), rep(pr$n, 2)), .fc_small(dc$n), .fc_share(c(dc$before, dc$same), rep(dc$n, 2)))
     )
   )
+
+  # 25. Heart failure, iron and iron labs (plan M7 task 1): the T6 cohort
+  # (first heart failure admission, iron deficiency E61.1, no anemia, alive at
+  # discharge), the discharge disposition spellings (hospice), which iron
+  # orders exist and when they start relative to the stay, IV vs oral groups,
+  # and how often iron studies and hemoglobin are measured. Aggregates only:
+  # drug, route and lab names go through .fc_labels; no lab values.
+  m7_sets <- c("hf_v1", "iron_deficiency_v1", "anemia_v1")
+  for (id in m7_sets) {
+    duckdb::duckdb_register(con, .cs_table(id), .normalize_codeset(lib_codeset(id)), overwrite = TRUE)
+  }
+  on.exit(for (id in m7_sets) try(duckdb::duckdb_unregister(con, .cs_table(id)), silent = TRUE), add = TRUE)
+  poa_set <- function(id) sprintf(
+    "SELECT DISTINCT x.encounter_id FROM d_admission_dx x JOIN %s c ON %s WHERE x.poa_not_no", .cs_table(id), .cs_match("x.icd10_norm"))
+  hf_cte <- sprintf("%s,
+    hfadm AS (
+      SELECT a.*, row_number() OVER (PARTITION BY a.patient_id ORDER BY a.t0, a.encounter_id) AS rn
+      FROM dadm a WHERE a.encounter_id IN (%s)),
+    hf AS (
+      SELECT h.*,
+             h.encounter_id IN (%s) AS idef,
+             h.encounter_id IN (%s) AS anem,
+             NOT coalesce(h.inhospital_death, false) AS alive,
+             EXISTS (SELECT 1 FROM d_admissions b WHERE b.patient_id = h.patient_id AND NOT b.is_observation
+                     AND b.t0 > h.discharge_date AND b.t0 <= h.discharge_date + 30) AS readmit30
+      FROM hfadm h WHERE rn = 1),
+    hfna AS (SELECT * FROM hf WHERE alive AND NOT anem),
+    t6 AS (SELECT * FROM hfna WHERE idef),
+    fe AS (
+      SELECT o.*, upper(coalesce(o.medication_route, '')) AS route_u,
+             CASE WHEN regexp_matches(upper(coalesce(o.medication_route, '')), 'INTRAVEN|^IV|INJECT|INFUS') THEN 'IV'
+                  WHEN regexp_matches(upper(coalesce(o.medication_route, '')), 'ORAL|^PO|MOUTH|TUBE') THEN 'oral'
+                  ELSE 'other route' END AS rtype
+      FROM std_medication_orders o
+      WHERE regexp_matches(upper(concat_ws(' ', o.medication_generic_name, o.medication_pharmaceutical_class,
+              o.medication_pharmaceutical_subclass, o.medication_therapeutic_class)),
+            'IRON|FERR|FERUMOXYTOL|FERROUS|FERRIC')),
+    fea AS (
+      SELECT h.encounter_id, h.t0, h.discharge_date, f.*,
+             date_diff('day', h.t0, f.medication_order_start_date) AS d_adm,
+             date_diff('day', h.discharge_date, f.medication_order_start_date) AS d_dis,
+             f.medication_orders_encounter_id = h.encounter_id AS same_enc
+      FROM hfna h JOIN fe f ON f.patient_id = h.patient_id
+      WHERE f.medication_orders_encounter_id = h.encounter_id
+         OR f.medication_order_start_date BETWEEN h.t0 - 365 AND h.discharge_date + 30
+         OR f.medication_order_ordered_date BETWEEN h.t0 AND h.discharge_date)",
+    dadm, poa_set("hf_v1"), poa_set("iron_deficiency_v1"), poa_set("anemia_v1"))
+  hc <- .fc_q(con, sprintf(
+    "WITH %s SELECT count(*)::DOUBLE AS n,
+       count(*) FILTER (WHERE alive)::DOUBLE AS alive,
+       count(*) FILTER (WHERE alive AND idef)::DOUBLE AS idef,
+       count(*) FILTER (WHERE alive AND anem)::DOUBLE AS anem,
+       count(*) FILTER (WHERE alive AND idef AND anem)::DOUBLE AS both,
+       (SELECT count(*) FROM hfna)::DOUBLE AS hfna,
+       (SELECT count(*) FILTER (WHERE readmit30) FROM hfna)::DOUBLE AS hfna_re,
+       (SELECT count(*) FROM t6)::DOUBLE AS t6,
+       (SELECT count(*) FILTER (WHERE readmit30) FROM t6)::DOUBLE AS t6_re
+     FROM hf", hf_cte))
+  out$hf_iron_cohort <- tibble::tibble(
+    measure = c("Patients: first heart failure admission (present on admission) in window", "... alive at discharge",
+      "... with iron deficiency E61.1", "... with anemia D50-D64", "... with both E61.1 and anemia",
+      "Alive, no anemia (fallback cohort)", "... readmitted within 30 days",
+      "Alive, E61.1, no anemia (T6 cohort)", "... readmitted within 30 days"),
+    value = c(.fc_small(hc$n), .fc_share(c(hc$alive, hc$idef, hc$anem, hc$both), c(hc$n, rep(hc$alive, 3))),
+      .fc_small(hc$hfna), .fc_share(hc$hfna_re, hc$hfna), .fc_small(hc$t6), .fc_share(hc$t6_re, hc$t6))
+  )
+  out$hf_dispositions <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s SELECT discharge_disposition AS label, count(*)::DOUBLE AS n FROM hf GROUP BY 1", hf_cte)))
+  out$hf_iron_drugs <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s SELECT concat(coalesce(medication_generic_name, '(no name)'), ' | ', coalesce(medication_route, '(no route)')) AS label,
+            count(DISTINCT encounter_id)::DOUBLE AS n FROM fea GROUP BY 1", hf_cte)))
+  out$hf_iron_classes <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s SELECT concat(coalesce(medication_pharmaceutical_class, '(no class)'), ' / ', coalesce(medication_pharmaceutical_subclass, '(no subclass)')) AS label,
+            count(DISTINCT encounter_id)::DOUBLE AS n FROM fea GROUP BY 1", hf_cte)))
+  out$hf_iron_modes <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s SELECT concat(rtype, ': ', coalesce(medication_order_mode, '(no mode)'), ' / ', coalesce(medication_order_class, '(no class)'),
+              CASE WHEN same_enc THEN ' / on the admission' ELSE ' / other encounter' END) AS label,
+            count(DISTINCT encounter_id)::DOUBLE AS n FROM fea GROUP BY 1", hf_cte)))
+  tm <- .fc_q(con, sprintf(
+    "WITH %s, per AS (
+       SELECT rtype, encounter_id,
+              bool_or(medication_order_start_date IS NULL) AS undated,
+              bool_or(d_adm < 0) AS before,
+              bool_or(d_adm >= 0 AND d_dis < 0) AS stay,
+              bool_or(d_dis = 0) AS dday,
+              bool_or(d_dis BETWEEN 1 AND 30) AS after,
+              bool_or(same_enc AND upper(trim(medication_order_mode)) = 'OUTPATIENT') AS out_mode,
+              bool_or(medication_order_ordered_date = discharge_date) AS ord_dday
+       FROM fea WHERE rtype IN ('IV', 'oral') GROUP BY 1, 2)
+     SELECT rtype, count(*)::DOUBLE AS n,
+            count(*) FILTER (WHERE undated)::DOUBLE AS undated, count(*) FILTER (WHERE before)::DOUBLE AS before,
+            count(*) FILTER (WHERE stay)::DOUBLE AS stay, count(*) FILTER (WHERE dday)::DOUBLE AS dday,
+            count(*) FILTER (WHERE after)::DOUBLE AS after, count(*) FILTER (WHERE out_mode)::DOUBLE AS out_mode,
+            count(*) FILTER (WHERE ord_dday)::DOUBLE AS ord_dday
+     FROM per GROUP BY 1 ORDER BY 1", hf_cte))
+  out$hf_iron_timing <- do.call(rbind, lapply(seq_len(nrow(tm)), function(i) {
+    r <- tm[i, ]
+    tibble::tibble(
+      measure = paste0(r$rtype, c(" iron: admissions with an order (alive, no anemia)", ": started before admission (365 days)",
+        ": started during the stay", ": started on the discharge day", ": started 1-30 days after discharge", ": no start date",
+        ": outpatient-mode order on the admission encounter", ": ordered on the discharge day")),
+      value = c(.fc_small(r$n), .fc_share(c(r$before, r$stay, r$dday, r$after, r$undated, r$out_mode, r$ord_dday), rep(r$n, 7))))
+  }))
+  if (is.null(out$hf_iron_timing)) out$hf_iron_timing <- tibble::tibble(measure = "Iron orders", value = "0")
+  gr <- .fc_q(con, sprintf(
+    "WITH %s, hit AS (
+       SELECT encounter_id,
+              bool_or(rtype = 'IV') AS iv, bool_or(rtype = 'oral') AS po
+       FROM fea
+       WHERE NOT regexp_matches(upper(coalesce(medication_generic_name, '')), 'CITRATE')
+         AND ((d_adm >= 0 AND d_dis <= 0) OR (same_enc AND medication_order_start_date IS NOT NULL AND d_dis <= 0)
+              OR medication_order_ordered_date BETWEEN t0 AND discharge_date)
+       GROUP BY 1),
+     g AS (SELECT c.cohort, coalesce(h.iv, false) AS iv, coalesce(h.po, false) AS po
+           FROM (SELECT 'T6 cohort' AS cohort, encounter_id FROM t6
+                 UNION ALL SELECT 'Fallback (alive, no anemia)', encounter_id FROM hfna) c
+           LEFT JOIN hit h USING (encounter_id))
+     SELECT cohort, count(*)::DOUBLE AS n,
+            count(*) FILTER (WHERE iv AND po)::DOUBLE AS both, count(*) FILTER (WHERE iv AND NOT po)::DOUBLE AS iv_only,
+            count(*) FILTER (WHERE po AND NOT iv)::DOUBLE AS po_only, count(*) FILTER (WHERE NOT iv AND NOT po)::DOUBLE AS neither
+     FROM g GROUP BY 1 ORDER BY 1 DESC", hf_cte))
+  out$hf_iron_groups <- do.call(rbind, lapply(seq_len(nrow(gr)), function(i) {
+    r <- gr[i, ]
+    tibble::tibble(measure = paste0(r$cohort, c("", ": IV and oral iron in the stay", ": IV only", ": oral only", ": neither")),
+      value = c(.fc_small(r$n), .fc_share(c(r$both, r$iv_only, r$po_only, r$neither), rep(r$n, 4))))
+  }))
+  labs <- c(ferritin = "2276-4|FERRITIN", tsat = "2502-3|SATURATION|TSAT|% SAT", iron = "2498-4|^IRON$|IRON, SERUM|SERUM IRON",
+    tibc = "2500-7|TIBC|IRON BINDING", hgb = "718-7|^HEMOGLOBIN$|^HGB$|HEMOGLOBIN \\(HGB\\)")
+  lab_cols <- paste(vapply(names(labs), function(k) sprintf(
+    "count(DISTINCT h.encounter_id) FILTER (WHERE (l.loinc_code = '%s' OR regexp_matches(upper(coalesce(l.lab_common_name, '')), '%s'))
+       AND l.lab_collection_date BETWEEN h.t0 AND h.discharge_date)::DOUBLE AS %s_stay,
+     count(DISTINCT h.encounter_id) FILTER (WHERE (l.loinc_code = '%s' OR regexp_matches(upper(coalesce(l.lab_common_name, '')), '%s'))
+       AND l.lab_collection_date BETWEEN h.t0 - 365 AND h.t0 - 1)::DOUBLE AS %s_before",
+    sub("\\|.*", "", labs[[k]]), sub("^[^|]*\\|", "", labs[[k]]), k,
+    sub("\\|.*", "", labs[[k]]), sub("^[^|]*\\|", "", labs[[k]]), k), ""), collapse = ",\n")
+  lb <- .fc_q(con, sprintf(
+    "WITH %s SELECT (SELECT count(*) FROM hf WHERE alive)::DOUBLE AS n, %s
+     FROM hf h LEFT JOIN std_lab l ON l.patient_id = h.patient_id
+       AND l.lab_collection_date BETWEEN h.t0 - 365 AND h.discharge_date
+     WHERE h.alive", hf_cte, lab_cols))
+  nm <- c(ferritin = "Ferritin", tsat = "Transferrin saturation (TSAT)", iron = "Serum iron", tibc = "TIBC", hgb = "Hemoglobin")
+  out$hf_iron_labs <- tibble::tibble(
+    measure = c("Heart failure admissions alive at discharge",
+      as.vector(rbind(paste(nm, "measured during the stay"), paste(nm, "measured in the 365 days before")))),
+    value = c(.fc_small(lb$n), .fc_share(as.numeric(unlist(lb[as.vector(rbind(paste0(names(nm), "_stay"), paste0(names(nm), "_before")))])), rep(lb$n, 10)))
+  )
+  out$hf_iron_lab_names <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s SELECT concat(coalesce(l.lab_common_name, '(no name)'), ' | LOINC ', coalesce(l.loinc_code, '(none)'), ' | ', coalesce(l.lab_unit, '(no unit)')) AS label,
+            count(DISTINCT h.encounter_id)::DOUBLE AS n
+     FROM hf h JOIN std_lab l ON l.patient_id = h.patient_id AND l.lab_collection_date BETWEEN h.t0 - 365 AND h.discharge_date
+     WHERE regexp_matches(upper(concat_ws(' ', l.lab_common_name, l.loinc_name)), 'FERRITIN|IRON|TIBC|TRANSFERRIN|SATURATION|HEMOGLOBIN|HGB')
+     GROUP BY 1", hf_cte)))
 
   # 26. ICU stays in the T5 (CAP) cohort, from DEPARTMENTS (Steve,
   # 2026-12-21): how many stays have unit rows and an admitting unit, ICU at
