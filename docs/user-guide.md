@@ -70,7 +70,7 @@ Each table's export has a **Scope of Export** step. For any table that would be 
 
 **Mind the history you cut.** Covariates look back 365 days before time zero, and the treatment washout looks back 90 to 365 days. "Same clinical encounter as any encounter from 2023 on" keeps nothing from before 2023, so an admission in early 2023 has almost no year-before history: its comorbidities are undercounted, its baseline labs look missing, and if medication orders were limited the same way, "not on the drug" may only mean "not downloaded".
 
-- **Export encounters, diagnoses and medication orders in full** when they fit under the cap. They matter most for history: in a test download scoped to encounters from 2023 on, fewer than half the admissions had a full year of history before them. Patients and coverage are small, so export them in full too.
+- **Export encounters, diagnoses and medication orders in full** when they fit under the cap. For medication orders, that means all encounters, clinic visits included, reaching back at least a year before the first admission you study; clinic prescriptions are how the app tells who was already on a drug. They matter most for history: in a test download scoped to encounters from 2023 on, fewer than half the admissions had a full year of history before them. Patients and coverage are small, so export them in full too.
 - If you must date-limit a table, **start its date range at least one year before the first admissions you want to study** (e.g. encounters from 2022 on to study 2023 to 2025 admissions). Another option is "within a specific time range of the index event" with a window that reaches 365 days back; we haven't checked that option's settings yet.
 - The app can't yet move the start of its enrollment window to match your download, so admissions in the first year of a date-limited export still enter the study. Treat them with care. (A planned change will count history the download doesn't cover as "not known" rather than "no".)
 
@@ -245,14 +245,18 @@ These limits come from how the Fresno PEDB export is built, checked against real
 - **Time zero must fall from June 1, 2020** on. Patients are in the data because they had a Fresno encounter after mid-2020, so earlier admissions would only include people who survived to come back.
 
 **Diagnoses**
-- **About 30% of admissions have no principal diagnosis flag.** The "principal diagnosis" rule misses them, so it gives a much smaller cohort than "present on admission". That is why the app's default is present on admission, with principal diagnosis as the sensitivity analysis.
-- **Present on admission is often blank.** Blank counts as present, so complications (diagnoses that arose during the stay) are undercounted.
+- **About 3 in 10 admissions have no principal diagnosis recorded.** They count as "no", so the "principal diagnosis" rule misses them, and it gives a much smaller cohort than "present on admission". That is why the app's default is present on admission, with principal diagnosis as the sensitivity analysis.
+- **Present on admission is often blank.** A complication counts only when its code is marked as arising during the stay; blank or unknown marks count as present on admission, so complications are undercounted.
 
 **Treatments**
-- **Medications are orders, not doses given.** The app says "ordered", never "received".
+- **Medications are orders, not doses given, and strength isn't considered.** The app says "ordered", never "received". Check which drugs matched before you run.
 - **No dose studies.** Dose, frequency and dose units are UCSF only, so a total daily dose can't be worked out.
 - **Inpatient orders end at their scheduled end date.** The discontinued date is usually weeks or months after discharge, so it can't tell you when a hospital drug stopped.
 - **Procedures can't be timed.** Every billed procedure carries the admission date, so a procedure can't be a treatment or an outcome. There are no surgical case or procedure tables for Fresno.
+- *The next three apply once you can build your own medication variables (plan M8, in review).*
+- **A drug that isn't found isn't always "no".** If your download lacks the year before admission, or has no clinic prescriptions, the app counts a missing drug as "unknown", not "no".
+- **Medication outcomes are new starts.** Patients already on the drug at admission are left out, and so is a patient whose first order came before counting starts. If that happens more in one group, the comparison can be biased; the app warns you.
+- **Routes matter.** Creams, eye drops and inhalers start unticked when you pick a drug's routes. Fresno labels IV drugs "injection" as well as "intravenous", so keep both when you want the IV form.
 
 **Outcomes**
 - **Deaths are those recorded in CHS Epic.** Deaths after discharge elsewhere are missed, so 30- and 90-day death are undercounts. In-hospital death is the most reliable.
