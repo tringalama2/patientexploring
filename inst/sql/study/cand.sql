@@ -23,7 +23,7 @@ select a.patient_id, a.encounter_id, a.t0, a.discharge_date,
        (a.t0 between date '{{t0_min}}' and date '{{t0_max}}' and {{followup}}) as t0_ok,
        coalesce(a.age_at_t0 between {{age_min}} and {{age_max}}, false) as age_ok,
        a.encounter_id not in (select encounter_id from excl where encounter_id is not null) as excl_ok,
-       {{icu_expr}} as icu_ok
+       {{icu_expr}} as icu_ok{{also_col}}{{disch_col}}
 from d_admissions a
 join coded using (encounter_id)
 {{icu_join}}

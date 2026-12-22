@@ -5,7 +5,7 @@
 create or replace temp table s_units as
 with ok as (
   select * from s_cand
-  where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok
+  where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok{{disch_filter}}
 ),
 ranked as (
   select *, row_number() over (partition by patient_id order by t0, encounter_id) as rn

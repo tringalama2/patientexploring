@@ -1,0 +1,103 @@
+# Test case T6 (plan M7): IV iron during the stay vs oral iron at discharge,
+# in heart failure admissions with iron deficiency (E61.1) and no anemia;
+# time zero at discharge; readmission within 30 days. The synthetic data
+# plant age confounding and no iron effect (true risk difference 0).
+
+test_that("T6 validates, and the M7 rules refuse what they should", {
+  lib <- lib_load()
+  expect_true(study_validate(t6_study(), lib)$ok)
+  s <- t6_study(); s$strategies$control <- s$strategies$treat
+  expect_match(study_validate(s, lib)$errors, "are the same", all = FALSE)
+  s <- t6_study(); s$strategies$control <- "hf_v1"
+  expect_match(study_validate(s, lib)$errors, "comparison treatment must be a medication", all = FALSE)
+  s <- t6_study(); s$outcome$variable <- "death_30d"
+  expect_match(study_validate(s, lib)$errors, "counted from discharge", all = FALSE)
+  s <- t6_study(); s$outcome$variable <- "death_30d_discharge"
+  expect_true(study_validate(s, lib)$ok)
+  a <- t1_study(); a$time_zero$anchor <- "discharge_date"
+  expect_match(study_validate(a, lib)$errors, "treatment-decision questions only", all = FALSE)
+  s <- t6_study(); s$eligibility$exclusions <- list("iron_deficiency_v1")
+  expect_match(study_validate(s, lib)$errors, "both required and excluded", all = FALSE)
+})
+
+test_that("T6 runs end to end: flow steps, groups, no grace sensitivity, weighting toward the truth", {
+  r <- t6_results()
+  expect_s3_class(r, "pe_results")
+  expect_equal(r$table1$groups, c("Oral iron", "IV iron"))
+  expect_equal(r$flow_groups$group, c("Comparison: Oral iron", "Intervention: IV iron"))
+  steps <- r$flow$step
+  expect_true(all(c("Also coded with iron deficiency", "Alive at discharge, not to hospice",
+    "Received one of the two strategies") %in% steps))
+  expect_match(r$flow$reason[steps == "Received one of the two strategies"], "neither IV iron nor oral iron during the stay")
+  expect_false(any(r$feasibility$status == "hard_fail"))
+  expect_equal(nrow(r$sensitivity), 2L) # no grace-period analysis at discharge
+  d <- build_analytic(pe_t6_con(), t6_study(), lib_load())$data
+  expect_equal(anyDuplicated(d$patient_id), 0)
+  expect_false(any(d$died_in_grace %in% TRUE))
+  crude <- mean(d$readmit_30d[d$treated], na.rm = TRUE) - mean(d$readmit_30d[!d$treated], na.rm = TRUE)
+  expect_gt(crude, 0.03) # IV iron goes to older patients, who are readmitted more
+  expect_lt(abs(r$effect$rd$estimate), abs(crude))
+  expect_true(r$effect$rd$lo <= 0 && r$effect$rd$hi >= 0)
+})
+
+test_that("T6 excludes in-hospital deaths and hospice discharges (Review Focus 2)", {
+  con <- pe_t6_con()
+  b <- build_analytic(con, t6_study(), lib_load())
+  enc <- DBI::dbGetQuery(con, "select encounter_id, inhospital_death, discharge_disposition from d_admissions")
+  d <- merge(b$data[c("unit_id")], enc, by.x = "unit_id", by.y = "encounter_id")
+  expect_gt(nrow(d), 100)
+  expect_false(any(d$inhospital_death %in% TRUE))
+  expect_false(any(grepl("HOSPICE", toupper(d$discharge_disposition))))
+})
+
+test_that("the treatment window at discharge: both counts as IV once, a clinic order after discharge never counts (Review Focus 1, 3)", {
+  con <- DBI::dbConnect(duckdb::duckdb(shared_home = FALSE))
+  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  for (id in c("iron_iv_v1", "iron_oral_v1")) duckdb::duckdb_register(con, .cs_table(id), .normalize_codeset(lib_codeset(id)))
+  DBI::dbExecute(con, "create table s_units as select * from (values
+    ('A', 'p1', 'A', date '2023-01-01', date '2023-01-05'),
+    ('B', 'p2', 'B', date '2023-01-01', date '2023-01-05'),
+    ('C', 'p3', 'C', date '2023-01-01', date '2023-01-05'),
+    ('D', 'p4', 'D', date '2023-01-01', date '2023-01-05')) t(unit_id, patient_id, encounter_id, t0, discharge_date)")
+  # A: IV day 2 and oral at discharge (both); B: oral discharge prescription
+  # ordered on the discharge day, starting the next day; C: oral started at a
+  # clinic visit after discharge (another encounter); D: oral on the admission
+  # encounter but started 10 days after discharge and ordered then.
+  DBI::dbExecute(con, "create table std_medication_orders as select * from (values
+    ('p1', 'A', 'IRON SUCROSE', 'Intravenous', 'Inpatient', date '2023-01-02', date '2023-01-02'),
+    ('p1', 'A', 'FERROUS SULFATE', 'Oral', 'Outpatient', date '2023-01-05', date '2023-01-05'),
+    ('p2', 'B', 'FERROUS SULFATE', 'Oral', 'Outpatient', date '2023-01-06', date '2023-01-05'),
+    ('p3', 'C2', 'FERROUS SULFATE', 'Oral', 'Outpatient', date '2023-01-15', date '2023-01-15'),
+    ('p4', 'D', 'FERROUS SULFATE', 'Oral', 'Outpatient', date '2023-01-15', date '2023-01-15'))
+    t(patient_id, medication_orders_encounter_id, medication_generic_name, medication_route, medication_order_mode,
+      medication_order_start_date, medication_order_ordered_date)")
+  DBI::dbExecute(con, "alter table std_medication_orders add column medication_pharmaceutical_class varchar")
+  DBI::dbExecute(con, "alter table std_medication_orders add column medication_order_discontinued_date date")
+  hits <- function(id) DBI::dbGetQuery(con, .med_hits(.cs_table(id), "s_units", TRUE, 1L))$unit_id
+  expect_setequal(hits("iron_iv_v1"), "A")
+  expect_setequal(hits("iron_oral_v1"), c("A", "B"))
+  # at admission (grace 1 day, inpatient only), only A's day-1 IV order counts
+  expect_setequal(DBI::dbGetQuery(con, .med_hits(.cs_table("iron_iv_v1"), "s_units", FALSE, 1L))$unit_id, "A")
+  expect_length(DBI::dbGetQuery(con, .med_hits(.cs_table("iron_oral_v1"), "s_units", FALSE, 1L))$unit_id, 0)
+})
+
+test_that("T6 words: methods, protocol and risk title name both strategies and time zero at discharge", {
+  r <- t6_results()
+  lib <- lib_load()
+  m <- paste(r$methods, collapse = " ")
+  expect_match(m, "IV iron during the hospital stay, and oral iron during the hospital stay \\(an active comparator\\)")
+  expect_match(m, "Time zero was the discharge date")
+  expect_match(m, "counted as IV iron")
+  expect_false(grepl("grace period", m))
+  expect_false(grepl("\\{\\{", m))
+  p <- r$protocol
+  expect_match(p$`Target trial`[2], "Oral iron during the hospital stay")
+  expect_match(p$`Target trial`[4], "^From discharge")
+  expect_match(out_effect_text(r, lib, TRUE)$title, "IV iron during the hospital stay vs oral iron")
+})
+
+test_that("the T5 methods wording is unchanged by M7 (no treatment, time zero at admission)", {
+  m <- paste(t5_results()$methods, collapse = " ")
+  expect_match(m, "We compared two strategies: systemic corticosteroids within 1 day of admission \\(time zero\\), and no systemic corticosteroids in that period")
+  expect_match(m, "a sensitivity analysis excluded everyone who died within the grace period. A second sensitivity analysis repeated")
+})

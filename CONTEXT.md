@@ -119,6 +119,14 @@ _Avoid_: exposure, treatment group, arm
 In a treatment-decision question, the treatment strategy being tested (the I in PICO), and the group of study admissions assigned to it. It plays the role the exposure plays in an association question.
 _Avoid_: arm, treatment arm, exposure
 
+**Active comparator** (proposed, M7; awaits Steve's wording):
+A comparison group that receives a second treatment strategy instead of no treatment, such as oral iron compared with IV iron. Study admissions that received neither strategy are not eligible; those with both count as the intervention.
+_Avoid_: control drug, active control
+
+**Time zero at discharge** (proposed, M7; awaits Steve's wording):
+In a treatment-decision question, time zero set to the discharge date of the index admission, for a treatment chosen during the stay or at discharge. The stay is the treatment window, only patients alive at discharge and not discharged to hospice are eligible, covariates are still measured as of admission, and the outcome is counted from discharge.
+_Avoid_: discharge index date
+
 ### Windows and periods
 
 **Shifted date**:

@@ -208,7 +208,7 @@
     as the CMS heart failure readmission measure cohort. Plan M7 (T6).
 - id: iron_deficiency_v1
   role: condition
-  title: Iron deficiency without anemia (ICD-10-CM E61.1)
+  title: Iron deficiency (ICD-10-CM E61.1, without anemia)
   kind: codes
   file: iron_deficiency_v1.csv
   version: 1
@@ -227,3 +227,27 @@
     D55-D59 (hemolytic anemias) and D60-D64 (aplastic and other anemias).
     D57.3 (sickle-cell trait) is left out because trait is not anemia.
     Used as an exclusion for "iron deficiency without anemia". Plan M7 (T6).
+- id: iron_iv_v1
+  role: strategy
+  title: IV iron (intravenous iron orders)
+  kind: medication
+  file: iron_iv_v1.csv
+  version: 1
+  source_citation: >-
+    Medication orders whose generic name is an intravenous iron product
+    (iron sucrose, ferric carboxymaltose, ferumoxytol, ferric
+    derisomaltose, sodium ferric gluconate, iron dextran), given by an
+    intravenous or injection route. Names are a draft until check 25 shows
+    the Fresno export's spellings. Plan M7 (T6).
+- id: iron_oral_v1
+  role: strategy
+  title: Oral iron (iron tablets or liquid by mouth)
+  kind: medication
+  file: iron_oral_v1.csv
+  version: 1
+  source_citation: >-
+    Medication orders whose generic name is an oral iron salt (ferrous
+    sulfate, gluconate or fumarate, polysaccharide-iron complex, iron
+    bisglycinate, carbonyl iron), by mouth or feeding tube. Ferric citrate
+    is left out: it is prescribed as a phosphate binder in kidney disease,
+    not to replace iron. Names are a draft until check 25. Plan M7 (T6).

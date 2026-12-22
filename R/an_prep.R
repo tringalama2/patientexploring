@@ -51,17 +51,27 @@ an_prepare <- function(df, study, lib) {
 }
 
 # The treatment's short name: its code set title without the bracketed codes.
-.strategy_label <- function(study) {
+.strategy_label <- function(study) .set_label(study, study$strategies$treat)
+
+# A strategy code set's short name (its title without the bracketed codes).
+.set_label <- function(study, id) {
   cs <- .codesets_for(study)
-  t <- cs$title[cs$id == study$strategies$treat]
+  t <- cs$title[cs$id == (id %||% "")]
   if (!length(t)) return("Treatment")
   trimws(sub("\\s*\\([^)]*\\)\\s*$", "", t[1]))
+}
+
+# The comparison group's name: "No treatment", or the active comparator's
+# name (plan M7).
+.control_label <- function(study) {
+  if (.active_comparator(study)) .set_label(study, study$strategies$control) else "No treatment"
 }
 
 # "1 day", "2 days".
 .n_days <- function(n) sprintf("%d day%s", as.integer(n), if (as.integer(n) == 1L) "" else "s")
 
-# Pathway B: the groups are the arms, "No treatment" first (the reference).
+# Pathway B: the groups are the arms, the comparison group ("No treatment",
+# or the active comparator) first (the reference).
 .an_prepare_tte <- function(df, study, lib) {
   outcome <- study$outcome$variable
   covariates <- setdiff(as.character(unlist(study$covariates)), outcome)
@@ -72,11 +82,33 @@ an_prepare <- function(df, study, lib) {
   for (v in vars[kinds == "categorical"]) {
     df[[v]] <- ifelse(is.na(df[[v]]), "Unknown", as.character(df[[v]]))
   }
-  lv <- c("No treatment", .strategy_label(study))
+  lv <- c(.control_label(study), .strategy_label(study))
   df$.group <- factor(ifelse(df$treated %in% TRUE, lv[2], lv[1]), levels = lv)
   list(
     df = df, exposure = "treated", exposure_kind = "binary", groups = lv,
     outcome = outcome, outcome_kind = kinds[[outcome]], covariates = covariates, describe = describe,
     kinds = kinds, labels = labels
+  )
+}
+
+# Lower-case a label's first letter unless it starts an abbreviation
+# ("Oral iron" -> "oral iron", "IV iron" stays).
+.lc_first <- function(x) ifelse(grepl("^[A-Z][a-z]", x), paste0(tolower(substr(x, 1, 1)), substring(x, 2)), x)
+
+.uc_first <- function(x) paste0(toupper(substr(x, 1, 1)), substring(x, 2))
+
+# Words for a pathway B design (plan M7), shared by the methods, protocol,
+# risk table and screens: the two strategies, when treatment is assigned,
+# and what time zero is.
+.tte_words <- function(study) {
+  st <- study$strategies
+  active <- .active_comparator(study)
+  disch <- .tz_discharge(study)
+  treat <- .lc_first(.strategy_label(study))
+  when <- if (disch) "during the hospital stay" else sprintf("within %s of admission", .n_days(st$grace_days))
+  list(
+    active = active, disch = disch, treat = treat,
+    control = if (active) .lc_first(.set_label(study, st$control)) else paste("no", treat),
+    when = when, tz = if (disch) "discharge" else "admission"
   )
 }

@@ -23,5 +23,5 @@ from s_cand where rule_ok and type_ok and t0_ok and age_ok
 union all
 select 6, 'No exclusion diagnosis', count(*), count(distinct patient_id), '{{excl_reason}}'
 from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok
-{{icu_step}}
+{{icu_step}}{{disch_step}}
 {{last_step}}

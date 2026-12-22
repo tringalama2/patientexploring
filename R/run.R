@@ -141,7 +141,9 @@ pe_run_study <- function(con, study, lib = lib_load()) {
   other <- .other_rule(study)
   sens_rule <- tryCatch(.analyse_tte(build_analytic(con, other, lib), other, lib), error = function(e) NULL) %||%
     list(effect = NULL, n = NA_real_, events = NA_real_, arms = tibble::tibble(arm = NA_character_, n = NA_real_, events = NA_real_))
-  sens_grace <- .analyse_tte(b, study, lib, drop_grace_deaths = TRUE)
+  # Time zero at discharge has no grace period (everyone was alive at
+  # discharge), so that sensitivity analysis is left out (plan M7).
+  sens_grace <- if (!.tz_discharge(study)) .analyse_tte(b, study, lib, drop_grace_deaths = TRUE)
   rule_text <- function(s) if (identical(s$eligibility$dx_position, "principal")) "Principal diagnosis" else "Coded and present on admission"
   step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L,
     step = "Outcome and covariates recorded (analysed)",
@@ -168,7 +170,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
     sensitivity = rbind(
       .sens_tte_row(main, "Main", paste(rule_text(study), "cohort")),
       .sens_tte_row(sens_rule, "Sensitivity", paste(rule_text(other), "cohort")),
-      .sens_tte_row(sens_grace, "Sensitivity", sprintf("Excluding deaths in the %d-day grace period", as.integer(study$strategies$grace_days)))
+      if (!is.null(sens_grace)) .sens_tte_row(sens_grace, "Sensitivity", sprintf("Excluding deaths in the %d-day grace period", as.integer(study$strategies$grace_days)))
     ),
     protocol = out_protocol_table(study, lib),
     codesets = cs[cs$id %in% used, c("id", "title", "version", "draft")],

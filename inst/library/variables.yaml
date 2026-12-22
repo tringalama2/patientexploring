@@ -113,6 +113,16 @@
   params: {days: 90}
   caveat: "Deaths are those recorded in CHS Epic; deaths after discharge may be missed."
   version: 1
+- id: death_30d_discharge
+  label: Death within 30 days of discharge
+  kind: binary
+  roles: [outcome]
+  window: {start: 1, end: 30}
+  template: death_after_discharge
+  params: {days: 30}
+  anchor: discharge
+  caveat: "Counted from discharge; unknown for patients who died in hospital. Deaths are those recorded in CHS Epic and may be missed after discharge."
+  version: 1
 - id: readmit_30d
   label: Readmission within 30 days of discharge
   kind: binary

@@ -152,3 +152,9 @@ PE_DEPT_ADMIT_TYPE <- "ADMIT"
 # Width of the flow diagram in inches: a US Letter page (8.5 in) less 1-inch
 # margins, the Word export's body width (officer default page).
 PE_FLOW_WIDTH_IN <- 6.5
+
+# Discharge dispositions that end follow-up at discharge for a time zero at
+# discharge (plan M7, call 3): hospice. Matched as a regular expression on the
+# upper-cased disposition; a placeholder until check 25 shows the Fresno
+# spelling (check 13 showed death is "Deceased/Expired").
+PE_HOSPICE_DISPOSITION_REGEX <- "HOSPICE"
