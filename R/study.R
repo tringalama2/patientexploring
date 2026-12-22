@@ -35,6 +35,12 @@ study_new <- function(pathway = "association") {
   ), class = "pe_study")
 }
 
+# TRUE when time zero is the discharge date (plan M7).
+.tz_discharge <- function(study) identical(study$time_zero$anchor %||% "admission_date", "discharge_date")
+
+# TRUE when the comparison group is a second treatment (plan M7).
+.active_comparator <- function(study) !identical(study$strategies$control %||% "none", "none")
+
 #' Check a study against the library and the timing rules
 #' @param study a `pe_study`
 #' @param lib from [lib_load()]
@@ -86,6 +92,12 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     err <- c(err, "The youngest age is above the oldest age.")
   }
   for (x in e$exclusions) err <- c(err, check_set(x, "An exclusion"))
+  # Further diagnoses every admission must also carry, present on admission
+  # (plan M7: heart failure AND iron deficiency).
+  for (x in e$also_required) err <- c(err, check_set(x, "A required diagnosis"))
+  if (length(intersect(as.character(unlist(e$also_required)), as.character(unlist(e$exclusions))))) {
+    err <- c(err, "A diagnosis can't be both required and excluded.")
+  }
   if (!(e$icu_admission %||% "any") %in% c("any", "icu_only", "no_icu")) {
     err <- c(err, "Choose which stays to keep by ICU admission: all, ICU admissions only, or no ICU admissions.")
   }
@@ -107,15 +119,31 @@ study_validate <- function(study, lib, extra_codesets = character()) {
       err <- c(err, "A treatment-decision study compares treatments, so it has no separate exposure; clear the exposure.")
     }
     if (is.null(st$treat)) {
-      err <- c(err, "Choose the treatment to compare against no treatment.")
+      err <- c(err, "Choose the treatment (the intervention).")
     } else if (!st$treat %in% cs$id[cs$role == "strategy"]) {
       err <- c(err, "That code set can't define a treatment; choose a medication from the list.")
     } else {
       used_sets <- c(used_sets, st$treat)
     }
-    if (!identical(st$control %||% "none", "none")) err <- c(err, "The comparison group must be no treatment in this version.")
+    # Active comparator (plan M7): the comparison group is a second
+    # medication strategy instead of no treatment.
+    ctl <- st$control %||% "none"
+    if (!identical(ctl, "none")) {
+      if (!ctl %in% cs$id[cs$role == "strategy"] || !identical(cs$kind[match(ctl, cs$id)], "medication")) {
+        err <- c(err, "The comparison treatment must be a medication from the list, or no treatment.")
+      } else if (identical(ctl, st$treat)) {
+        err <- c(err, "The intervention and the comparison treatment are the same; choose a different comparison.")
+      } else {
+        used_sets <- c(used_sets, ctl)
+      }
+    }
     err <- c(err, timing_check_strategy(st$grace_days, st$new_user_days))
     ov <- lib[[study$outcome$variable %||% ""]]
+    # Time zero at discharge (plan M7, Steve 2026-12-21): follow-up starts at
+    # discharge, so the outcome must be counted from discharge too.
+    if (.tz_discharge(study) && !is.null(ov) && !identical(ov$anchor %||% "t0", "discharge")) {
+      err <- c(err, sprintf("%s is counted from admission; with time zero at discharge, choose an outcome counted from discharge, such as readmission.", ov$label))
+    }
     if (!is.null(ov) && identical(ov$params$codeset, st$treat %||% "")) {
       err <- c(err, sprintf("%s is the treatment itself, so it can't be the outcome; choose another outcome.", ov$label))
     }
@@ -124,6 +152,11 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     }
   } else {
     err <- c(err, check_var(study$exposure$variable, "exposure_a", "an exposure"))
+  }
+  if (!(study$time_zero$anchor %||% "admission_date") %in% c("admission_date", "discharge_date")) {
+    err <- c(err, "Time zero must be the admission date or the discharge date.")
+  } else if (!tte && .tz_discharge(study)) {
+    err <- c(err, "Time zero at discharge is for treatment-decision questions only; an association question starts at admission.")
   }
   err <- c(err, check_var(study$outcome$variable, "outcome", "an outcome"))
   covs <- as.character(unlist(study$covariates))
@@ -190,7 +223,7 @@ study_fill_defaults <- function(s) {
   ok <- .is_id(s$pathway) && .is_id(s$unit) && (is.null(s$title) || (is.character(s$title) && length(s$title) == 1L)) &&
     .is_opt_id(e$index_codeset) && .is_id(e$dx_position) && is.logical(e$include_observation) &&
     length(e$include_observation) == 1L && .is_opt_num(e$age_min) && .is_opt_num(e$age_max) &&
-    .is_id_list(e$exclusions %||% list()) && (is.null(e$icu_admission) || .is_id(e$icu_admission)) &&
+    .is_id_list(e$exclusions %||% list()) && .is_id_list(e$also_required %||% list()) && (is.null(e$icu_admission) || .is_id(e$icu_admission)) &&
     .is_id(s$time_zero$anchor) &&
     .is_opt_id(s$exposure$variable) && .is_opt_id(s$outcome$variable) &&
     .is_id_list(s$covariates %||% list()) && .is_id_list(s$describe %||% list())

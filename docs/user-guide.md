@@ -80,6 +80,7 @@ Each table's export has a **Scope of Export** step. For any table that would be 
 - Choose the Fresno data source. The app keeps Fresno rows only, and its dates run from June 1, 2020 to May 31, 2025 (the **data end**).
 - Export the tables marked *Yes* above, scoped as above. The app recognises each file by its columns, so file names don't matter, split files (e.g. `diagnoses1of2.csv`) are fine, and a missing table is simply treated as empty.
 - Put all the CSVs in one folder on your laptop, outside any shared drive. That folder is what you choose on screen 0.
+- **Big cohorts come in pieces.** PatientExploreR saves at most 1 million records per file, so a large cohort has to be split into several exports (for example by age band or by groups of codes). Put every piece in the same folder, loose or one subfolder per piece. A patient who falls in two pieces is not counted twice: a row that appears in more than one file is kept once. If any file has exactly 1,000,000 rows, screen 0 warns that it was probably cut off; split that piece again.
 
 ## 2. Pick your question type
 

@@ -8,32 +8,95 @@
 # Where-clause for medication orders (alias m) that match a medication code
 # set (plan M5b): a class or generic-name row, and a route row when the set has
 # any; labels trimmed and upper-cased; a start date; not cancelled (discontinued
-# before its start date).
+# before its start date). A generic-name row matches exactly or, with match
+# "prefix", the start of the name (real names can carry strength and form,
+# e.g. the PEDB dictionary's "propofol 10 mg/mL intravenous emulsion"). When
+# the generic name is blank the order name stands in: IV and compounded
+# orders in the Fresno export have a blank generic name, with the drug only in
+# medication_name (cocci-cohort 04_treatment.sql).
 .med_match <- function(set) {
+  gen <- "upper(trim(coalesce(nullif(trim(m.medication_generic_name), ''), m.medication_name)))"
   sprintf(paste0(
     "m.medication_order_start_date is not null\n",
     "    and (m.medication_order_discontinued_date is null or m.medication_order_discontinued_date >= m.medication_order_start_date)\n",
     "    and exists (select 1 from %1$s c where (c.field = 'pharm_class' and c.value = upper(trim(m.medication_pharmaceutical_class)))\n",
-    "      or (c.field = 'generic_name' and c.value = upper(trim(m.medication_generic_name))))\n",
+    "      or (c.field = 'generic_name' and (c.value = %2$s or (c.match = 'prefix' and starts_with(%2$s, c.value)))))\n",
     "    and (not exists (select 1 from %1$s c where c.field = 'route')\n",
     "      or exists (select 1 from %1$s c where c.field = 'route' and c.value = upper(trim(m.medication_route))))"
-  ), set)
+  ), set, gen)
 }
 
 # The new-user and arm SQL for a pathway B strategy. Strategies are medication
 # sets only: Fresno billing dates are all the admission day, so a billed
 # procedure can't be timed (checks 19-20; TAVR removed, Steve 2026-12-21).
-.strategy_sql <- function(strat) {
+.strategy_sql <- function(strat, disch = FALSE) {
   cs <- lib_codesets()
   if (!identical(cs$kind[match(strat$treat, cs$id)], "medication")) stop("not a medication strategy set: ", strat$treat)
   set <- .cs_table(strat$treat)
   m <- .med_match(set)
-  list(
+  ctl <- strat$control %||% "none"
+  active <- !identical(ctl, "none")
+  if (!active && !disch) {
+    return(list(
+      new_user = .fill(.pe_sql("new_user_med", "study"), list(
+        treat_set = set, med_match = m, new_user_days = as.integer(strat$new_user_days))),
+      var_strategy = .fill(.pe_sql("strategy_med", "study"), list(
+        treat_set = set, med_match = m, grace_days = as.integer(strat$grace_days)))
+    ))
+  }
+  # Plan M7: an active comparator and/or time zero at discharge.
+  if (active && !identical(cs$kind[match(ctl, cs$id)], "medication")) stop("not a medication strategy set: ", ctl)
+  grace <- as.integer(strat$grace_days)
+  m_all <- if (active) sprintf("((%s)\n    or (%s))", m, .med_match(.cs_table(ctl))) else m
+  out <- list(
     new_user = .fill(.pe_sql("new_user_med", "study"), list(
-      treat_set = set, med_match = m, new_user_days = as.integer(strat$new_user_days))),
-    var_strategy = .fill(.pe_sql("strategy_med", "study"), list(
-      treat_set = set, med_match = m, grace_days = as.integer(strat$grace_days)))
+      treat_set = set, med_match = m_all, new_user_days = as.integer(strat$new_user_days))),
+    var_strategy = .fill(.pe_sql("strategy_med2", "study"), list(
+      treat_hits = .med_hits(set, "s_units", disch, grace),
+      grace_death = if (disch) "false" else sprintf(paste0(
+        "(coalesce(a.inhospital_death, false) and a.discharge_date <= u.t0 + %1$d)\n",
+        "         or coalesce(p.death_date >= u.t0 and p.death_date <= u.t0 + %1$d, false)"), grace)))
   )
+  if (active) {
+    out$new_user <- sub("create or replace temp table s_units as", "create or replace temp table s_units_nu as", out$new_user, fixed = TRUE)
+    out$received <- paste0(
+      "-- received: an active comparator keeps only units that received one of the\n",
+      "-- two strategies in the treatment window (plan M7, call 1).\n",
+      "create or replace temp table s_units as\nselect u.* from s_units_nu u\nwhere u.unit_id in (\n",
+      "select unit_id from (\n", .med_hits(set, "s_units_nu", disch, grace), "\n) h1\nunion\n",
+      "select unit_id from (\n", .med_hits(.cs_table(ctl), "s_units_nu", disch, grace), "\n) h2\n)")
+  }
+  out
+}
+
+# Units with an order from `set` in the treatment window, and the first day
+# (from admission) of such an order. Time zero at admission: an inpatient
+# order on the admission starting in [T0, T0 + grace]. Time zero at discharge
+# (plan M7, call 2): any order on the admission encounter, inpatient or a
+# discharge prescription, that starts in the stay or was ordered in it.
+.med_hits <- function(set, units, disch, grace) {
+  m <- .med_match(set)
+  if (disch) {
+    sprintf(paste0(
+      "  select u.unit_id, min(date_diff('day', u.t0, m.medication_order_start_date)) as day\n",
+      "  from %s u\n",
+      "  join std_medication_orders m on m.patient_id = u.patient_id and m.medication_orders_encounter_id = u.encounter_id\n",
+      "  where %s\n",
+      "    and m.medication_order_start_date >= u.t0\n",
+      "    and (m.medication_order_start_date <= u.discharge_date\n",
+      "      or m.medication_order_ordered_date between u.t0 and u.discharge_date)\n",
+      "  group by u.unit_id"), units, m)
+  } else {
+    sprintf(paste0(
+      "  select u.unit_id, min(date_diff('day', u.t0, m.medication_order_start_date)) as day\n",
+      "  from %s u\n",
+      "  join std_medication_orders m on m.patient_id = u.patient_id and m.medication_orders_encounter_id = u.encounter_id\n",
+      "  where upper(trim(m.medication_order_mode)) = 'INPATIENT'\n",
+      "    and %s\n",
+      "    and m.medication_order_start_date >= u.t0\n",
+      "  group by u.unit_id\n",
+      "  having min(date_diff('day', u.t0, m.medication_order_start_date)) <= %d"), units, m, grace)
+  }
 }
 
 # Join condition between a registered code set (alias c) and a code column.
@@ -62,10 +125,12 @@
     if (amax < 999) sprintf("Older than %d years", amax) else "Age not recorded"
   excl <- as.character(unlist(e$exclusions))
   cs <- .codesets_for(study)
-  titles <- vapply(excl, function(id) {
+  title_of <- function(id) {
     t <- cs$title[cs$id == id]
     if (length(t) && nzchar(t[1])) trimws(sub("\\s*\\([^)]*\\)\\s*$", "", t[1])) else id
-  }, "")
+  }
+  titles <- vapply(excl, title_of, "")
+  also <- as.character(unlist(e$also_required))
   principal <- identical(e$dx_position, "principal")
   list(
     rule_reason = if (!principal) "Index code not present on admission" else if (tte)
@@ -77,8 +142,14 @@
     excl_reason = if (length(excl)) sprintf("Exclusion diagnosis present on admission (%s)", paste(titles, collapse = "; ")) else
       "Exclusion diagnosis present on admission",
     first = "Later admissions of the same patient (only the first qualifying admission counts)",
-    new_user = if (tte) sprintf("Treated in the %d days before admission (not new users)",
-      as.integer(study$strategies$new_user_days)) else ""
+    new_user = if (!tte) "" else if (.active_comparator(study)) sprintf("%s or %s running in the %d days before admission (not new users)",
+      .set_label(study, study$strategies$treat), .lc_first(.set_label(study, study$strategies$control)), as.integer(study$strategies$new_user_days)) else
+      sprintf("Treated in the %d days before admission (not new users)", as.integer(study$strategies$new_user_days)),
+    received = if (tte && .active_comparator(study)) sprintf("Received neither %s nor %s %s",
+      .lc_first(.set_label(study, study$strategies$treat)), .lc_first(.set_label(study, study$strategies$control)),
+      if (.tz_discharge(study)) "during the stay" else sprintf("within %s of admission", .n_days(study$strategies$grace_days))) else "",
+    disch = "Died in hospital or discharged to hospice",
+    also_titles = paste(.lc_first(vapply(also, title_of, "")), collapse = " and ")
   )
 }
 
@@ -105,8 +176,10 @@ PE_COMORB_CODESETS <- c(
 .study_codesets <- function(study, lib) {
   vs <- unlist(lapply(.study_vars(study), function(v) lib[[v]]$params$codeset))
   cm <- if (.study_needs_comorb(study, lib)) unname(PE_COMORB_CODESETS)
-  unique(c(study$eligibility$index_codeset, as.character(unlist(study$eligibility$exclusions)), vs, cm,
-    if (identical(study$pathway, "tte")) study$strategies$treat))
+  unique(c(study$eligibility$index_codeset, as.character(unlist(study$eligibility$exclusions)),
+    as.character(unlist(study$eligibility$also_required)), vs, cm,
+    if (identical(study$pathway, "tte")) study$strategies$treat,
+    if (identical(study$pathway, "tte") && .active_comparator(study)) study$strategies$control))
 }
 
 # Follow-up rule for the outcome (plan M3, decision 9): outcomes anchored at
@@ -139,6 +212,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   anchored_t0 <- !identical(ovar$anchor %||% "t0", "discharge")
   bounds <- timing_t0_bounds(if (anchored_t0) timing_horizon(ovar) else 0L)
   excl <- as.character(unlist(e$exclusions))
+  also <- as.character(unlist(e$also_required))
   excl_sql <- if (length(excl)) {
     paste(sprintf(
       "select x.encounter_id from d_admission_dx x join %s c on %s where x.poa_not_no",
@@ -161,6 +235,8 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
     no_icu = "coalesce(not icu.is_icu, false)")
   index_only <- identical(study$unit, "index_admission")
   tte <- identical(study$pathway, "tte")
+  disch <- tte && .tz_discharge(study)
+  active <- tte && .active_comparator(study)
   strat <- study$strategies
 
   out <- c(
@@ -172,15 +248,23 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       include_obs = if (isTRUE(e$include_observation)) "true" else "false",
       t0_min = format(bounds[1]), t0_max = format(bounds[2]), followup = .followup_sql(ovar),
       age_min = as.integer(e$age_min %||% 0L), age_max = as.integer(e$age_max %||% 999L),
-      icu_join = icu_join, icu_expr = icu_expr
+      icu_join = icu_join, icu_expr = icu_expr,
+      also_col = if (length(also)) paste0(",\n       ", paste(sprintf(
+        "a.encounter_id in (select x.encounter_id from d_admission_dx x join %s c on %s where x.poa_not_no)",
+        vapply(also, .cs_table, ""), .cs_match("x.icd10_norm")), collapse = "\n         and "), " as also_ok") else "",
+      disch_col = if (disch) sprintf(paste0(",\n       (not coalesce(a.inhospital_death, false)\n",
+        "        and not coalesce(regexp_matches(upper(a.discharge_disposition), '%s'), false)) as disch_ok"),
+        PE_HOSPICE_DISPOSITION_REGEX) else ""
     )),
-    units = .fill(.pe_sql("units", "study"), list(index_filter = if (index_only) "rn = 1" else "true"))
+    units = .fill(.pe_sql("units", "study"), list(index_filter = if (index_only) "rn = 1" else "true",
+      disch_filter = paste0(if (length(also)) " and also_ok" else "", if (disch) " and disch_ok" else "")))
   )
   if (tte) {
     # Pathway B: new users only (dev spec 4.5), counted as flow step 8.
     out[["units_all"]] <- "create or replace temp table s_units_all as select * from s_units"
-    strat_sql <- .strategy_sql(strat)
+    strat_sql <- .strategy_sql(strat, disch)
     out[["new_user"]] <- strat_sql[["new_user"]]
+    if (active) out[["received"]] <- strat_sql[["received"]]
   }
   # Outcomes some units can't have (icu_transfer: admitted straight to the
   # ICU) drop those units as the last flow step (Steve, 2026-12-21).
@@ -205,11 +289,24 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
     ), if (identical(icu_rule, "icu_only")) "Admitted to the ICU" else "Not admitted to the ICU",
       q(if (identical(icu_rule, "icu_only")) "Not admitted to the ICU, or admitting unit not recorded" else
         "Admitted to the ICU, or admitting unit not recorded")),
+    disch_step = paste0(
+      if (!length(also)) "" else sprintf(paste0(
+        "\nunion all\nselect 6.6, '%s', count(*), count(distinct patient_id), '%s'\n",
+        "from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok and also_ok"),
+        q(sprintf("Also coded with %s", rs$also_titles)), q(sprintf("No %s present on admission", rs$also_titles))),
+      if (!disch) "" else sprintf(paste0(
+        "\nunion all\nselect 6.7, 'Alive at discharge, not to hospice', count(*), count(distinct patient_id), '%s'\n",
+        "from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok%s and disch_ok"), q(rs$disch),
+        if (length(also)) " and also_ok" else "")),
     type_label = if (isTRUE(e$include_observation)) "Admission or observation stay" else "Inpatient admission",
     last_step = if (tte) {
       paste0(first_adm, "s_units_all\n", sprintf(
-        "union all\nselect 8, 'New users: no treatment in the %d days before admission', count(*), count(distinct patient_id), '%s'\nfrom s_units",
-        as.integer(strat$new_user_days), q(rs$new_user)))
+        "union all\nselect 8, 'New users: no %s in the %d days before admission', count(*), count(distinct patient_id), '%s'\nfrom %s",
+        if (active) "treatment with either strategy" else "treatment", as.integer(strat$new_user_days), q(rs$new_user),
+        if (active) "s_units_nu" else "s_units"),
+        if (active) sprintf(
+          "\nunion all\nselect 8.5, 'Received one of the two strategies', count(*), count(distinct patient_id), '%s'\nfrom s_units",
+          q(rs$received)) else "")
     } else if (index_only) {
       paste0(first_adm, "s_units")
     } else {
@@ -217,7 +314,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
     }
   )))
   if (!is.null(at_risk)) {
-    n_last <- if (tte) 8L else if (index_only) 7L else 6L
+    n_last <- if (active) 9L else if (tte) 8L else if (index_only) 7L else 6L
     # the steps before this one count the units before the at-risk drop
     out[["flow"]] <- sub("from s_units\\s*$", "from s_units_pre_risk", out[["flow"]])
     out[["flow"]] <- paste0(out[["flow"]], sprintf(

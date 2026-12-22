@@ -77,6 +77,7 @@ test_that("the outcome can't be the treatment itself (review I3)", {
   orders <- as.data.frame(orders, stringsAsFactors = FALSE)
   names(orders) <- cols
   for (d in cols[7:9]) orders[[d]] <- as.Date(orders[[d]])
+  orders$medication_name <- orders$medication_generic_name
   DBI::dbWriteTable(con, "std_medication_orders", orders)
   duckdb::duckdb_register(con, "codeset_glucocorticoid_systemic_v1",
     patientexploring:::.normalize_codeset(lib_codeset("glucocorticoid_systemic_v1")))
@@ -159,6 +160,13 @@ test_that("a long-running order that started before the washout but runs into it
   expect_equal(r$unit_id, "u2")
   r <- .med_con(.ords(
     .ord("p1", "e0", "2022-06-01", mode = "Outpatient", end = "2023-06-01", disc = "2022-07-01") # stopped early
+  ))
+  expect_equal(r$unit_id, c("u1", "u2"))
+  # A hospital order from an old stay: scheduled to end within that stay, but
+  # its discontinued date was stamped months later (real Fresno export, check
+  # 27h, 2026-12-22). It ended before the washout, so u1 is still a new user.
+  r <- .med_con(.ords(
+    .ord("p1", "e0", "2022-09-01", end = "2022-09-05", disc = "2022-12-20")
   ))
   expect_equal(r$unit_id, c("u1", "u2"))
 })

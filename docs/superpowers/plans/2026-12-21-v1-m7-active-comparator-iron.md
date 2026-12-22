@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Pathway B can compare two treatments (an active comparator) instead of a treatment against none, with time zero at discharge. Test T6 runs end to end: in heart failure admissions with iron deficiency and no anemia, IV iron during the stay vs oral iron, with readmission within 30 days of discharge as the outcome.
+**Goal:** Pathway B can compare two treatments (an active comparator) instead of a treatment against none, with time zero at discharge. Test T6 runs end to end: in heart failure admissions (anemia included and adjusted for, see "Change after real data"), IV iron during the stay vs oral iron, with readmission within 30 days of discharge as the outcome.
 
 **Why (Steve, 2026-12-21):** Steve asked for this as the next pathway B test once the CAP steroid test (M5b) is done. On the decision card he chose time zero at discharge. Oral iron is usually prescribed at discharge, and readmission is counted from discharge, so time zero at admission would put most oral iron in neither group.
 
@@ -17,6 +17,17 @@ Covariates stay measured as of admission. Outcomes are measured from time zero (
 **Tech stack:** R 4.6, DuckDB, WeightIt/cobalt/marginaleffects (unchanged), Shiny.
 
 **Spec:** the design spec `docs/superpowers/specs/2026-12-16-patientexploring-design.md` (§6 screen 4, §8 test cases, §12 calls), plus the M5 and M5b plans beside this one. Glossary: CONTEXT.md (PR 20).
+
+## Change after real data (Steve, 2026-12-22)
+
+Check 25 and check 28 on a right heart failure export (about 330 patients) showed the planned cohort can't be studied at Fresno: E61.1 was coded for fewer than 11 patients, and none of the 209 patients without anemia got IV iron during the stay (IV iron went mostly to patients with anemia). Steve chose to **include patients with anemia and adjust for it**. T6 now:
+
+- has no anemia exclusion and, pending Steve's answer, no iron deficiency code requirement (the iron order marks the clinician's diagnosis; `also_required` stays in the engine and is tested);
+- adds the library covariate `anemia` (D50-D64, not D57.3, present on admission or in the 365 days before), measured before any treatment in the stay;
+- uses the washout stop rule "earlier of scheduled end and discontinued date" (discontinued dates on hospital orders are often stamped months after discharge);
+- runs identically on an export without labs or billing, so a smaller download (heart failure patients with any iron order, full history, no labs or billing) gives the same analysed group.
+
+The original question (iron deficiency without anemia, as in IRONOUT-HF's population) stays answerable on synthetic data and in exports where E61.1 is coded.
 
 ## Target trials (verified on PubMed, 2026-12-21)
 

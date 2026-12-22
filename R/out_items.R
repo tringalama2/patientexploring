@@ -63,7 +63,8 @@ out_result_items <- function(results, lib, exact_counts = FALSE) {
     item("effect", "Table 3", sprintf("Risk of %s by Treatment Strategy", tc(outc)),
       c(tx$notes, "CI, confidence interval."), short = "Table 3: Outcomes"),
     item("sensitivity", "Table 4", "Sensitivity Analyses",
-      c("The main analysis repeated with the other diagnosis rule, and excluding patients who died within the grace period.", hidden),
+      c(if (.tz_discharge(study)) "The main analysis repeated with the other diagnosis rule." else
+        "The main analysis repeated with the other diagnosis rule, and excluding patients who died within the grace period.", hidden),
       short = "Table 4: Sensitivity"),
     item("protocol", "eTable 1", "Protocol of the Target Trial and Its Emulation", supplement = TRUE),
     item("balance", "eTable 2", "Standardized Mean Differences Before and After Weighting",

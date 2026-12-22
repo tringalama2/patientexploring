@@ -293,7 +293,7 @@ pe_build_db <- function(data_dir, progress = NULL) {
       DBI::dbExecute(con, sprintf("CREATE TABLE %s AS SELECT %s WHERE false", std, paste(sel, collapse = ", ")))
       tab_rows[[t]] <- data.frame(
         table_name = t, n_files = 0L, n_rows_read = 0, n_rows_kept = 0,
-        n_dropped_non_fresno = 0, n_missing_columns = nrow(cols)
+        n_duplicate_rows = 0, n_dropped_non_fresno = 0, n_missing_columns = nrow(cols)
       )
       phi_log(p$log_file, "load_table", table = t, files = 0L, rows_kept = 0L)
       next
@@ -310,6 +310,20 @@ pe_build_db <- function(data_dir, progress = NULL) {
       phi_log(p$log_file, "load_non_strict_csv", table = t)
       DBI::dbExecute(con, read_sql("false"))
     })
+    # Rows per file (all rows read, before duplicates and the Fresno filter):
+    # also how a file cut off at the export limit is found.
+    fr <- DBI::dbGetQuery(con, "SELECT filename, count(*)::DOUBLE AS n FROM _raw GROUP BY filename")
+    rel <- files[match(fr$filename, full)]
+    file_rows[rel] <- fr$n
+    n_read <- sum(fr$n)
+    n_dup <- 0
+    if (length(files) > 1L) {
+      raw_cols <- setdiff(DBI::dbListFields(con, "_raw"), "filename")
+      DBI::dbExecute(con, glue::glue(.pe_sql("dedup_raw"),
+        cols = paste(.qi(raw_cols), collapse = ", "), .open = "{{", .close = "}}"
+      ))
+      n_dup <- n_read - DBI::dbGetQuery(con, "SELECT count(*)::DOUBLE AS n FROM _raw")$n
+    }
     present <- tolower(DBI::dbListFields(con, "_raw"))
     fresno <- as.character(DBI::dbQuoteString(con, PE_FRESNO_SOURCE))
     # Keep Fresno rows. Patients must say their source; other tables use their
@@ -343,11 +357,6 @@ pe_build_db <- function(data_dir, progress = NULL) {
       std_name = std, select_list = paste(sel, collapse = ",\n       "),
       keep_where = keep_where, distinct = distinct, .open = "{{", .close = "}}"
     ))
-
-    # Rows per file (all rows read, before the Fresno filter).
-    fr <- DBI::dbGetQuery(con, "SELECT filename, count(*)::DOUBLE AS n FROM _raw GROUP BY filename")
-    rel <- files[match(fr$filename, full)]
-    file_rows[rel] <- fr$n
 
     # data_source values with row counts, before the Fresno filter (open
     # item O2: confirms the real Fresno value). Source labels, not patient data.
@@ -383,7 +392,6 @@ pe_build_db <- function(data_dir, progress = NULL) {
       if (length(ic) == 0L) return(NULL)
       stats::setNames(ic, paste(cl, names(ic), sep = "|"))
     }))
-    n_read <- DBI::dbGetQuery(con, "SELECT count(*)::DOUBLE AS n FROM _raw")$n
     n_kept <- DBI::dbGetQuery(con, sprintf("SELECT count(*)::DOUBLE AS n FROM %s", std))$n
     if (length(conds)) {
       agg <- paste(sprintf("count(*) FILTER (WHERE %s)::DOUBLE AS %s", conds, .qi(names(conds))), collapse = ",\n")
@@ -409,12 +417,14 @@ pe_build_db <- function(data_dir, progress = NULL) {
     }
     tab_rows[[t]] <- data.frame(
       table_name = t, n_files = length(files), n_rows_read = n_read,
-      n_rows_kept = n_kept, n_dropped_non_fresno = n_read - n_kept,
+      n_rows_kept = n_kept, n_duplicate_rows = n_dup,
+      n_dropped_non_fresno = n_read - n_dup - n_kept,
       n_missing_columns = sum(!cols$column %in% present)
     )
     DBI::dbExecute(con, "DROP TABLE _raw")
     phi_log(p$log_file, "load_table",
-      table = t, files = length(files), rows_read = n_read, rows_kept = n_kept,
+      table = t, files = length(files), rows_read = n_read, duplicate_rows = n_dup,
+      rows_kept = n_kept,
       issues = if (is.null(issues[[t]])) 0 else sum(issues[[t]]$n_failed)
     )
   }
@@ -442,7 +452,9 @@ pe_build_db <- function(data_dir, progress = NULL) {
 #' @return a list: `patients`, `admissions` (inpatient admissions, no
 #'   observation stays), `admissions_in_window` (T0 in the enrollment window,
 #'   design 4.1), `admissions_with_principal`, `date_min`, `date_max`,
-#'   `dropped_non_fresno`, `load_issues` (aggregates only)
+#'   `dropped_non_fresno`, `duplicate_rows` (rows repeated across split files,
+#'   counted once), `capped_files` (files at the export row limit, probably cut
+#'   off), `load_issues` (aggregates only)
 #' @export
 pe_db_summary <- function(con) {
   q <- function(sql) DBI::dbGetQuery(con, sql)
@@ -462,6 +474,17 @@ pe_db_summary <- function(con) {
     date_min = as.Date(enc$dmin),
     date_max = as.Date(enc$dmax),
     dropped_non_fresno = q("SELECT coalesce(sum(n_dropped_non_fresno), 0)::DOUBLE AS n FROM _meta_tables")$n,
+    duplicate_rows = q("SELECT coalesce(sum(n_duplicate_rows), 0)::DOUBLE AS n FROM _meta_tables")$n,
+    capped_files = length(.capped_files(with(
+      q("SELECT file, n_rows FROM _meta_load WHERE n_rows IS NOT NULL"), stats::setNames(n_rows, file)
+    ))),
     load_issues = q("SELECT coalesce(sum(n_failed), 0)::DOUBLE AS n FROM _load_issues")$n
   )
+}
+
+# Files whose row count sits at the PatientExploreR export limit: the export
+# was probably cut off there. One row either side allows for a counted header.
+.capped_files <- function(n_rows) {
+  hit <- !is.na(n_rows) & abs(n_rows - PE_EXPORT_ROW_CAP) <= 1
+  names(n_rows)[hit] %||% character(0)
 }

@@ -24,9 +24,10 @@ test_that("sepsis adds organism-specific and postprocedural codes", {
   expect_true(all(x$match[x$code %in% c("A392", "A393", "A394", "T8144", "T8112")] == "prefix"))
 })
 
-test_that("every shipped code set is signed off (Steve, 2026-12-20; M5b sets 2026-12-21)", {
+test_that("every shipped code set is signed off except M7's drafts (Steve, 2026-12-20; M5b sets 2026-12-21)", {
   cs <- lib_codesets()
-  expect_equal(cs$id[cs$draft], character(0))
+  m7_drafts <- c("hf_v1", "iron_deficiency_v1", "anemia_v1", "iron_iv_v1", "iron_oral_v1")
+  expect_true(all(cs$id[cs$draft] %in% m7_drafts))
   expect_equal(cs$version[match(signed, cs$id)], c(2L, 2L, 3L))
 })
 
@@ -37,4 +38,14 @@ test_that("choosing cirrhosis puts the reason for its code set in the methods", 
   expect_match(txt, "Shearer")
   expect_match(txt, "K74.3", fixed = TRUE)
   expect_false(grepl("Shearer", out_methods(t1_study(), lib_load())))
+})
+
+test_that("M7 condition sets: anemia leaves out iron deficiency and sickle-cell trait; heart failure has I50 and I11.0", {
+  m <- function(id, codes) {
+    x <- lib_codeset(id)
+    vapply(codes, function(cd) any((x$match == "exact" & x$code == cd) | (x$match == "prefix" & startsWith(cd, x$code))), TRUE)
+  }
+  expect_equal(unname(m("anemia_v1", c("E611", "D509", "D649", "D573", "D571"))), c(FALSE, TRUE, TRUE, FALSE, TRUE))
+  expect_equal(unname(m("hf_v1", c("I5022", "I110", "I119", "I0981"))), c(TRUE, TRUE, FALSE, TRUE))
+  expect_equal(unname(m("iron_deficiency_v1", c("E611", "D509"))), c(TRUE, FALSE))
 })

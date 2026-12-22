@@ -1,0 +1,10 @@
+field,value,match,description
+generic_name,IRON SUCROSE,prefix,Iron sucrose (Venofer)
+generic_name,FERRIC CARBOXYMALTOSE,prefix,Ferric carboxymaltose (Injectafer)
+generic_name,FERUMOXYTOL,prefix,Ferumoxytol (Feraheme)
+generic_name,FERRIC DERISOMALTOSE,prefix,Ferric derisomaltose (Monoferric)
+generic_name,SODIUM FERRIC GLUCONATE COMPLEX,prefix,Sodium ferric gluconate complex in sucrose (Ferrlecit)
+generic_name,IRON DEXTRAN,prefix,Iron dextran (INFeD)
+route,INTRAVENOUS,exact,Intravenous
+route,IV,exact,Intravenous (abbreviation)
+route,INJECTION,exact,Injection (the Fresno export's label for parenteral routes; check 23)

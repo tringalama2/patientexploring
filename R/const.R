@@ -88,7 +88,12 @@ PE_MIN_HEADER_MATCH <- 0.8
 
 # Bump whenever the std_* layout or load rules change: a cached pedb.duckdb
 # built under another version is rebuilt on open (dev spec 4.1 step 6).
-PE_SCHEMA_VERSION <- 9L # 9: departments table (2026-12-21)
+PE_SCHEMA_VERSION <- 10L # 10: rows repeated across split files counted once (2026-12-22)
+
+# PatientExploreR exports at most this many records per file (Steve, PEDB
+# export screen, 2026-12-22). A file with exactly this many rows was probably
+# cut off, so the load screen and fresno_checks.R warn about it.
+PE_EXPORT_ROW_CAP <- 1e6
 
 # Study defaults (dev spec 4.4/4.5). Not used by the spike yet.
 PE_LOOKBACK_DAYS <- 365L
@@ -152,3 +157,9 @@ PE_DEPT_ADMIT_TYPE <- "ADMIT"
 # Width of the flow diagram in inches: a US Letter page (8.5 in) less 1-inch
 # margins, the Word export's body width (officer default page).
 PE_FLOW_WIDTH_IN <- 6.5
+
+# Discharge dispositions that end follow-up at discharge for a time zero at
+# discharge (plan M7, call 3): hospice. Matched as a regular expression on the
+# upper-cased disposition; a placeholder until check 25 shows the Fresno
+# spelling (check 13 showed death is "Deceased/Expired").
+PE_HOSPICE_DISPOSITION_REGEX <- "HOSPICE"

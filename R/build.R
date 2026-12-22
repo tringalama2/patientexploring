@@ -29,7 +29,7 @@
   registered <- character(0)
   on.exit({
     for (t in c("s_analytic", paste0("s_var_", .study_vars(study)), "s_hfrs", "s_charlson", "s_elix",
-                "s_dx_base", "s_flow", "s_units", "s_units_all", "s_units_pre_risk", "s_var_strategy", "s_cand")) {
+                "s_dx_base", "s_flow", "s_units", "s_units_all", "s_units_pre_risk", "s_units_nu", "s_var_strategy", "s_cand")) {
       try(DBI::dbExecute(con, sprintf("drop table if exists %s", t)), silent = TRUE)
     }
     for (r in registered) try(duckdb::duckdb_unregister(con, r), silent = TRUE)

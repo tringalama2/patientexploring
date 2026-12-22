@@ -39,16 +39,45 @@ CREATE OR REPLACE MACRO age_at(p, d) AS
 CREATE OR REPLACE MACRO enc_pat(e) AS e // {{k_enc}};
 CREATE OR REPLACE MACRO enc_id(e) AS 'E' || lpad(e::VARCHAR, 9, '0');
 -- 2010-01-01 .. 2025-05-31 (5,629 days)
-CREATE OR REPLACE MACRO enc_date(e) AS
+CREATE OR REPLACE MACRO enc_date_base(e) AS
   DATE '2010-01-01' + floor(u(e, 'date') * 5630)::INTEGER;
-CREATE OR REPLACE MACRO enc_inpt(e) AS u(e, 'inpt') < 0.08;
+-- Heart failure (T6, plan M7, generator v9): {{hf_rate}} of each patient's
+-- first encounter (slot 0) is a heart failure admission (0 in the shipped
+-- profiles, so the committed tiny set is unchanged). Age confounds IV iron
+-- vs readmission: with a = (age - 18) / 82 clamped to [0, 1], IV iron goes
+-- to 0.10 + 0.60a and readmission within 30 days is 0.05 + 0.30a, with no
+-- iron effect (true risk difference 0). A readmission is the patient's next
+-- encounter (slot 1), made inpatient and dated 1 to 30 days after discharge.
+CREATE OR REPLACE MACRO enc_hf(e) AS e % {{k_enc}} = 0 AND u(e, 'hf') < {{hf_rate}};
+CREATE OR REPLACE MACRO hf_agefrac(e) AS
+  least(greatest((age_at(enc_pat(e), enc_date_base(e)) - 18) / 82.0, 0.0), 1.0);
+CREATE OR REPLACE MACRO hf_los(e) AS 1 + floor(u(e, 'hflos') * 6)::INTEGER;
+CREATE OR REPLACE MACRO enc_hf_re(e) AS enc_hf(e) AND u(e, 'hfre') < 0.05 + 0.30 * hf_agefrac(e);
+CREATE OR REPLACE MACRO enc_hf_readmit(e) AS e % {{k_enc}} = 1 AND enc_hf_re(e - 1);
+CREATE OR REPLACE MACRO enc_date(e) AS
+  CASE WHEN enc_hf_readmit(e) THEN enc_date_base(e - 1) + hf_los(e - 1) + 1 + floor(u(e, 'hfred') * 30)::INTEGER
+       ELSE enc_date_base(e) END;
+CREATE OR REPLACE MACRO enc_inpt(e) AS u(e, 'inpt') < 0.08 OR enc_hf(e) OR enc_hf_readmit(e);
+-- HF admissions: 60% iron deficiency E61.1, 20% anemia D50.9 (excluded), the
+-- rest neither; 3% die in hospital and 3% go to hospice.
+CREATE OR REPLACE MACRO enc_hf_idef(e) AS enc_hf(e) AND u(e, 'hfid') < 0.60;
+CREATE OR REPLACE MACRO enc_hf_anem(e) AS enc_hf(e) AND NOT enc_hf_idef(e) AND u(e, 'hfan') < 0.50;
+CREATE OR REPLACE MACRO enc_hf_hospice(e) AS enc_hf(e) AND u(e, 'hfhos') < 0.03;
+-- Iron orders on HF admissions alive at discharge: IV iron inpatient on day 1
+-- (0.10 + 0.60a); oral iron as a discharge prescription (outpatient mode on
+-- the admission, ordered and started on the discharge day) for 85% of the
+-- rest and 30% of the IV group (both: counts as IV); the rest neither.
+CREATE OR REPLACE MACRO enc_hf_iv(e) AS enc_hf(e) AND u(e, 'hfiv') < 0.10 + 0.60 * hf_agefrac(e);
+CREATE OR REPLACE MACRO enc_hf_po(e) AS
+  enc_hf(e) AND u(e, 'hfpo') < CASE WHEN enc_hf_iv(e) THEN 0.30 ELSE 0.85 END;
 -- planted PE cohort: {{pe_rate}} of admissions (1.5% in the full profile) have a
 -- principal I26.x diagnosis
-CREATE OR REPLACE MACRO enc_pe(e) AS enc_inpt(e) AND u(e, 'pe') < {{pe_rate}};
+CREATE OR REPLACE MACRO enc_pe(e) AS enc_inpt(e) AND NOT enc_hf(e) AND u(e, 'pe') < {{pe_rate}};
 -- fractional LOS: 1.7% of admissions under one day (whole-day LOS 0), the
 -- rest 1 to 12 days (spike Task 8 second run: LOS = 0 on 1.7%)
 CREATE OR REPLACE MACRO enc_los_fract(e) AS
   CASE WHEN NOT enc_inpt(e) THEN NULL
+       WHEN enc_hf(e) THEN hf_los(e) + 0.25
        WHEN u(e, 'los0') < 0.017 THEN round(0.05 + u(e, 'losf') * 0.9, 2)
        ELSE round(1 + u(e, 'los') * 11, 2) END;
 CREATE OR REPLACE MACRO enc_los(e) AS
@@ -65,18 +94,18 @@ CREATE OR REPLACE MACRO enc_princ(e) AS
 -- Secondary PE: 2% of other admissions bill I26.99 present on admission in
 -- slot 2 (any-position cohort only).
 CREATE OR REPLACE MACRO enc_pe2(e) AS
-  enc_inpt(e) AND NOT enc_pe(e) AND u(e, 'pe2') < 0.02;
+  enc_inpt(e) AND NOT enc_hf(e) AND NOT enc_pe(e) AND u(e, 'pe2') < 0.02;
 -- Sepsis (T3): {{sepsis_rate}} of other admissions bill A41.9 present on
 -- admission; a quarter of them also bill cirrhosis (K74.60) present on
 -- admission. Planted effect: in-hospital death odds ratio 2.0 for cirrhosis
 -- (death 10% without, 18.18% with: odds 0.111 vs 0.222).
 CREATE OR REPLACE MACRO enc_sepsis(e) AS
-  enc_inpt(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND u(e, 'sepsis') < {{sepsis_rate}};
+  enc_inpt(e) AND NOT enc_hf(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND u(e, 'sepsis') < {{sepsis_rate}};
 CREATE OR REPLACE MACRO enc_cirrh(e) AS enc_sepsis(e) AND u(e, 'cirrh') < 0.25;
 -- Aortic stenosis (T2): {{as_rate}} of the remaining admissions bill I35.0
 -- present on admission (T2). AS in-hospital death is 15% at 80+ and 5% under 80.
 CREATE OR REPLACE MACRO enc_as(e) AS
-  enc_inpt(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND NOT enc_sepsis(e) AND u(e, 'as') < {{as_rate}};
+  enc_inpt(e) AND NOT enc_hf(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND NOT enc_sepsis(e) AND u(e, 'as') < {{as_rate}};
 CREATE OR REPLACE MACRO enc_old(e) AS age_at(enc_pat(e), enc_date(e)) >= 80;
 -- Community-acquired pneumonia (new T5, plan M5b task 5): {{cap_rate}} of the
 -- remaining admissions bill J18.9 present on admission; 10% of them also bill
@@ -86,7 +115,7 @@ CREATE OR REPLACE MACRO enc_old(e) AS age_at(enc_pat(e), enc_date(e)) >= 80;
 -- 0.10 + 0.60a and in-hospital death is 0.02 + 0.20a, with no steroid effect
 -- (true risk difference 0; crude risk difference well above 0).
 CREATE OR REPLACE MACRO enc_cap(e) AS
-  enc_inpt(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND NOT enc_sepsis(e) AND NOT enc_as(e)
+  enc_inpt(e) AND NOT enc_hf(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND NOT enc_sepsis(e) AND NOT enc_as(e)
   AND u(e, 'cap') < {{cap_rate}};
 CREATE OR REPLACE MACRO enc_covid(e) AS enc_cap(e) AND u(e, 'covid') < 0.10;
 CREATE OR REPLACE MACRO enc_agefrac(e) AS
@@ -113,6 +142,7 @@ CREATE OR REPLACE MACRO enc_died(e) AS
                                        WHEN enc_sepsis(e) THEN 0.10
                                        WHEN enc_as(e) THEN CASE WHEN enc_old(e) THEN 0.15 ELSE 0.05 END
                                        WHEN enc_cap(e) THEN 0.02 + 0.20 * enc_agefrac(e)
+                                       WHEN enc_hf(e) THEN 0.03
                                        ELSE 0.04 END;
 -- quirk: 0.1% of encounterdate values are 'N/A'
 CREATE OR REPLACE MACRO enc_bad_date(e) AS u(e, 'baddate') < 0.001;

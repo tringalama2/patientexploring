@@ -130,6 +130,39 @@ out_methods <- function(study, lib, results = list()) {
       vals$treat_set, vals$treat_text)
     vals$prior_verb <- "ordered in any setting and running"
     vals$new_user_days <- as.integer(st$new_user_days)
+    w <- .tte_words(study)
+    vals$strategy_sentences <- if (!w$active && !w$disch) {
+      # M5b wording, unchanged
+      sprintf(paste("We compared two strategies: %1$s within %2$s of admission (time zero), and no %1$s in that period. %3$s",
+        "Patients first treated after day %4$d remained in the comparison group (intention to treat).",
+        "To emulate a trial of new users, we excluded patients with %1$s %5$s in the %6$d days before admission."),
+        vals$treat_text, vals$grace_text, vals$treat_source_sentence, vals$grace_days, vals$prior_verb, vals$new_user_days)
+    } else {
+      csets <- paste0(vals$treat_set, if (w$active) {
+        c2 <- cs[cs$id == st$control, ]
+        sprintf(" and %s, version %d", c2$id, c2$version)
+      } else "")
+      paste0(
+        sprintf("We compared two strategies: %s %s, and %s%s.", w$treat, w$when, w$control,
+          if (w$active) sprintf(" %s (an active comparator)", w$when) else sprintf(" %s", w$when)),
+        if (w$disch) paste(" Time zero was the discharge date, when the treatment choice is complete and follow-up for the outcome begins;",
+          "patients who died in hospital or were discharged to hospice were not eligible.") else " Time zero was the admission date.",
+        if (w$active) sprintf(" Patients who received neither treatment were not eligible, and patients with orders for both counted as %s.", w$treat) else "",
+        sprintf(paste(" Treatment was identified from medication orders for the admission (orders, not administrations)%s that matched the %s code set%s,",
+          "by the order's start date%s; orders cancelled before their start date did not count."),
+          if (w$disch) ", including discharge prescriptions," else "", csets, if (w$active) "s" else "",
+          if (w$disch) " or the date it was ordered, during the stay" else ", within the grace period"),
+        if (!w$disch) sprintf(" Patients first treated after day %d were classified by intention to treat.", vals$grace_days) else "",
+        sprintf(" To emulate a trial of new users, we excluded patients with %s %s in the %d days before admission.",
+          if (w$active) "either treatment" else w$treat, vals$prior_verb, vals$new_user_days),
+        if (w$disch) " Covariates were measured as of admission, so nothing that happened during the stay was adjusted for." else ""
+      )
+    }
+    vals$grace_sens_sentence <- paste0(
+      if (!w$disch) paste("Patients who died within the grace period without treatment remained in the comparison group; because they had",
+        "little chance to be treated, a sensitivity analysis excluded everyone who died within the grace period. A second sensitivity analysis") else
+        "A sensitivity analysis",
+      "")
     vals$ps_sentence <- if (length(covs)) {
       sprintf("The propensity score model (logistic regression of treatment) included %s. ", .fmt_list(cov_labels))
     } else {

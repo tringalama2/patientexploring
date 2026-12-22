@@ -76,7 +76,11 @@ mod_exposure_server <- function(id, state) {
         shiny::p(help_text("strategy.what")),
         shiny::selectInput(session$ns("treat"), "Treatment strategy", choices = c(list("Choose a treatment" = ""), as.list(strategy_choices(s))),
           selected = st$treat %||% "", width = "100%"),
-        shiny::p(shiny::strong("Compared with: "), "no treatment within the grace period."),
+        # Active comparator (plan M7): no treatment, or a second strategy.
+        shiny::selectInput(session$ns("control"), "Compare with",
+          choices = c(list("No treatment" = "none"), as.list(strategy_choices(s))),
+          selected = st$control %||% "none", width = "100%"),
+        shiny::p(class = "small text-muted", help_text("strategy.control")),
         shiny::sliderInput(session$ns("grace"), "Grace period (days after admission)", min = 0, max = PE_GRACE_MAX,
           value = st$grace_days %||% PE_GRACE_DAYS, step = 1, width = "100%"),
         shiny::p(class = "small text-muted", help_text("strategy.grace")),
@@ -91,7 +95,7 @@ mod_exposure_server <- function(id, state) {
       .app_edit(state, function(s) { s$exposure["variable"] <- list(if (nzchar(v)) v else NULL); s }, lib)
     })
     # Pathway B inputs -> study; an out-of-range number is refused in words.
-    shiny::observeEvent(list(input$treat, input$grace, input$new_user), {
+    shiny::observeEvent(list(input$treat, input$control, input$grace, input$new_user), {
       if (!tte()) return()
       g <- input$grace; nu <- input$new_user
       if (is.null(g) || is.null(nu)) return()
@@ -101,6 +105,7 @@ mod_exposure_server <- function(id, state) {
       tr <- input$treat %||% ""
       .app_edit(state, function(s) {
         s$strategies$treat <- if (nzchar(tr)) tr else NULL
+        s$strategies$control <- input$control %||% "none"
         s$strategies$grace_days <- as.integer(g)
         s$strategies$new_user_days <- as.integer(nu)
         s

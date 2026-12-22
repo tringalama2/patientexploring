@@ -111,6 +111,7 @@ patientexploring/
    ```
    - `all_varchar = true`, then explicit `TRY_CAST` per column. *Why:* cocci-cohort used `ignore_errors = true`, which silently drops any row DuckDB can't parse. Reading as text and casting explicitly never drops a row. A failed cast becomes `NULL`, and the loader counts the failures per column and stores them in `_load_issues`.
    - `union_by_name = true` handles split files whose column order differs.
+   - Rows repeated across a table's files (a patient in two split exports) are kept once (`inst/sql/load/dedup_raw.sql`); copies inside one file are kept. A file with exactly `PE_EXPORT_ROW_CAP` (1 million) rows is flagged as probably cut off at the export limit.
    - `ORDER BY patient_id` makes DuckDB's min/max zone maps skip most of the table for single-patient lookups.
    - Column names are lower-cased. Real exports came out lower-case (cocci `00_setup.sql`) while the dictionary is mixed case.
 4. **Normalize known quirks** in the same CTAS:
