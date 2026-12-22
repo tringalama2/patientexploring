@@ -51,7 +51,8 @@ These are the tables in the PEDB field dictionary, and what each is worth for Fr
 | Medication orders | For treatment-decision questions | Treatment strategies and the washout |
 | Labs | Not yet | Nothing yet. Lab-defined eligibility is planned; until then skip labs, or scope them tightly (below) |
 | Billing | Not needed | Nothing. Fresno billing stamps every procedure on the admission day, so procedures can't be timed |
-| Vitals, procedure orders | Not needed | Nothing yet |
+| Vitals | Not needed yet | Nothing yet. Fresno vitals come almost entirely from clinic and home-care visits, not hospital stays, so they can't describe a patient on arrival. If you export them, don't scope them to hospital encounters: that drops nearly all of them |
+| Procedure orders | Not needed | Nothing yet |
 | Allergies, immunizations, providers, departments | Not needed | Nothing; the app skips them |
 | Imaging, surgical, flowsheet, dental | No | UCSF only: empty for Fresno |
 
@@ -68,7 +69,7 @@ Each table's export has a **Scope of Export** step. For any table that would be 
 
 **Mind the history you cut.** Covariates look back 365 days before time zero, and the treatment washout looks back 90 to 365 days. "Same clinical encounter as any encounter from 2023 on" keeps nothing from before 2023, so an admission in early 2023 has almost no year-before history: its comorbidities are undercounted, its baseline labs look missing, and if medication orders were limited the same way, "not on the drug" may only mean "not downloaded".
 
-- **Export encounters, diagnoses and medication orders in full** when they fit under the cap. They matter most for history. Patients and coverage are small, so export them in full too.
+- **Export encounters, diagnoses and medication orders in full** when they fit under the cap. They matter most for history: in a test download scoped to encounters from 2023 on, fewer than half the admissions had a full year of history before them. Patients and coverage are small, so export them in full too.
 - If you must date-limit a table, **start its date range at least one year before the first admissions you want to study** (e.g. encounters from 2022 on to study 2023 to 2025 admissions). Another option is "within a specific time range of the index event" with a window that reaches 365 days back; we haven't checked that option's settings yet.
 - The app can't yet move the start of its enrollment window to match your download, so admissions in the first year of a date-limited export still enter the study. Treat them with care. (A planned change will count history the download doesn't cover as "not known" rather than "no".)
 
