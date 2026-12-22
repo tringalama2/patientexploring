@@ -84,6 +84,7 @@
   at_risk:
     template: icu_admit_direct
     label: Not admitted straight to the ICU (cannot have an ICU transfer)
+    excluded: Admitted straight to the ICU (cannot have an ICU transfer)
     methods: "Admissions that began in an intensive care unit (ICU) were excluded because they could not have the outcome. ICU transfer was identified from the hospital units recorded for the stay; these carry no times, so a transfer may have come before or after treatment."
   caveat: "PEDB lists the units of a stay but not when the patient moved, so the transfer may have come before or after treatment. CVU and step-down units do not count as ICU."
   version: 1

@@ -74,11 +74,15 @@ out_suppress_flow <- function(flow, max = PE_SMALL_CELL_MAX) {
     bad <- which(.sup_small(du, max) | .sup_small(dp, max))
     if (!length(bad)) break
     i <- bad[1] + 1L # the box that excludes too few: merge into the next box
+    # the kept box excludes for both steps' reasons (one per line)
+    both <- function(a, b) paste(c(a, b)[nzchar(c(a, b))], collapse = "\n")
     if (i < k) {
       f$step[i + 1L] <- paste(f$step[i], f$step[i + 1L], sep = "; ")
+      if ("reason" %in% names(f)) f$reason[i + 1L] <- both(f$reason[i], f$reason[i + 1L])
       f <- f[-i, ]
     } else {
       f$step[i - 1L] <- paste(f$step[i - 1L], f$step[i], sep = "; ")
+      if ("reason" %in% names(f)) f$reason[i - 1L] <- both(f$reason[i - 1L], f$reason[i])
       f$n_units[i - 1L] <- f$n_units[i]; f$n_patients[i - 1L] <- f$n_patients[i]
       f <- f[-i, ]
     }
@@ -87,6 +91,34 @@ out_suppress_flow <- function(flow, max = PE_SMALL_CELL_MAX) {
   for (cl in c("n_units", "n_patients")) f[[cl]][.sup_small(f[[cl]], max)] <- NA
   f
 }
+
+#' Group counts at the foot of the flow diagram, for export
+#'
+#' Counts of 1 to `max` are hidden. The groups add up to the analysed total,
+#' so when only one group is hidden the next smallest is hidden too
+#' (secondary suppression); a hidden total hides every group.
+#' @param groups `results$flow_groups` (group, n)
+#' @param total the analysed admissions (NA when hidden)
+#' @param max largest count to hide
+#' @return `groups` with `n` NA where hidden and `hidden` = "", "small" or
+#'   "secondary"
+#' @keywords internal
+out_suppress_groups <- function(groups, total, max = PE_SMALL_CELL_MAX) {
+  if (is.null(groups) || !nrow(groups)) return(groups)
+  g <- groups
+  g$hidden <- ifelse(.sup_small(g$n, max), "small", "")
+  if (is.na(total) || .sup_small(total, max)) {
+    g$hidden[g$hidden == "" & !is.na(g$n) & g$n > 0] <- "small"
+  } else if (sum(g$hidden == "small") == 1L && any(g$hidden == "" & g$n > 0)) {
+    open <- which(g$hidden == "" & g$n > 0)
+    g$hidden[open[which.min(g$n[open])]] <- "secondary"
+  }
+  g$n[g$hidden != ""] <- NA
+  g
+}
+
+# Which flow-group counts are hidden: "", "small" or "secondary".
+.flow_hidden <- function(g) if (!is.null(g) && "hidden" %in% names(g)) g$hidden else rep("", NROW(g))
 
 #' Marker for a cell hidden by secondary suppression
 #' @keywords internal

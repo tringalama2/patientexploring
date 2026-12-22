@@ -17,6 +17,11 @@ test_that("T5 runs end to end: arms, checks, balance, risks first, sensitivity a
   expect_lte(r$sensitivity$n[3], r$sensitivity$n[1])
   expect_equal(nrow(r$protocol), 7L)
   expect_match(r$flow$step[8], "New users")
+  expect_match(r$flow$reason[8], "Treated in the 90 days before admission")
+  expect_match(r$flow$reason[4], "outside the study window \\(June 1, 2020 to")
+  expect_match(r$flow$reason[6], "COVID-19")
+  expect_equal(r$flow_groups$group, paste0(c("Comparison: ", "Intervention: "), r$table1$groups))
+  expect_equal(sum(r$flow_groups$n), utils::tail(r$flow$n_units, 1))
 })
 
 test_that("T5 weighting moves the planted confounded risk difference toward the truth (0)", {

@@ -63,7 +63,7 @@ mod_results_server <- function(id, state) {
       ns <- session$ns
       items <- out_result_items(r(), lib_load(), exact_counts = TRUE)
       body <- function(key) switch(key,
-        flow = shiny::plotOutput(ns("flow"), height = "560px"),
+        flow = shiny::plotOutput(ns("flow"), height = "auto"),
         table1 = gt::gt_output(ns("table1")),
         table1w = gt::gt_output(ns("table1w")),
         love = shiny::plotOutput(ns("love"), height = "420px"),
@@ -109,10 +109,13 @@ mod_results_server <- function(id, state) {
       if (is.null(m$table)) return(shiny::div(class = "alert alert-warning", m$reason %||% "Not run: a feasibility check failed."))
       .html_table(out_regression(m, exact_counts = TRUE))
     })
-    output$flow <- shiny::renderPlot({
+    # drawn at its true size (inches x 96 px) so the text fits its boxes
+    flow_plot <- shiny::reactive({
       shiny::req(r()$flow)
-      out_flow(r()$flow)
+      out_flow(r()$flow, r()$flow_groups)
     })
+    output$flow <- shiny::renderPlot(flow_plot(), res = 96,
+      width = function() PE_FLOW_WIDTH_IN * 96, height = function() attr(flow_plot(), "height_in") * 96)
     output$sensitivity <- shiny::renderUI({
       shiny::req(r()$sensitivity)
       .html_table(if (identical(r()$study$pathway, "tte")) out_sensitivity_tte(r()$sensitivity, exact_counts = TRUE) else

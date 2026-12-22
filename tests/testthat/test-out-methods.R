@@ -41,13 +41,30 @@ test_that("methods text names code sets, rules, model and sources", {
   expect_false(grepl("\\{\\{", c))
 })
 
-test_that("the flow diagram has one box per step and shows hidden counts as <11", {
-  f <- tibble::tibble(step_order = 1:3, step = c("a", "b", "c"), n_units = c(500, 300, NA), n_patients = c(400, 250, NA))
+test_that("the flow diagram has a box per step, a side box per exclusion with its reason, and shows hidden counts as <11", {
+  f <- tibble::tibble(step_order = 1:3, step = c("a", "b", "c"), n_units = c(500, 300, NA), n_patients = c(400, 250, NA),
+    reason = c("", "Too old", "No outcome"))
   g <- out_flow(f)
   expect_s3_class(g, "ggplot")
-  b <- ggplot2::layer_data(g, 1)
-  expect_equal(nrow(b), 3)
-  expect_true(any(grepl("<11", b$label)))
+  expect_equal(nrow(ggplot2::layer_data(g, 1)), 5) # 3 steps + 2 exclusion boxes
+  txt <- ggplot2::layer_data(g, 2)$label
+  expect_true(any(grepl("Excluded: 200 admissions\nToo old", txt)))
+  expect_true(any(grepl("Excluded: at least 290 admissions\nNo outcome", txt))) # 300 - <11 isn't shown exactly
+  expect_true(any(grepl("<11", txt)))
+  expect_gt(attr(g, "height_in"), 1)
+})
+
+test_that("the flow diagram splits the analysed admissions into the groups and lists merged reasons", {
+  f <- tibble::tibble(step_order = 1:2, step = c("a", "b; c"), n_units = c(500, 300), n_patients = c(400, 250),
+    reason = c("", "Too old\nNo outcome"))
+  grp <- tibble::tibble(group = c("Comparison: No treatment", "Intervention: Steroids"), n = c(200, 100))
+  g <- out_flow(f, grp)
+  txt <- ggplot2::layer_data(g, 2)$label
+  expect_true(any(grepl("\u2022 Too old\n\u2022 No outcome", txt)))
+  expect_true(any(grepl("Intervention: Steroids\n100 admissions", txt)))
+  expect_equal(nrow(ggplot2::layer_data(g, 1)), 5) # 2 steps, 1 exclusion, 2 groups
+  many <- tibble::tibble(group = paste("Year", 2020:2025), n = rep(50, 6))
+  expect_true(any(grepl("Analysed, by group", ggplot2::layer_data(out_flow(f, many), 2)$label)))
 })
 
 test_that("the methods state the POA rule, and pathway B's principal rule needs POA (review I4)", {

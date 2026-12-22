@@ -81,36 +81,39 @@
       )
       
       create or replace temp table s_flow as
-      select (row_number() over (order by step_order))::integer as step_order, step, n_units, n_patients
+      select (row_number() over (order by step_order))::integer as step_order, step, n_units, n_patients, reason
       from (
       -- s_flow: cumulative counts at each eligibility step, for the cohort flow
-      -- diagram and the live counts (design spec 7.1, dev spec 5.4).
+      -- diagram and the live counts (design spec 7.1, dev spec 5.4). `reason` says
+      -- in plain words why the admissions dropped at that step were excluded
+      -- (STROBE item 13; Steve, 2026-12-21).
       -- Needs: s_cand, s_units. Produces: the steps' rows; compile_study() wraps
       -- them into TEMP TABLE s_flow, numbering the steps 1, 2, 3 in order.
       select 1 as step_order, 'Admissions with an index code' as step,
-             count(*)::double as n_units, count(distinct patient_id)::double as n_patients
+             count(*)::double as n_units, count(distinct patient_id)::double as n_patients,
+             ''::varchar as reason
       from s_cand
       union all
-      select 2, 'Index code meets the cohort rule', count(*), count(distinct patient_id)
+      select 2, 'Index code meets the cohort rule', count(*), count(distinct patient_id), 'Index code not present on admission'
       from s_cand where rule_ok
       union all
-      select 3, 'Inpatient admission', count(*), count(distinct patient_id)
+      select 3, 'Inpatient admission', count(*), count(distinct patient_id), 'Observation stay, not an inpatient admission'
       from s_cand where rule_ok and type_ok
       union all
-      select 4, 'Admitted in the study window', count(*), count(distinct patient_id)
+      select 4, 'Admitted in the study window', count(*), count(distinct patient_id), 'Admitted outside the study window (June 1, 2020 to May 1, 2025)'
       from s_cand where rule_ok and type_ok and t0_ok
       union all
-      select 5, 'Age in range', count(*), count(distinct patient_id)
+      select 5, 'Age in range', count(*), count(distinct patient_id), 'Younger than 18 years'
       from s_cand where rule_ok and type_ok and t0_ok and age_ok
       union all
-      select 6, 'No exclusion diagnosis', count(*), count(distinct patient_id)
+      select 6, 'No exclusion diagnosis', count(*), count(distinct patient_id), 'Exclusion diagnosis present on admission (COVID-19; Pneumonia that is not community-acquired)'
       from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok
       
       union all
-      select 7, 'First qualifying admission per patient', count(*), count(distinct patient_id)
+      select 7, 'First qualifying admission per patient', count(*), count(distinct patient_id), 'Later admissions of the same patient (only the first qualifying admission counts)'
       from s_units_all
       union all
-      select 8, 'New users: no treatment in the 90 days before admission', count(*), count(distinct patient_id)
+      select 8, 'New users: no treatment in the 90 days before admission', count(*), count(distinct patient_id), 'Treated in the 90 days before admission (not new users)'
       from s_units
       ) f
       

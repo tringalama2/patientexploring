@@ -21,9 +21,20 @@
   if (!is.logical(y)) ok <- ok & !is.na(y) & y > 0
   step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L,
     step = if (is.logical(y)) "Outcome recorded (analysed)" else "Outcome recorded, length of stay over 0 (analysed)",
-    n_units = as.double(sum(ok)), n_patients = as.double(length(unique(b$data$patient_id[ok]))))
+    n_units = as.double(sum(ok)), n_patients = as.double(length(unique(b$data$patient_id[ok]))),
+    reason = if (is.logical(y)) "Outcome or a covariate not recorded" else "Outcome or a covariate not recorded, or length of stay 0")
   b$flow <- rbind(b$flow, step[names(b$flow)])
-  list(build = b, feasibility = feas, model = model,
+  # the analysed admissions by exposure group, for the foot of the flow diagram
+  groups <- NULL
+  if (sum(ok)) {
+    p <- an_prepare(b$data[ok, , drop = FALSE], study, lib)
+    if (!is.null(p$df$.group)) {
+      lab <- .text_label(lib[[study$exposure$variable]]$label)
+      groups <- tibble::tibble(group = paste0(lab, ": ", p$groups),
+        n = vapply(p$groups, function(g) as.double(sum(p$df$.group == g)), 0))
+    }
+  }
+  list(build = b, feasibility = feas, model = model, groups = groups,
     n = sum(ok), events = if (is.logical(y)) sum(y[ok]) else NA_real_)
 }
 
@@ -57,6 +68,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
   structure(list(
     study = study,
     flow = main$build$flow,
+    flow_groups = main$groups,
     table1 = an_table1(main$build$data, study, lib),
     model = main$model %||% list(table = NULL, reason = "Not run: a feasibility check failed."),
     feasibility = main$feasibility,
@@ -133,7 +145,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
   rule_text <- function(s) if (identical(s$eligibility$dx_position, "principal")) "Principal diagnosis" else "Coded and present on admission"
   step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L,
     step = "Outcome and covariates recorded (analysed)",
-    n_units = as.double(main$n), n_patients = as.double(main$n))
+    n_units = as.double(main$n), n_patients = as.double(main$n), reason = "Outcome or a covariate not recorded")
   flow <- rbind(b$flow, step[names(b$flow)])
   cs <- .codesets_for(study)
   used <- .study_codesets(study, lib)
@@ -144,6 +156,8 @@ pe_run_study <- function(con, study, lib = lib_load()) {
   results <- list(
     study = study,
     flow = flow,
+    flow_groups = if (!all(is.na(main$arms$arm))) tibble::tibble(
+      group = paste0(c("Comparison", "Intervention")[seq_len(nrow(main$arms))], ": ", main$arms$arm), n = as.double(main$arms$n)),
     table1 = an_table1(main$data, study, lib),
     table1_weighted = if (!is.null(fit)) tryCatch(an_table1_weighted(fit, study, lib), error = function(e) NULL),
     balance = bal$table,
