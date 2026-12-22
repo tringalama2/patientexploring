@@ -28,7 +28,7 @@ The app can only study patients who are in your download. Think of the download 
 | **C** (comparison group) | Everyone else in P. You never pick it; it is what is left |
 | **O** (outcome) | Screen 5 |
 
-**The one rule that matters most:** your download must include the comparison patients, not just the exposed ones. If you want myxedema coma compared with other hypothyroidism, download *all* hypothyroidism. If you download only myxedema coma, there is no one left to compare with.
+**The one rule that matters most:** your download must include the comparison patients, not just the exposed ones. It must hold everyone you want to study: the patients with your exposure or treatment and the patients to compare them with. If it holds only exposed patients, there is no comparison group, and the app can't add one. If you want myxedema coma compared with other hypothyroidism, download *all* hypothyroidism. If you download only myxedema coma, there is no one left to compare with.
 
 ### Choose a cohort the right size
 
@@ -96,12 +96,12 @@ If you are unsure, start with an association question. It is simpler to read and
 |---|---|---|---|
 | 0 | Load data | The folder with your CSVs, or a saved study file | The first load takes a few minutes; after that it opens in seconds |
 | 1 | Question type | Title; association or treatment decision | See section 2 |
-| 2 | Who is in the study | **Qualifying diagnosis** (a signed-off code set or your own **custom code set**), the **diagnosis rule**, observation stays, age range, exclusions, first or every admission | Watch the live admission count. The other diagnosis rule runs automatically as a sensitivity analysis |
+| 2 | Who is in the study | **Qualifying diagnosis** (a signed-off code set or your own **custom code set**), the **diagnosis rule**, observation stays, age range, exclusions, first or every admission; *coming in M6:* keep all admissions or leave out elective ones | Watch the live admission count. The other diagnosis rule runs automatically as a sensitivity analysis |
 | 3 | Time zero | Nothing to choose: **time zero** is the admission date | Eligibility, exposure and the start of follow-up all line up here, which avoids immortal time bias |
-| 4 | Exposure or intervention | Association: one library variable. Treatment decision: the **treatment strategy**, **grace period** and **washout** | The exposure must be known at admission |
+| 4 | Exposure or intervention | Association: one library variable. Treatment decision: the **treatment strategy**, **grace period** and **washout** | The exposure must be known at admission. *Coming in M6:* live counts of P, I and C. The comparison group is always the rest of P; to compare with a narrower group, change who is in the study on screen 2 |
 | 5 | Outcome | In-hospital death, LOS, death at 30 or 90 days, 30-day readmission | Outcomes with follow-up shrink the **enrollment window** (see section 6) |
 | 6 | Covariates | What the model adjusts for | Suggested ones are ticked. Fewer is often better: about 10 outcome events per covariate |
-| 7 | Check and run | Review, then **Run the analysis** | The app blocks the regression if there are fewer than 10 outcome events or under 50 patients in a group |
+| 7 | Check and run | Review, then **Run the analysis** | The app blocks the regression if there are fewer than 10 outcome events or under 50 patients in any group, the comparison group included. *Coming in M6:* two optional results, off by default: the difference in mean LOS in days, and a p for trend across admission years. Table 1 has no other p-values |
 | 8 | Results | Look, then **Export results** | The export shows counts of 1 to 10 as "<11" unless you tick the box |
 
 Save your study (screen 0) whenever you like. A **study file** holds your choices, never patient data, so you can email it to a co-investigator who has their own download.
@@ -196,7 +196,7 @@ Based on Ismail et al., *Curr Probl Cardiol* 2024;49:102665 ([doi](https://doi.o
 - **Screen 5:** *In-hospital death*.
 - **Screen 6:** age, sex, race, insurance, and either the Charlson index or a few Elixhauser conditions.
 - **Read it as:** odds of death with vs. without heart failure.
-- **Not yet like the paper:** no non-elective admission filter; no flags for atrial fibrillation, prior MI, hyperlipidemia or smoking (the AHRQ Elixhauser set has none of these); no age or Charlson groups. All are in plan M6. The paper's own covariates were measured on the NIS record; here they come from the admission plus the year before.
+- **Closer to the paper with M6 (built, not yet released):** on screen 2, *Leave out elective admissions* (NIS studies often do, since planned stays are for different, usually lower-risk, reasons; admissions with no recorded type are kept, and the app warns when there are many). On screen 6, *Age group*, *Charlson group*, combined *race and ethnicity*, and flags for *arrhythmia*, *prior MI*, *high cholesterol* and *tobacco use* (the AHRQ Elixhauser set has none of these; the flags use DRAFT code sets). The paper's own covariates were measured on the NIS record; here they come from the admission plus the year before.
 
 ### Example 6: Myxedema coma vs. other hypothyroidism (NIS-style, Chen 2024)
 
@@ -204,11 +204,11 @@ Based on Chen et al., *Thyroid* 2024;34(4):419-28 ([doi](https://doi.org/10.1089
 
 - **Download:** **all** hypothyroidism (E03 and E89.0), not just myxedema coma (E03.5). The other hypothyroidism admissions are your comparison group.
 - **Screen 1:** association.
-- **Screen 2:** custom code set E03 (all subcodes) and E89.0; **principal diagnosis**; age 18 and over; first admission only.
+- **Screen 2:** custom code set E03 (all subcodes) and E89.0; **principal diagnosis**; age 18 and over; first admission only; with M6, *Leave out elective admissions*, as the paper did.
 - **Screen 4:** a custom exposure *Myxedema coma* (E03.5 as the principal diagnosis). **Not possible yet:** an exposure must be a library variable today, and the library's *Hypothyroidism* flag covers every patient in P, which leaves no comparison group. Plan M6 adds a code set builder on screen 4.
 - **Screen 5:** *In-hospital death* (then rerun with *Length of stay*).
 - **Screen 6:** age, sex, race, insurance, Charlson index.
-- **Watch for:** when the exposure overlaps the qualifying diagnosis, the app will show P, I and C counts live and warn if C is empty.
+- **Watch for:** the exposure sits inside the qualifying diagnosis here, so watch the live P, I and C counts on screen 4 (M6): the comparison group needs at least 50 patients too. With M6 you can also tick the optional LOS difference in days on screen 7.
 
 ### Example 7: Steroids in community-acquired pneumonia (treatment decision, STEP trial)
 
