@@ -127,6 +127,7 @@ The preview shows the size of each group and the drugs that matched. **It never 
    - a baseline medication or lab that isn't found is "not known" instead of "no";
    - the new-user rule can't be confirmed for that patient. The flow step counts them, and a sensitivity analysis leaves them out.
    - A download can reach back in time and still hold hospital encounters only. Then clinic prescriptions are missing, so the app also checks that the history includes outpatient encounters. Without them, "not on the drug before" is "not known".
+   - A download can also be cut to a window around an index event, holding only days or weeks for each patient. So at least 20% of the study's patients must have an order from before the look-back; otherwise "not found" is "not known" for everyone (added after the Part 1 review; the 20% is Claude's call).
    - If this affects more than 20% of the cohort, the screen says which table is short and suggests a wider export.
 10. **Built definitions stay the investigator's own.** They carry the existing "not signed off by the Build Team" label (CONTEXT.md, custom code set).
 

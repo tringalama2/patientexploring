@@ -179,3 +179,14 @@ PE_MIN_CLINIC_SHARE <- 0.20
 # Warn when medication history is not covered for more than this share of the
 # cohort (M8 design, section 6, rule 9).
 PE_MAX_UNKNOWN_HISTORY <- 0.20
+# Share of the cohort (with any order) that must have an order from before the
+# look-back, or the download is treated as cut to a window around admission
+# (M8 final review). Low on purpose: patients new to the health system have no
+# earlier orders either.
+PE_MIN_HISTORY_SHARE <- 0.20
+# Percentage points by which the share of too-early first orders may differ
+# between the groups before the app warns (same 5% as missing outcomes).
+PE_MAX_EARLY_GAP <- 5
+# Routes that act where they are put on: unticked at first in the medication
+# picker (M8 design 5.2), since a steroid cream isn't systemic treatment.
+PE_LOCAL_ROUTE_REGEX <- "TOPICAL|OPHTH|EYE|OTIC|EAR|NASAL|NOSTRIL|INHAL|NEBULI|VAGINAL|MOUTH.THROAT|SWISH|SKIN|DENTAL|IRRIGATION"

@@ -28,11 +28,12 @@
 
 # The same, for a set the investigator built (plan M8): classes at any level
 # or drugs (names without strength and form, .drug_expr()), minus the ones
-# left out, and only the ticked routes. A left-out drug wins over an included
+# left out, and only the routes ticked (or all but the ones left out). A left-out drug wins over an included
 # class.
 .med_match_custom <- function(set) {
   blank <- function(col) sprintf("coalesce(nullif(upper(trim(m.%s)), ''), '%s')", col, PE_NO_CLASS)
   drug <- .drug_expr("m")
+  route <- sprintf("coalesce(nullif(upper(trim(m.medication_route)), ''), '%s')", PE_NO_ROUTE)
   hit <- paste0(
     "((c.field = 'therapeutic_class' and c.value = ", blank("medication_therapeutic_class"), ")\n",
     "      or (c.field = 'pharm_class' and c.value = ", blank("medication_pharmaceutical_class"), ")\n",
@@ -42,10 +43,11 @@
     "m.medication_order_start_date is not null\n",
     "    and (m.medication_order_discontinued_date is null or m.medication_order_discontinued_date >= m.medication_order_start_date)\n",
     "    and exists (select 1 from ", set, " c where c.include and ", hit, ")\n",
-    "    and not exists (select 1 from ", set, " c where not c.include and ", hit, ")\n",
-    "    and (not exists (select 1 from ", set, " c where c.field = 'route')\n",
+    "    and not exists (select 1 from ", set, " c where c.field <> 'route' and not c.include and ", hit, ")\n",
+    "    and not exists (select 1 from ", set, " c where c.field = 'route' and not c.include and c.value = ", route, ")\n",
+    "    and (not exists (select 1 from ", set, " c where c.field = 'route' and c.include)\n",
     "      or exists (select 1 from ", set, " c where c.field = 'route' and c.include and c.value = ",
-    "coalesce(nullif(upper(trim(m.medication_route)), ''), '", PE_NO_ROUTE, "')))")
+    route, "))")
 }
 
 # The matching rule for one of a study's medication sets, shipped or custom.
@@ -376,7 +378,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   }
 
   ids <- .study_vars(study)
-  if (any(vapply(ids, function(v) identical(lib[[v]]$needs, "reach"), TRUE))) out[["reach"]] <- .reach_sql()
+  if (any(vapply(ids, function(v) identical(lib[[v]]$needs, "reach"), TRUE))) out[["reach"]] <- .reach_sql(PE_LOOKBACK_DAYS)
   for (id in ids) {
     var <- lib[[id]]
     p <- var$params

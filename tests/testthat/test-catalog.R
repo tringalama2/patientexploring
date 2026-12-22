@@ -18,7 +18,18 @@ test_that("a drug is the order's name without strength, form and route", {
     "piperacillin-tazobactam 4.5 gram/100 mL in dextrose (iso-osm) intravenous piggyback" = "PIPERACILLIN-TAZOBACTAM",
     "ferric carboxymaltose 50 mg iron/mL intravenous solution" = "FERRIC CARBOXYMALTOSE",
     "5-fluorouracil 50 mg/mL intravenous solution" = "5-FLUOROURACIL",
-    "furosemide" = "FUROSEMIDE")
+    "furosemide" = "FUROSEMIDE",
+    # strengths written other ways (M8 final review)
+    "oxycodone-acetaminophen 5 mg-325 mg tablet" = "OXYCODONE-ACETAMINOPHEN",
+    "ferrous sulfate 325 mg (65 mg iron) tablet" = "FERROUS SULFATE",
+    "insulin glargine (U-100) 100 unit/mL (3 mL) subcutaneous pen" = "INSULIN GLARGINE",
+    "ipratropium-albuterol 0.5 mg-3 mg (2.5 mg base)/3 mL nebulization solution" = "IPRATROPIUM-ALBUTEROL",
+    "sulfamethoxazole-trimethoprim 800-160 mg tablet" = "SULFAMETHOXAZOLE-TRIMETHOPRIM",
+    "heparin (porcine) (PF) 5,000 unit/0.5 mL injection" = "HEPARIN (PORCINE)",
+    "sodium chloride 0.9 % intravenous solution" = "SODIUM CHLORIDE",
+    "fentanyl 25 mcg/hr transdermal patch" = "FENTANYL",
+    "cyanocobalamin (vitamin B-12) 1,000 mcg tablet" = "CYANOCOBALAMIN",
+    "insulin nph-regular 70-30 100 unit/mL" = "INSULIN NPH-REGULAR 70-30")
   con <- cat_con(.o("p", names(x)))
   got <- DBI::dbGetQuery(con, paste("select medication_generic_name as g,", .drug_expr("m"), "as d from std_medication_orders m"))
   expect_equal(stats::setNames(got$d, got$g)[names(x)], x)
@@ -56,4 +67,10 @@ test_that("a download with no medication table gives an empty catalog", {
   con <- mem_con()
   expect_equal(nrow(med_catalog(con)), 0L)
   expect_length(med_routes(con), 0L)
+})
+
+test_that("the preview names similar drugs the set doesn't match", {
+  con <- cat_con(rbind(.o(paste0("p", 1:12), "metoprolol tartrate 25 mg tablet"), .o(paste0("p", 1:12), "metoprolol tartrate xr 25 mg tablet")))
+  p <- med_preview(con, data.frame(field = "drug", value = "METOPROLOL TARTRATE", match = "exact", include = TRUE))
+  expect_equal(p$near, "METOPROLOL TARTRATE XR")
 })

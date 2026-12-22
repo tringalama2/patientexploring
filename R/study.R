@@ -141,6 +141,9 @@ study_validate <- function(study, lib, extra_codesets = character()) {
         err <- c(err, "The intervention and the comparison treatment are the same; choose a different comparison.")
       } else {
         used_sets <- c(used_sets, ctl)
+        if (!is.null(st$treat) && identical(tolower(.set_label(study, st$treat)), tolower(.set_label(study, ctl)))) {
+          err <- c(err, "The two treatments have the same name; rename one so the tables can tell them apart.")
+        }
       }
     }
     err <- c(err, timing_check_strategy(st$grace_days, st$new_user_days))
@@ -182,6 +185,19 @@ study_validate <- function(study, lib, extra_codesets = character()) {
   if (!is.null(study$exposure$variable) && study$exposure$variable %in% covs) {
     lab <- lib[[study$exposure$variable]]$label %||% study$exposure$variable
     err <- c(err, sprintf("%s is both the exposure and a covariate; remove it from the covariates.", lab))
+  }
+
+  # A copy of the exposure under another name is still the exposure.
+  .cv_same <- function(a, b) {
+    f <- function(id) Filter(function(v) identical(v$id, id), study$custom_variables %||% list())
+    a <- f(a); b <- f(b)
+    if (!length(a) || !length(b) || is.null(lib[[a[[1]]$id]]) || is.null(lib[[b[[1]]$id]])) return(FALSE)
+    sets <- study_custom_codesets(study)
+    key <- function(v) list(v$what, v$when, sort(do.call(paste, unname(as.list(sets[[v$set]])))))
+    identical(key(a[[1]]), key(b[[1]]))
+  }
+  for (cv in setdiff(covs, study$exposure$variable)) if (.cv_same(cv, study$exposure$variable %||% "")) {
+    err <- c(err, sprintf("%s has the same definition as the exposure; remove it from the covariates.", lib[[cv]]$label))
   }
 
   drafts <- cs$title[cs$id %in% unique(used_sets) & cs$draft]

@@ -17,6 +17,9 @@
 study_with_definition <- function(study, def) {
   tr <- .is_treatment_role(def$role)
   vs <- study$custom_variables %||% list()
+  # Deleted on another screen while it was open here: save it as a new one.
+  ids <- vapply(if (tr) study$custom_codesets %||% list() else vs, `[[`, "", "id")
+  if (!is.null(def$edit) && !def$edit %in% ids) def$edit <- NULL
   old <- if (is.null(def$edit)) NULL else if (tr) def$edit else
     Filter(function(v) identical(v$id, def$edit), vs)[[1]]$set
   add_set <- function(s) if (identical(def$what, "med")) study_add_custom_medset(s, def$title, def$rows) else
@@ -32,7 +35,7 @@ study_with_definition <- function(study, def) {
     set <- old
   }
   if (tr) {
-    s$strategies[[def$role]] <- set
+    if (is.null(def$edit)) s$strategies[[def$role]] <- set # an edit keeps its uses
     attr(s, "new_id") <- set
     return(s)
   }
@@ -118,9 +121,9 @@ cv_sentence <- function(v, study, set_words = TRUE) {
       "(one with no stop date counts for %d days): %s."), t, PE_LOOKBACK_DAYS, what),
     med.baseline = sprintf("%s means any order, inpatient or outpatient, that started in the %d days before admission: %s.", t, PE_LOOKBACK_DAYS, what),
     med.stay_after = sprintf(paste("%s means a first inpatient order that started on day %d after admission or later, during the stay: %s.",
-      "A first order before that day makes the outcome unknown for that patient."), t, as.integer(v$from_day), what),
+      "Patients whose first order came before that day were left out."), t, as.integer(v$from_day), what),
     med.within = sprintf(paste("%s means a first order, inpatient or outpatient, that started from day %d to day %d after admission: %s.",
-      "A first order before day %d makes the outcome unknown for that patient."), t, as.integer(v$from_day), as.integer(v$days), what, as.integer(v$from_day)))
+      "Patients whose first order came before day %d were left out."), t, as.integer(v$from_day), as.integer(v$days), what, as.integer(v$from_day)))
 }
 
 #' A code list in words
@@ -155,13 +158,15 @@ builder_preview <- function(con, study, def, lib = lib_load()) {
   fmt <- function(n) format(n, big.mark = ",")
   med <- identical(def$what, "med")
   p <- if (med) med_preview(con, .normalize_codeset(def$rows))
+  drugs <- p$drugs
+  if (length(p$near)) attr(drugs, "near") <- p$near
   lines <- if (med) sprintf("%s patients in this download have a matching order at any time.", fmt(p$patients))
   s <- study_with_definition(study, def)
   id <- attr(s, "new_id")
   attr(s, "new_id") <- NULL
-  if (is.null(s$eligibility$index_codeset)) return(list(lines = lines, drugs = p$drugs))
+  if (is.null(s$eligibility$index_codeset)) return(list(lines = lines, drugs = drugs))
   tr <- .is_treatment_role(def$role)
-  if (tr && is.null(s$strategies$treat)) return(list(lines = lines, drugs = p$drugs))
+  if (tr && is.null(s$strategies$treat)) return(list(lines = lines, drugs = drugs))
   s$covariates <- list()
   s$describe <- list()
   if (!identical(def$role, "outcome")) s$outcome$variable <- if (tr && .tz_discharge(s)) "readmit_30d" else "inhospital_death"
@@ -176,7 +181,7 @@ builder_preview <- function(con, study, def, lib = lib_load()) {
     if (identical(def$role, "exposure_a")) s$exposure$variable <- id else if (identical(def$role, "covariate")) s$covariates <- list(id)
   }
   v <- study_validate(s, lib)
-  if (!v$ok) return(list(lines = c(lines, v$errors), drugs = p$drugs))
+  if (!v$ok) return(list(lines = c(lines, v$errors), drugs = drugs))
   b <- build_analytic(con, s, lib)
   if (tr) {
     lines <- c(lines, sprintf("In your study: %s patients in the intervention group (%s) and %s in the comparison group (%s).",
@@ -188,5 +193,5 @@ builder_preview <- function(con, study, def, lib = lib_load()) {
     lines <- c(lines, sprintf("In your study: %s of %s %s are \u201cyes\u201d.", fmt(sum(x %in% TRUE)), fmt(length(x)), unit),
       if (anyNA(x)) sprintf("For %s it is not known.", fmt(sum(is.na(x)))))
   }
-  list(lines = lines, drugs = p$drugs)
+  list(lines = lines, drugs = drugs)
 }

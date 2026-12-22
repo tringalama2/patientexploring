@@ -30,7 +30,8 @@
 
 .medlist_server <- function(input, output, session, state) {
   picked <- shiny::reactiveVal(.empty_medrows())
-  routes_wanted <- shiny::reactiveVal(character(0))
+  routes_wanted <- shiny::reactiveVal(NULL) # the ticked routes of an opened set; NULL: the usual ones
+  routes_seen <- shiny::reactiveVal(FALSE)
   # Read once per loaded download, when a picker first needs it.
   catalog <- shiny::reactive({
     con <- state$con
@@ -107,27 +108,44 @@
       shiny::actionButton(session$ns("mremove"), "Remove the ticked", class = "btn-sm btn-outline-secondary"))
   })
   shiny::observeEvent(input$mremove, picked(picked()[!key(picked()) %in% input$mdrop, ]))
+  # Routes that act locally (creams, eye drops, inhalers) start unticked.
+  usual <- shiny::reactive(routes()[!grepl(PE_LOCAL_ROUTE_REGEX, routes())])
+  ticked <- shiny::reactive(if (is.null(input$mroutes) && !routes_seen()) routes_wanted() %||% usual() else input$mroutes)
+  shiny::observeEvent(input$mroutes, routes_seen(TRUE))
   output$mroutes_ui <- shiny::renderUI({
     r <- union(routes(), routes_wanted())
     if (!length(r)) return(NULL)
     shiny::tagList(
-      shiny::checkboxGroupInput(session$ns("mroutes"), "Only these routes (none ticked: any route)",
-        choiceNames = tolower(r), choiceValues = r, selected = routes_wanted(), inline = TRUE, width = "100%"),
+      shiny::checkboxGroupInput(session$ns("mroutes"), "Routes that count",
+        choiceNames = tolower(r), choiceValues = r, selected = routes_wanted() %||% usual(), inline = TRUE, width = "100%"),
       shiny::p(class = "small text-muted", help_text("medpicker.routes")))
+  })
+  # The shorter way to say it: the routes that count, or the ones left out.
+  route_rows <- shiny::reactive({
+    all <- union(routes(), routes_wanted())
+    on <- intersect(all, ticked())
+    off <- setdiff(all, on)
+    if (!length(off) || !length(on)) return(NULL)
+    inc <- length(on) <= length(off)
+    data.frame(field = "route", value = if (inc) on else off, match = "exact", include = inc)
   })
   rows <- shiny::reactive({
     p <- picked()
-    rt <- input$mroutes
-    if (nrow(p) && length(rt)) p <- rbind(p, data.frame(field = "route", value = rt, match = "exact", include = TRUE))
-    p
+    if (nrow(p)) rbind(p, route_rows()) else p
   })
+  no_route <- shiny::reactive(length(routes()) > 0L && !length(ticked()))
   # Fill the picker from a saved set (NULL clears it).
   load <- function(df = NULL) {
+    rt <- NULL
+    if (!is.null(df)) {
+      x <- df[df$field == "route", ]
+      rt <- if (!nrow(x)) routes() else if (any(x$include)) x$value[x$include] else setdiff(routes(), x$value)
+    }
     if (is.null(df)) df <- .empty_medrows()
-    rt <- df$value[df$field == "route"]
     picked(df[df$field != "route", c("field", "value", "match", "include")])
     routes_wanted(rt)
-    shiny::updateCheckboxGroupInput(session, "mroutes", selected = rt)
+    routes_seen(FALSE)
+    shiny::updateCheckboxGroupInput(session, "mroutes", selected = rt %||% usual())
   }
-  list(rows = rows, picked = picked, hits = hits, load = load)
+  list(rows = rows, picked = picked, hits = hits, load = load, no_route = no_route)
 }

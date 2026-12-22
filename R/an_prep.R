@@ -71,7 +71,15 @@ an_prepare <- function(df, study, lib) {
   cs <- .codesets_for(study)
   t <- cs$title[cs$id == (id %||% "")]
   if (!length(t)) return("Treatment")
+  if (startsWith(cs$role[cs$id == id][1], "custom")) return(.custom_label(t[1]))
   trimws(sub("\\s*\\([^)]*\\)\\s*$", "", t[1]))
+}
+
+# An investigator's name for something, safe where shipped titles lose their
+# trailing brackets: "Iron (IV)" reads "Iron, IV", so two names stay apart.
+.custom_label <- function(title) {
+  x <- sub("^\\(([^()]*)\\)$", "\\1", trimws(title))
+  sub("\\s*\\(([^()]*)\\)$", ", \\1", x)
 }
 
 # The comparison group's name: "No treatment", or the active comparator's

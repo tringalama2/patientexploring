@@ -94,3 +94,17 @@ test_that("the T9a real-data check prints counts only, and finds no difference o
   expect_equal(r$table$Shipped[1:2], r$table$Built[1:2])
   expect_equal(r$table$Differ[3:4], c("0", "0"))
 })
+
+test_that("a shared drug ordered for few patients is never named (its order name can be free text)", {
+  con <- pe_t6_con()
+  DBI::dbBegin(con)
+  withr::defer(DBI::dbRollback(con))
+  DBI::dbExecute(con, "update std_medication_orders set medication_generic_name = null, medication_name = 'IRON PER DR SMITH FOR JANE ROE'
+    where medication_order_id = (select min(medication_order_id) from std_medication_orders where medication_pharmaceutical_class = 'Iron Preparations' and medication_route = 'Oral')")
+  s <- study_add_custom_medset(t9a_study(), "All iron", data.frame(field = "pharm_class", value = "Iron Preparations"))
+  s$strategies$treat <- attr(s, "new_id")
+  s$custom_codesets[[2]]$rows[[1]] <- list(field = "drug", value = "IRON PER", match = "prefix", include = TRUE)
+  m <- build_analytic(con, s, lib_load())$checks$message[1]
+  expect_match(m, "drugs ordered for fewer than 11 patients")
+  expect_no_match(m, "jane|smith", ignore.case = TRUE)
+})

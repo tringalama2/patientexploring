@@ -69,6 +69,12 @@ build_analytic <- function(con, study, lib = lib_load(), codesets = list()) {
       }, 0)
     }
     checks <- .set_drug_checks(con, study, lib)
+    ov <- lib[[study$outcome$variable]]
+    if (identical(ov$template, "med_start_after") && nrow(data)) {
+      open <- DBI::dbGetQuery(con, "select unit_id from s_units where discharge_date is null")$unit_id
+      data$started_early <- is.na(data[[study$outcome$variable]]) & (!is.null(ov$params$days) | !data$unit_id %in% open)
+      checks <- rbind(checks, .early_start_check(data, study, lib))
+    }
     if (identical(study$pathway, "tte") && nrow(data)) {
       reach <- .washout_reach(con, study$strategies$new_user_days)
       data$washout_covered <- reach$covered[match(data$unit_id, reach$unit_id)]

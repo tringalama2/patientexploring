@@ -74,7 +74,14 @@ mod_exposure_server <- function(id, state) {
     mod_builder_server("build_control", state, "control")
     exposure_menu <- function(s) c(list("Choose an exposure" = ""), .grouped_choices(lib_choices(lib_for_study(s, lib), "exposure_a")))
     # A definition saved, renamed or deleted: refresh the menus, keep the rest.
-    shiny::observeEvent(list(state$study$custom_variables, state$study$custom_codesets), {
+    # Only then: refreshing on every edit sends an older choice back to a
+    # quick clicker's menu, which can flip back and forth (M8 final review).
+    defs <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      d <- state$study[c("custom_variables", "custom_codesets")]
+      if (!identical(d, shiny::isolate(defs()))) defs(d)
+    })
+    shiny::observeEvent(defs(), {
       s <- state$study
       if (!tte()) return(shiny::updateSelectInput(session, "exposure", choices = exposure_menu(s), selected = s$exposure$variable %||% ""))
       ch <- as.list(strategy_choices(s))

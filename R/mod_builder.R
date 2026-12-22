@@ -44,7 +44,7 @@ mod_builder_server <- function(id, state, role) {
       if (what() != "med") return(NULL)
       # After the grace period when there is one (M8 design, rule 2)
       first <- if (identical(state$study$pathway, "tte")) as.integer(state$study$strategies$grace_days %||% PE_GRACE_DAYS) + 1L else 1L
-      w <- shiny::isolate(want())
+      w <- want()
       shiny::tagList(
         shiny::div(class = "d-flex gap-3",
           shiny::numericInput(session$ns("from_day"), "Start counting on day", max(first, w$from_day %||% first), min = first, max = PE_LOOKBACK_DAYS, width = "200px"),
@@ -70,6 +70,7 @@ mod_builder_server <- function(id, state, role) {
     problem <- function(d) {
       m <- .def_missing(d)
       if (!is.null(m)) return(m)
+      if (d$what == "med" && meds$no_route()) return("Tick at least one route.")
       if (identical(role, "outcome") && d$what == "med" &&
           (is.null(d$from_day) || is.na(d$from_day) || (d$when == "within" && (is.null(d$days) || is.na(d$days))))) return("Enter the days to count.")
       s <- study_with_definition(state$study, d)
@@ -106,6 +107,8 @@ mod_builder_server <- function(id, state, role) {
             if (is.na(d$drug[i])) sprintf("rare drugs, each under %d patients (%s)", PE_SMALL_CELL_MAX + 1L, format(d$patients[i], big.mark = ",")) else
               sprintf("%s (%s)", tolower(d$drug[i]), format(d$patients[i], big.mark = ","))))),
           if (nrow(d) > 30L) shiny::p(class = "mb-1", sprintf("and %d more.", nrow(d) - 30L)),
+          if (length(attr(d, "near"))) shiny::p(class = "mb-1", shiny::strong("Not matched, but similar names in your download: "),
+            paste(tolower(utils::head(attr(d, "near"), 15L)), collapse = "; "), "."),
           shiny::em(help_text("builder.check_drugs"))))
     })
 
@@ -125,7 +128,7 @@ mod_builder_server <- function(id, state, role) {
         s
       }, lib)
       clear()
-      msg(sprintf("Saved \u201c%s\u201d. It is now used in your study.", d$title))
+      msg(sprintf(if (is.null(d$edit)) "Saved \u201c%s\u201d. It is now used in your study." else "Saved your changes to \u201c%s\u201d.", d$title))
     })
 
     # Saved definitions: edit or delete
@@ -152,6 +155,10 @@ mod_builder_server <- function(id, state, role) {
           label = ifelse(is.na(i), icd_dot(d$rows$code), .picker_label(d$rows$code, ifelse(d$rows$match == "prefix", "0", "1"), t$description[i]))))
       }
       if (!tr) shiny::updateRadioButtons(session, "what", selected = d$what)
+      # the day boxes may already show, with other numbers in them
+      if (!is.null(d$from_day)) shiny::updateNumericInput(session, "from_day", value = d$from_day)
+      if (!is.null(d$days)) shiny::updateNumericInput(session, "days", value = d$days)
+      if (!is.null(d$when)) shiny::updateRadioButtons(session, "when", selected = d$when)
       shiny::updateTextInput(session, "title", value = d$title)
       editing(input$pick)
     })
@@ -161,6 +168,8 @@ mod_builder_server <- function(id, state, role) {
       if (identical(editing(), p)) clear()
       .app_edit(state, function(s) study_drop_definition(s, p, role), lib)
     })
+    # Deleted from another screen while open here (M8 final review)
+    shiny::observeEvent(mine(), if (!is.null(editing()) && !editing() %in% mine()) clear(), ignoreInit = TRUE)
     output$editing <- shiny::renderUI({
       e <- editing()
       if (is.null(e)) return(NULL)

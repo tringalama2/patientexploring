@@ -24,9 +24,9 @@
 
 .analyse <- function(con, study, lib) {
   b <- build_analytic(con, study, lib)
-  feas <- feas_check(b$data, study, lib)
+  feas <- rbind(feas_check(b$data, study, lib), b$checks)
   model <- if (pe_feasible(feas)) an_model(b$data, study, lib) else NULL
-  if (!is.null(model$table)) feas <- feas_check(b$data, study, lib, model)
+  if (!is.null(model$table)) feas <- rbind(feas_check(b$data, study, lib, model), b$checks)
   y <- b$data[[study$outcome$variable]]
   # last flow step: admissions with a usable outcome and complete covariates
   # (plan decisions 5 and 8; final review, finding 6)
@@ -38,6 +38,8 @@
     step = if (is.logical(y)) "Outcome recorded (analysed)" else "Outcome recorded, length of stay over 0 (analysed)",
     n_units = as.double(sum(ok)), n_patients = as.double(length(unique(b$data$patient_id[ok]))),
     reason = if (is.logical(y)) "Outcome or a covariate not recorded" else "Outcome or a covariate not recorded, or length of stay 0")
+  b$flow <- .flow_with_early(b, study, lib)
+  step$step_order <- max(b$flow$step_order) + 1L
   b$flow <- rbind(b$flow, step[names(b$flow)])
   # the analysed admissions by exposure group, for the foot of the flow diagram
   groups <- NULL
@@ -51,6 +53,17 @@
   }
   list(build = b, feasibility = feas, model = model, groups = groups,
     n = sum(ok), events = if (is.logical(y)) sum(y[ok]) else NA_real_)
+}
+
+# The flow with a step of its own for first orders too early to count.
+.flow_with_early <- function(b, study, lib) {
+  early <- b$data[["started_early"]]
+  if (is.null(early) || !any(early)) return(b$flow)
+  day <- lib[[study$outcome$variable]]$params$from_day
+  step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L, step = sprintf("Outcome drug not ordered before day %d", day),
+    n_units = as.double(sum(!early)), n_patients = as.double(length(unique(b$data$patient_id[!early]))),
+    reason = sprintf("First ordered before day %d, too early to count as the outcome", day))
+  rbind(b$flow, step[names(b$flow)])
 }
 
 .sens_rows <- function(a, analysis, rule) {
@@ -171,7 +184,9 @@ pe_run_study <- function(con, study, lib = lib_load()) {
   step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L,
     step = "Outcome and covariates recorded (analysed)",
     n_units = as.double(main$n), n_patients = as.double(main$n), reason = "Outcome or a covariate not recorded")
-  flow <- rbind(b$flow, step[names(b$flow)])
+  flow <- .flow_with_early(b, study, lib)
+  step$step_order <- max(flow$step_order) + 1L
+  flow <- rbind(flow, step[names(flow)])
   cs <- .codesets_for(study)
   used <- .study_codesets(study, lib)
   fit <- main$fit

@@ -19,8 +19,9 @@ PE_DRUG_FORM_WORDS <- paste(c("TABLETS?", "TABS?", "CAPSULES?", "CAPS?", "ORAL",
 #' @keywords internal
 .drug_expr <- function(m = "m") {
   unit <- "(%|(MG|MCG|G|GM|GRAMS?|KG|ML|L|MEQ|MMOL|UNITS?|IU|HR|HOURS?|ACTUATION|DOSE)\\b)"
-  num <- "\\s+[0-9][0-9.,]*\\s*-?\\s*"
+  num <- "[\\s/-]+[0-9][0-9.,]*(-[0-9.,]+)*\\s*-?\\s*(MILLION\\s+)?"
   steps <- c(
+    "\\([^()]*[0-9][^()]*\\)", "\\((PF|PRESERVATIVE.FREE)\\)", # "(65 MG IRON)", "(U-100)"
     paste0(num, unit, "(\\s+[A-Z]+)?\\s*/\\s*[0-9.,]*\\s*", unit), # "50 MG IRON/ML"
     paste0(num, unit), # "500 MG"
     "\\s+IN\\s+(DEXTROSE|SODIUM CHLORIDE|NS|D5W|STERILE WATER|WATER|ISO-?OSM)\\b.*$",
@@ -28,7 +29,7 @@ PE_DRUG_FORM_WORDS <- paste(c("TABLETS?", "TABS?", "CAPSULES?", "CAPS?", "ORAL",
   )
   x <- sprintf("upper(trim(coalesce(nullif(trim(%1$s.medication_generic_name), ''), %1$s.medication_name)))", m)
   for (re in steps) x <- paste0("regexp_replace(", x, ", '", re, "', '', 'g')")
-  paste0("trim(", x, ", ' ,-/')")
+  paste0("trim(regexp_replace(", x, ", '\\s+', ' ', 'g'), ' ,-/')")
 }
 
 #' The medications in the loaded database, for the picker
@@ -66,7 +67,7 @@ med_routes <- function(con) {
   if (!DBI::dbExistsTable(con, "std_medication_orders")) return(character(0))
   DBI::dbGetQuery(con, sprintf(paste(
     "select coalesce(nullif(upper(trim(medication_route)), ''), '%s') as route from std_medication_orders",
-    "group by 1 having count(distinct patient_id) >= %d order by count(distinct patient_id) desc, 1"), PE_NO_ROUTE, PE_SMALL_CELL_MAX + 1L))$route
+    "group by 1 order by count(distinct patient_id) desc, 1"), PE_NO_ROUTE))$route
 }
 
 #' Search the medication catalog
@@ -96,7 +97,9 @@ med_search <- function(cat, q, max = 60L) {
 #' @param con a connection from [pe_build_db()]
 #' @param rows a data.frame of set rows (`field`, `value`, `match`, `include`)
 #' @return a list: `drugs` (tibble: drug, patients; drugs under 11 patients
-#'   folded into one row with `drug` NA) and `patients`
+#'   folded into one row with `drug` NA), `patients`, and `near`: drugs that
+#'   start with the name of one the set includes but aren't matched, so a
+#'   form listed under a longer name isn't missed unseen
 #' @keywords internal
 med_preview <- function(con, rows) {
   tab <- "codeset_pe_preview"
@@ -107,5 +110,11 @@ med_preview <- function(con, rows) {
     "select case when n.pts >= %d then drug end as drug, count(distinct patient_id)::double as patients\n",
     "from o join n using (drug) group by 1 order by 2 desc, 1"), o, PE_SMALL_CELL_MAX + 1L))
   n <- DBI::dbGetQuery(con, sprintf("select count(distinct patient_id)::double as n from (%s) o", o))$n
-  list(drugs = tibble::as_tibble(d), patients = n)
+  near <- DBI::dbGetQuery(con, sprintf(paste0(
+    "with o as (select m.patient_id, %s as drug from std_medication_orders m),\n",
+    "n as (select drug, count(distinct patient_id) as pts from o group by 1 having pts >= %d)\n",
+    "select n.drug from n where exists (select 1 from %s c where c.field = 'drug' and c.include and starts_with(n.drug, c.value))\n",
+    "  and not exists (select 1 from %s c where c.field = 'drug' and c.value = n.drug) order by 1"),
+    .drug_expr("m"), PE_SMALL_CELL_MAX + 1L, tab, tab))$drug
+  list(drugs = tibble::as_tibble(d), patients = n, near = setdiff(near, d$drug))
 }

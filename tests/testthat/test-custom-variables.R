@@ -91,6 +91,8 @@ test_that("a hand-edited definition is refused in words, not run", {
   expect_match(errs(s), "whole day from 1")
   s <- cv_med_study("active_t0"); s$custom_codesets[[1]]$rows[[1]]$field <- "dose"
   expect_match(errs(s), "isn't a class, a drug or a route")
+  s <- cv_med_study("stay_after", "outcome", from_day = 1L); s$custom_variables[[1]]$days <- 300L
+  expect_null(lib_for_study(s)$custom_var_1$params$days) # "during the stay" can't be stretched
   s <- cv_med_study("active_t0"); s$eligibility$index_codeset <- "custom_1"
   expect_match(errs(s), "not a medication")
 })
@@ -199,6 +201,11 @@ test_that("a medication outcome is a new start from the chosen day", {
   v <- stats::setNames(b$data$custom_var_1, b$data$patient_id)
   expect_equal(v, c(P1 = TRUE, P2 = NA, P4 = FALSE, P5 = FALSE, P6 = FALSE))
   expect_match(tail(b$flow$reason, 1), "Already taking it")
+  # the early starter gets its own flow step and check (M8 final review)
+  expect_equal(b$data$started_early, is.na(b$data$custom_var_1))
+  expect_match(tail(.flow_with_early(b, s, lib_for_study(s))$reason, 1), "First ordered before day 2")
+  expect_true("early_starts" %in% b$checks$check)
+  expect_equal(feas_check(b$data, s, lib_load())$status[1], "pass")
   w <- .val(con, cv_med_study("within", "outcome", from_day = 2L, days = 30L))
   expect_equal(w, c(P1 = TRUE, P2 = NA, P4 = TRUE, P5 = TRUE, P6 = FALSE))
 })
@@ -247,4 +254,54 @@ test_that("the methods describe a built definition once, with its rule, and stay
   expect_match(m, "not signed off by the PatientExploring Build Team")
   expect_no_match(m, "My drug\u201d is a custom", fixed = TRUE)
   for (w in PE_BANNED_CAUSAL) expect_no_match(m, paste0("\\b", w, "\\b"), ignore.case = TRUE)
+})
+
+test_that("a download cut to a window around the admission can't say no", {
+  con <- mem_con()
+  p <- paste0("P", 1:10)
+  t0 <- c(rep("2021-01-10", 5), rep("2024-01-10", 5))
+  setup(con, lapply(1:10, function(i) pe_adm(paste0("E", i), p[i], t0[i])))
+  put_orders(con, do.call(rbind, lapply(1:10, function(i) rx(p[i], as.character(as.Date(t0[i]) - 14), "lisinopril 10 mg tablet"))))
+  expect_true(all(is.na(.val(con, cv_med_study("active_t0")))))
+})
+
+test_that("routes can be left out as well as picked", {
+  con <- mem_con()
+  p <- paste0("P", 1:3)
+  setup(con, lapply(1:3, function(i) pe_adm(paste0("E", i), p[i], "2022-01-10")))
+  put_orders(con, rbind(hx(p), rx("P1", "2021-12-01"), rx("P2", "2021-12-01", medication_route = "Topical"), rx("P3", "2021-12-01", medication_route = NA)))
+  s <- cv_med_study("baseline", rows = data.frame(field = c("drug", "route"), value = c("METFORMIN", "TOPICAL"), match = "exact", include = c(TRUE, FALSE)))
+  expect_equal(.val(con, s), c(P1 = TRUE, P2 = FALSE, P3 = TRUE))
+  expect_match(medset_words(study_custom_codesets(s)[[1]]), "any route except topical")
+})
+
+test_that("an exposure and a covariate that overlap are flagged, and a copy is refused", {
+  s <- cv_med_study("active_t0", "exposure")
+  s <- study_add_custom_variable(s, list(title = "Copy", what = "med", when = "active_t0", set = "custom_1"))
+  s$covariates <- list("age", attr(s, "new_id"))
+  expect_match(paste(study_validate(s, lib_load())$errors, collapse = " "), "same definition as the exposure")
+  con <- mem_con()
+  p <- paste0("P", 1:12)
+  setup(con, lapply(1:12, function(i) pe_adm(paste0("E", i), p[i], "2022-01-10")))
+  put_orders(con, rbind(hx(p), do.call(rbind, lapply(p, rx, start = "2021-12-01")), do.call(rbind, lapply(p, rx, start = "2021-12-01", drug = "phenformin 5 mg tablet"))))
+  s$custom_variables[[2]]$when <- "baseline"
+  expect_equal(build_analytic(con, s)$checks$status, "hard_fail")
+  s <- study_add_custom_medset(s, "Class", data.frame(field = "pharm_class", value = "BIGUANIDES"))
+  s$custom_variables[[2]]$set <- attr(s, "new_id")
+  k <- build_analytic(con, s)$checks
+  expect_equal(k$status, "soft_fail")
+  expect_match(k$message, "both include metformin")
+})
+
+test_that("two treatments keep apart names that differ only in brackets, and equal names are refused", {
+  rows <- data.frame(field = "drug", value = "X")
+  s <- study_add_custom_medset(t5_study(), "Iron (IV)", rows)
+  s <- study_add_custom_medset(s, "Iron (oral)", rows)
+  s$strategies$treat <- "custom_1"
+  s$strategies$control <- "custom_2"
+  expect_equal(c(.strategy_label(s), .control_label(s)), c("Iron, IV", "Iron, oral"))
+  expect_true(study_validate(s, lib_load())$ok)
+  s$custom_codesets[[2]]$title <- "Iron (IV)"
+  expect_match(paste(study_validate(s, lib_load())$errors, collapse = " "), "same name")
+  expect_equal(.custom_label("(IV iron)"), "IV iron")
 })

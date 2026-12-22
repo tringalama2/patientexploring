@@ -82,7 +82,7 @@ _Avoid_: pre-admission, prior
 Of a medication: an outpatient prescription started before time zero and still running at time zero. A prescription with no stop date counts for 365 days. It says the drug was prescribed, not that it was taken.
 _Avoid_: home medication, on the drug, prevalent use
 
-**Not known**:
+**Unknown** (of medication history):
 A baseline medication that isn't found, when the download doesn't hold enough history to say it wasn't there. It is its own category, never counted as "no".
 _Avoid_: missing, no
 

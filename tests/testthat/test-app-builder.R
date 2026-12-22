@@ -96,3 +96,57 @@ test_that("editing a definition keeps its uses", {
   expect_equal(s2$custom_variables[[1]]$when, "active_t0")
   expect_identical(s2$covariates, s$covariates)
 })
+
+test_that("editing shows the saved days again, even when the boxes are already on screen", {
+  s <- study_with_definition(t1_study(), .steroid("outcome", when = "stay_after", from_day = 5L))
+  pe_test_server(mod_builder_server, args = list(state = app_state_b(s), role = "outcome"), {
+    session$setInputs(what = "med", when = "stay_after", from_day = 1)
+    expect_match(as.character(output$days_ui$html), "value=\"1\"")
+    session$setInputs(pick = "custom_var_1", edit = 1)
+    expect_match(as.character(output$days_ui$html), "value=\"5\"")
+  })
+})
+
+test_that("a definition deleted on another screen while open here doesn't end the session", {
+  s <- study_with_definition(t1_study(), .steroid("covariate", when = "baseline"))
+  pe_test_server(mod_builder_server, args = list(state = app_state_b(s), role = "covariate"), {
+    session$setInputs(what = "med", pick = "custom_var_1", edit = 1)
+    state$study <- study_drop_definition(state$study, "custom_var_1", "covariate")
+    session$flushReact()
+    expect_null(editing())
+  })
+  d <- study_definition(s, "custom_var_1", "covariate")
+  gone <- study_drop_definition(s, "custom_var_1", "covariate")
+  expect_length(study_with_definition(gone, d)$custom_variables, 1L)
+})
+
+test_that("local routes start unticked, and leaving none ticked is refused", {
+  con <- mem_con()
+  DBI::dbWriteTable(con, "std_medication_orders", data.frame(patient_id = c("a", "b", "c", "d"), medication_generic_name = "hydrocortisone",
+    medication_name = NA_character_, medication_therapeutic_class = "X", medication_pharmaceutical_class = "Y",
+    medication_pharmaceutical_subclass = NA_character_, medication_route = c("Oral", "Intravenous", "Topical", "Injection")))
+  pe_test_server(mod_builder_server, args = list(state = app_state_b(t1_study(), con), role = "covariate"), {
+    session$setInputs(what = "med", mtyped = "hydrocort", maddtyped = 1, title = "Steroids")
+    r <- meds$rows()
+    expect_equal(r[r$field == "route", c("value", "include")], data.frame(value = "TOPICAL", include = FALSE), ignore_attr = TRUE)
+    session$setInputs(mroutes = c("ORAL"))
+    expect_equal(meds$rows()$value, c("HYDROCORT", "ORAL"))
+    session$setInputs(mroutes = NULL)
+    session$setInputs(save = 1)
+    expect_match(msg(), "at least one route")
+  })
+})
+
+test_that("the treatment menus refresh only when a definition changes, not on every choice", {
+  s <- t5_study()
+  sent <- 0L
+  local_mocked_bindings(updateSelectInput = function(...) sent <<- sent + 1L, .package = "shiny")
+  pe_test_server(mod_exposure_server, args = list(state = app_state_b(s)), {
+    session$setInputs(treat = "iron_iv_v1", control = "none", grace = 2, new_user = 365)
+    session$setInputs(treat = "iron_oral_v1")
+    expect_equal(sent, 0L)
+    state$study <- study_with_definition(state$study, .steroid("treat"))
+    session$flushReact()
+    expect_gt(sent, 0L)
+  })
+})

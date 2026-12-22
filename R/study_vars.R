@@ -60,10 +60,10 @@ cv_windows <- function(what, role) {
     med.stay_after = , med.within = help_text("builder.limit_med_orders"),
     NULL)
   list(
-    id = v$id, label = v$title, kind = "binary", roles = r$roles, window = window, template = r$template,
+    id = v$id, label = .custom_label(v$title), kind = "binary", roles = r$roles, window = window, template = r$template,
     group = PE_CUSTOM_GROUP, caveat = caveat, version = 1L, custom = TRUE,
-    params = c(list(codeset = v$set), if (!is.null(v$from_day)) list(from_day = as.integer(v$from_day)),
-      if (!is.null(v$days)) list(days = as.integer(v$days))),
+    params = c(list(codeset = v$set), if (isTRUE(r$from_day)) list(from_day = as.integer(v$from_day)),
+      if (isTRUE(r$days)) list(days = as.integer(v$days))),
     # A baseline medication that isn't found is "not known", not "no", when
     # the download doesn't cover the year before (design section 6, rule 9).
     needs = if (med && !"outcome" %in% r$roles) "reach",

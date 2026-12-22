@@ -126,8 +126,7 @@ study_custom_codesets <- function(study) {
   c(
     if (!all(df$field %in% PE_CUSTOM_MED_FIELDS)) sprintf("%s has a row that isn't a class, a drug or a route.", name),
     if (!all(nzchar(df$value))) sprintf("%s has an empty row.", name),
-    if (!all(df$match %in% "exact" | (df$match %in% "prefix" & df$field %in% "drug"))) sprintf("%s has a row without a match rule.", name),
-    if (any(df$field == "route") && !any(df$include[df$field == "route"])) sprintf("%s has no route ticked.", name)
+    if (!all(df$match %in% "exact" | (df$match %in% "prefix" & df$field %in% "drug"))) sprintf("%s has a row without a match rule.", name)
   )
 }
 
@@ -157,9 +156,11 @@ medset_words <- function(df) {
   }
   drug <- df[df$field != "route", ]
   route <- tolower(df$value[df$field == "route" & df$include])
+  no_route <- tolower(df$value[df$field == "route" & !df$include])
   paste0(one(drug[drug$include, ]),
     if (any(!drug$include)) paste0(", except ", one(drug[!drug$include, ])) else "",
-    if (length(route)) sprintf(" (%s: %s)", if (length(route) == 1L) "route" else "routes", .fmt_list(route)) else "")
+    if (length(route)) sprintf(" (%s: %s)", if (length(route) == 1L) "route" else "routes", .fmt_list(route)) else
+      if (length(no_route)) sprintf(" (any route except %s)", .fmt_list(no_route)) else "")
 }
 
 # The methods text for the custom lists and definitions a study uses. A list

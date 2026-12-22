@@ -26,9 +26,16 @@ mod_outcome_server <- function(id, state) {
   shiny::moduleServer(id, function(input, output, session) {
     lib <- lib_load()
     mod_builder_server("build", state, "outcome")
+    # Redrawn only when the list changes, not on every edit of the study.
+    menu <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      s <- state$study
+      ch <- outcome_choices(lib_for_study(s[c("custom_variables", "custom_codesets")], lib), list(pathway = s$pathway))
+      if (!identical(ch, shiny::isolate(menu()))) menu(ch)
+    })
     output$choices <- shiny::renderUI({
-      ch <- outcome_choices(lib_for_study(list(custom_variables = state$study$custom_variables, custom_codesets = state$study$custom_codesets), lib),
-        list(pathway = state$study$pathway))
+      shiny::req(menu())
+      ch <- menu()
       shiny::radioButtons(session$ns("outcome"), "Outcome", choiceNames = ch$label, choiceValues = ch$id,
         selected = shiny::isolate(state$study$outcome$variable) %||% character(0), width = "100%")
     })
