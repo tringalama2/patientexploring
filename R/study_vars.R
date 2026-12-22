@@ -136,14 +136,16 @@ cv_windows <- function(what, role) {
       within = list(start = as.integer(v$from_day), end = as.integer(v$days)), after_discharge = list(start = 1L, end = as.integer(v$days))),
     template = r$template, group = PE_CUSTOM_GROUP, version = 1L, custom = TRUE,
     caveat = paste(c(help_text(if (!lab) "builder.limit_readmit" else if (outcome) "builder.limit_lab_outcome" else "builder.limit_lab_baseline"),
-      if (lab && outcome && !change) help_text("builder.limit_lab_cutoff")), collapse = " "),
+      if (lab && outcome) help_text(if (change) "builder.limit_lab_change" else "builder.limit_lab_cutoff")), collapse = " "),
     anchor = if (!lab) "discharge",
     params = c(list(codeset = v$set, rule = v$rule), if (isTRUE(r$from_day)) list(from_day = as.integer(v$from_day)),
       if (isTRUE(r$days)) list(days = as.integer(v$days))),
     unknown_ok = !outcome, unknown_label = if (!outcome) PE_NOT_MEASURED,
     # Outcomes that can be missing because nobody measured them get their own
     # check and a second analysis (design section 6, rule 4).
-    may_be_unmeasured = lab && outcome
+    may_be_unmeasured = lab && outcome,
+    # its table says who already met it before counting started
+    marks_early = lab && outcome
   )
 }
 
@@ -164,7 +166,7 @@ cv_windows <- function(what, role) {
     params = c(list(parts = .cv_parts(v), op = if (identical(v$when, "all")) "and" else "or"), if (length(from)) list(from_day = min(from))),
     needs = if (any(vapply(parts, function(e) identical(e$needs, "reach"), TRUE))) "reach",
     unknown_ok = flag("unknown_ok"), unknown_label = if (flag("unknown_ok")) "Not known",
-    may_be_unmeasured = flag("may_be_unmeasured")
+    may_be_unmeasured = flag("may_be_unmeasured"), marks_early = flag("marks_early")
   )
 }
 
@@ -299,7 +301,10 @@ study_drop_custom_codeset <- function(study, id) {
     reach <- c(reach, id)
     x <- .cv_get(study, id)
     if (is.null(x)) return(sprintf("%s uses a definition that isn't in this study.", name))
-    if (is.list(x) && identical(x$what, "combine")) todo <- c(todo, .cv_parts(x)) else if (length(.cv_problems(x, study))) {
+    if (is.list(x) && identical(x$what, "combine")) {
+      if (!identical(x$when, "any") && !identical(x$when, "all") || length(unique(.cv_parts(x))) < 2L) return(sprintf("%s uses a definition that has a problem of its own.", name))
+      todo <- c(todo, .cv_parts(x))
+    } else if (length(.cv_problems(x, study))) {
       return(sprintf("%s uses a definition that has a problem of its own.", name))
     }
   }

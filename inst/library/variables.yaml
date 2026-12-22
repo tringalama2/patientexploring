@@ -166,14 +166,18 @@
   template: aki_kdigo
   params: {codeset: creatinine_v1}
   may_be_unmeasured: true
+  marks_early: true
   caveat: >-
     KDIGO 2012 by creatinine only (urine output isn't in the data): a rise of
-    0.3 mg/dL within 48 hours during the stay, or 1.5 times the baseline
-    within 7 days of admission. When a collection time is missing, 48 hours
-    is 2 calendar days. Counted from the day after admission, or after the
-    grace period. The baseline is the latest creatinine from the year before
-    through the admission day, so an injury already present at admission is
-    missed. Unknown for patients whose creatinine wasn't measured. Creatinine
+    0.3 mg/dL within 48 hours, or 1.5 times a result from the previous 7 days
+    (in the first 7 days of the stay, also 1.5 times the baseline). When a
+    collection time is missing, 48 hours is 2 calendar days. Counted from the
+    day after admission, or after the grace period; patients whose results
+    show the injury before that are left out. The baseline is the latest
+    creatinine from the year before through the admission day, so an injury
+    already present at admission is missed when no earlier result shows it.
+    Unknown for patients whose creatinine wasn't measured, or rose during a
+    gap of more than 7 days. Creatinine
     is found by its LOINC code, so results without a code are missed. Doesn't
     leave out patients on dialysis; exclude them on screen 2.
   version: 1

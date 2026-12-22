@@ -99,11 +99,15 @@ out_regression <- function(model, exact_counts = FALSE) {
   out
 }
 
+# TRUE where an analysed count is 1 to 10 below Table 1's overall N.
+.near_all <- function(n, full) .near_full(n, rep("Overall", length(n)), full)
+
 #' Sensitivity table for export
 #' @param sens `pe_results$sensitivity`
 #' @param exact_counts TRUE to skip suppression
+#' @param full Table 1's N per group, as in [out_suppress_groups()]
 #' @keywords internal
-out_sensitivity <- function(sens, exact_counts = FALSE) {
+out_sensitivity <- function(sens, exact_counts = FALSE, full = NULL) {
   adm <- .fmt_n(sens$n, exact_counts)
   ev <- .fmt_n(sens$events, exact_counts)
   if (!exact_counts) {
@@ -112,7 +116,7 @@ out_sensitivity <- function(sens, exact_counts = FALSE) {
     main <- which(sens$analysis == "Main")[1]
     small <- function(x) .sup_small(x, PE_SMALL_CELL_MAX)
     d_n <- small(abs(sens$n - sens$n[main])); d_e <- small(abs(sens$events - sens$events[main]))
-    adm[d_n] <- PE_SECONDARY_MARK
+    adm[(d_n | .near_all(sens$n, full)) & adm != "<11"] <- PE_SECONDARY_MARK
     ev[(d_n | d_e | small(sens$n - sens$events)) & adm != "<11" & ev != "<11"] <- PE_SECONDARY_MARK
   }
   note <- .est_note(if ("min_cell" %in% names(sens)) sens$min_cell else rep(NA_real_, nrow(sens)), exact_counts)
@@ -128,14 +132,16 @@ out_sensitivity <- function(sens, exact_counts = FALSE) {
 #' Flow table for export
 #' @param flow `pe_results$flow`
 #' @param exact_counts TRUE to skip suppression
+#' @param groups `pe_results$flow_groups`
+#' @param full Table 1's N per group, as in [out_suppress_groups()]
 #' @keywords internal
-out_flow_table <- function(flow, exact_counts = FALSE, groups = NULL) {
-  f <- if (exact_counts) flow else out_suppress_flow(flow)
+out_flow_table <- function(flow, exact_counts = FALSE, groups = NULL, full = NULL) {
+  f <- if (exact_counts) flow else out_suppress_flow(flow, full = full[["Overall"]])
   reason <- gsub("\n", "; ", if ("reason" %in% names(f)) f$reason else rep("", nrow(f)), fixed = TRUE)
   out <- data.frame(Step = f$step, Admissions = .fmt_n(f$n_units, TRUE), Patients = .fmt_n(f$n_patients, TRUE),
     `Reason excluded at this step` = reason, check.names = FALSE) |>
     (\(x) { x$Admissions[is.na(f$n_units)] <- "<11"; x$Patients[is.na(f$n_patients)] <- "<11"; x })()
-  g <- if (exact_counts) groups else out_suppress_groups(groups, utils::tail(f$n_units, 1))
+  g <- if (exact_counts) groups else out_suppress_groups(groups, utils::tail(f$n_units, 1), full = full)
   if (!is.null(g) && nrow(g) > 1) {
     adm <- .fmt_n(g$n, TRUE)
     adm[is.na(g$n)] <- ifelse(.flow_hidden(g)[is.na(g$n)] == "secondary", PE_SECONDARY_MARK, "<11")

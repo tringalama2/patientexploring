@@ -63,6 +63,23 @@ t10_study <- function(index = "hf_v1") {
   list(shown = out, n = n)
 }
 
+# Definitions that sit inside another: every patient counted by the first is
+# counted by the second, so two close counts would show the few in between.
+T10_NESTED <- list(
+  c("Ferritin below 100", "Iron deficiency by labs"),
+  c("Heart failure readmission within 30 days", "Heart failure readmission, diagnosis in any position"),
+  c("Creatinine 1.5 times baseline within 7 days", "Acute kidney injury (creatinine criteria)"))
+
+# Hide the inner definition's row when any of its counts is 1 to 10 away from
+# the outer one's.
+.t10_nested <- function(p, pairs = T10_NESTED) {
+  for (k in pairs) if (all(k %in% names(p))) {
+    d <- abs(p[[k[1]]]$n - p[[k[2]]]$n)
+    if (any(d >= 1 & d <= PE_SMALL_CELL_MAX)) p[[k[1]]]$shown[] <- "hidden"
+  }
+  p
+}
+
 t10_report <- function(con, index = "hf_v1") {
   lib <- lib_load()
   s <- t10_study(index)
@@ -79,9 +96,9 @@ t10_report <- function(con, index = "hf_v1") {
   x <- lapply(ids, get)
   names(x) <- vapply(ids, title, "")
   x[["Heart failure readmission, diagnosis in any position"]] <- get("custom_var_7", "any")
-  p <- lapply(x, .t10_part)
+  p <- .t10_nested(lapply(x, .t10_part))
   coded <- x[["Iron deficiency code, E61.1"]] %in% TRUE
-  with_code <- lapply(x[1:3], function(v) .t10_part(v[coded], .t10_part(v)$n))
+  with_code <- .t10_nested(lapply(x[1:3], function(v) .t10_part(v[coded], .t10_part(v)$n)))
   tab <- function(l) data.frame(definition = names(l), do.call(rbind, lapply(l, `[[`, "shown")), row.names = NULL)
   cat <- lab_catalog(con)
   labs <- cat[grepl("ferritin|transferrin|iron sat|tsat|creatinine", cat$label, ignore.case = TRUE) | cat$value %in% vapply(T10_LABS, `[`, "", 1L), ]

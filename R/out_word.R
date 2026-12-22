@@ -50,14 +50,17 @@ out_word <- function(results, path, exact_counts = FALSE) {
 .word_items <- function(doc, results, exact_counts) {
   par <- function(d, txt, style = "Normal") officer::body_add_par(d, txt, style = style)
   items <- out_result_items(results, lib_load(), exact_counts)
-  fl <- if (exact_counts) results$flow else out_suppress_flow(results$flow)
-  fg <- if (exact_counts) results$flow_groups else out_suppress_groups(results$flow_groups, utils::tail(fl$n_units, 1))
+  full <- results$table1$n_by_group
+  fl <- if (exact_counts) results$flow else out_suppress_flow(results$flow, full = full[["Overall"]])
+  fg <- if (exact_counts) results$flow_groups else out_suppress_groups(results$flow_groups, utils::tail(fl$n_units, 1), full = full)
   flow_gg <- out_flow(fl, fg)
   tte <- identical(results$study$pathway, "tte")
   m <- results$model
   extra <- list(
     table1 = if (!exact_counts) PE_SECONDARY_NOTE,
     flow = if (any(.flow_hidden(fg) == "secondary")) PE_SECONDARY_NOTE,
+    sensitivity = if (!exact_counts && any(.near_all(results$sensitivity$n, full))) PE_SECONDARY_NOTE,
+    effect = if (tte && !exact_counts && any(.near_full(results$effect$arms$n, results$effect$arms$arm, full))) PE_SECONDARY_NOTE,
     regression = c(
       .trend_note(m, exact_counts),
       if (identical(m$se_type, "cluster (patient)")) "Standard errors are clustered by patient."))
@@ -72,9 +75,9 @@ out_word <- function(results, path, exact_counts = FALSE) {
       table1 = out_table1(results$table1, exact_counts),
       table1w = out_table1_weighted(results$table1_weighted, results$table1$groups, exact_counts),
       love = if (!is.null(results$plots$love)) list(gg = results$plots$love, h = 0.6 + 0.3 * max(nrow(results$balance %||% data.frame()), 4)),
-      effect = out_effect(results$effect, exact_counts),
+      effect = out_effect(results$effect, exact_counts, full),
       regression = out_regression(results$model, exact_counts),
-      sensitivity = if (tte) out_sensitivity_tte(results$sensitivity, exact_counts) else out_sensitivity(results$sensitivity, exact_counts),
+      sensitivity = if (tte) out_sensitivity_tte(results$sensitivity, exact_counts, full) else out_sensitivity(results$sensitivity, exact_counts, full),
       protocol = results$protocol,
       definitions = out_definitions(results$definitions, exact_counts),
       balance = out_balance(results$balance),
@@ -108,23 +111,24 @@ out_word <- function(results, path, exact_counts = FALSE) {
 out_bundle <- function(results, dir, exact_counts = FALSE) {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   tte <- identical(results$study$pathway, "tte")
+  full <- results$table1$n_by_group
   tabs <- if (tte) {
     list(
       table1 = out_table1(results$table1, exact_counts),
       table1_weighted = out_table1_weighted(results$table1_weighted, results$table1$groups, exact_counts),
       balance = out_balance(results$balance),
-      effect = out_effect(results$effect, exact_counts),
+      effect = out_effect(results$effect, exact_counts, full),
       protocol = results$protocol,
-      flow = out_flow_table(results$flow, exact_counts, results$flow_groups),
-      sensitivity = out_sensitivity_tte(results$sensitivity, exact_counts),
+      flow = out_flow_table(results$flow, exact_counts, results$flow_groups, full),
+      sensitivity = out_sensitivity_tte(results$sensitivity, exact_counts, full),
       feasibility = results$feasibility[c("check", "status", "message")]
     )
   } else {
     list(
       table1 = out_table1(results$table1, exact_counts),
       regression = out_regression(results$model, exact_counts),
-      flow = out_flow_table(results$flow, exact_counts, results$flow_groups),
-      sensitivity = out_sensitivity(results$sensitivity, exact_counts),
+      flow = out_flow_table(results$flow, exact_counts, results$flow_groups, full),
+      sensitivity = out_sensitivity(results$sensitivity, exact_counts, full),
       feasibility = results$feasibility[c("check", "status", "message")]
     )
   }

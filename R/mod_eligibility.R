@@ -139,6 +139,7 @@ mod_eligibility_server <- function(id, state) {
 
     # Definitions the investigator built (plan M8 part 2). Redrawn only when
     # the definitions or their use changed elsewhere, not on each pick here.
+    # `draw` makes every redraw count, even back to what was shown before.
     defs <- shiny::reactiveVal(NULL)
     shiny::observe({
       s <- state$study
@@ -146,14 +147,16 @@ mod_eligibility_server <- function(id, state) {
         exclude = as.character(unlist(s$eligibility$exclude_vars)))
       now <- shiny::isolate(defs())
       here <- shiny::isolate(list(as.character(input$require_vars), as.character(input$exclude_vars)))
-      if (is.null(now) || !identical(x$choices, now$choices) || !identical(list(x$require, x$exclude), here)) defs(x)
+      if (is.null(now) || !identical(x$choices, now$choices) || !identical(list(x$require, x$exclude), here)) {
+        defs(c(x, list(draw = (now$draw %||% 0) + 1)))
+      }
     })
     output$defs_ui <- shiny::renderUI({
       d <- defs()
       if (!length(d$choices)) return(NULL)
       pick <- function(id, label, sel) shiny::selectizeInput(session$ns(id), label, choices = d$choices, selected = sel, multiple = TRUE,
         width = "100%", options = list(placeholder = "None"))
-      shiny::tagList(
+      shiny::div(`data-draw` = d$draw,
         pick("require_vars", "Keep only admissions with (your definitions)", d$require),
         pick("exclude_vars", "Leave out admissions with (your definitions)", d$exclude),
         shiny::p(class = "small text-muted", help_text("elig.definitions")))

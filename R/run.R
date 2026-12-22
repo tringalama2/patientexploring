@@ -2,14 +2,14 @@
 # screens (milestone 4) call this. Results hold aggregates only: the
 # analytic rows never leave this function.
 
-# TRUE when the exposure is a principal-diagnosis definition that shares codes
-# with the qualifying diagnosis.
+# TRUE when the exposure is, or is combined from, a principal-diagnosis
+# definition that shares codes with the qualifying diagnosis.
 .exposure_follows_rule <- function(study, lib) {
-  v <- lib[[study$exposure$variable %||% ""]]
-  if (!identical(v$template, "dx_flag_principal")) return(FALSE)
+  if (is.null(study$exposure$variable)) return(FALSE)
   sets <- study_custom_codesets(study)
   get <- function(id) .normalize_codeset(sets[[id]] %||% lib_codeset(id))
-  .codes_overlap(get(v$params$codeset), get(study$eligibility$index_codeset))
+  any(vapply(.with_parts(study, study$exposure$variable), function(id) identical(lib[[id]]$template, "dx_flag_principal") &&
+    .codes_overlap(get(lib[[id]]$params$codeset), get(study$eligibility$index_codeset)), TRUE))
 }
 .codes_overlap <- function(a, b) {
   hit <- function(x, y) any(vapply(y$code[y$match == "prefix"], function(p) any(startsWith(x$code, p)), TRUE))
@@ -44,7 +44,10 @@ PE_SENS_POSITION <- "Readmission diagnosis in any position, present on admission
 .gaps_as_no <- function(b, study, lib) {
   y <- b$data[[study$outcome$variable]]
   if (!isTRUE(lib[[study$outcome$variable]]$may_be_unmeasured) || !anyNA(y)) return(NULL)
-  b$data[[study$outcome$variable]] <- y %in% TRUE
+  # someone who already had it before counting started isn't a gap
+  early <- b$data[["started_early"]] %||% rep(FALSE, length(y))
+  if (!anyNA(y[!early])) return(NULL)
+  b$data[[study$outcome$variable]] <- ifelse(early, NA, y %in% TRUE)
   b
 }
 PE_SENS_GAPS <- "Patients without a usable lab result counted as not having the outcome"
@@ -82,14 +85,19 @@ PE_SENS_GAPS <- "Patients without a usable lab result counted as not having the 
     n = sum(ok), events = if (is.logical(y)) sum(y[ok]) else NA_real_)
 }
 
-# The flow with a step of its own for first orders too early to count.
+# The flow with a step of its own for outcomes that came too early to count:
+# a first order, or a lab change or kidney injury that was already there.
 .flow_with_early <- function(b, study, lib) {
   early <- b$data[["started_early"]]
   if (is.null(early) || !any(early)) return(b$flow)
-  day <- lib[[study$outcome$variable]]$params$from_day
-  step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L, step = sprintf("Outcome drug not ordered before day %d", day),
+  ov <- lib[[study$outcome$variable]]
+  day <- ov$params$from_day
+  lab <- isTRUE(ov$marks_early)
+  step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L,
+    step = if (lab) "Outcome not already met when counting started" else sprintf("Outcome drug not ordered before day %d", day),
     n_units = as.double(sum(!early)), n_patients = as.double(length(unique(b$data$patient_id[!early]))),
-    reason = sprintf("First ordered before day %d, too early to count as the outcome", day))
+    reason = if (lab) "Had already met the outcome definition when counting started, so it wasn't a new event" else
+      sprintf("First ordered before day %d, too early to count as the outcome", day))
   rbind(b$flow, step[names(b$flow)])
 }
 
@@ -135,7 +143,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
     table1 = an_table1(main$build$data, study, lib),
     model = main$model %||% list(table = NULL, reason = "Not run: a feasibility check failed."),
     feasibility = main$feasibility,
-    methods = out_methods(study, lib, list(model = main$model)),
+    methods = out_methods(study, lib, list(model = main$model, gaps = !is.null(gaps))),
     sensitivity = rbind(.sens_rows(main, "Main", rule_text(study)), if (!is.null(sens)) .sens_rows(sens, "Sensitivity", rule_text(other)),
       if (!is.null(sens_gaps)) .sens_rows(sens_gaps, "Sensitivity", PE_SENS_GAPS),
       if (!is.null(sens_pos)) .sens_rows(sens_pos, "Sensitivity", PE_SENS_POSITION)),

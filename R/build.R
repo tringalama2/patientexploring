@@ -81,6 +81,11 @@ build_analytic <- function(con, study, lib = lib_load(), codesets = list()) {
       data$started_early <- is.na(data[[study$outcome$variable]]) & (!is.null(ov$params$days) | !data$unit_id %in% open)
       checks <- rbind(checks, .early_start_check(data, study, lib))
     }
+    if (isTRUE(ov$marks_early) && nrow(data)) {
+      early <- DBI::dbGetQuery(con, sprintf("select unit_id from s_var_%s where early", ov$id))$unit_id
+      data$started_early <- data$unit_id %in% early
+      checks <- rbind(checks, .early_start_check(data, study, lib))
+    }
     if (identical(study$eligibility$admission_types, "nonelective")) checks <- rbind(checks, .admission_type_check(con))
     if (identical(study$pathway, "tte") && nrow(data)) {
       reach <- .washout_reach(con, study$strategies$new_user_days)

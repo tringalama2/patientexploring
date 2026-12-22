@@ -101,6 +101,14 @@ test_that("T10: the real-data script finds the planted answers and hides small c
   small <- .t10_part(c(rep(TRUE, 4), rep(FALSE, 50), rep(NA, 20)))$shown
   expect_equal(unname(small), c("<11", "50", "hidden"))
   expect_equal(.t10_part(rep(TRUE, 30), c(35, 0, 0))$shown[["yes"]], "hidden")
+  # one definition inside another: 80 and 82 would show the 2 (review, finding 3)
+  p <- list(all = .t10_part(rep(c(TRUE, FALSE), c(82, 100))), part = .t10_part(rep(c(TRUE, FALSE), c(80, 102))), far = .t10_part(rep(c(TRUE, FALSE), c(40, 142))))
+  h <- .t10_nested(p, list(c("part", "all"), c("far", "all")))
+  expect_true(all(h$part$shown == "hidden"))
+  expect_equal(unname(h$all$shown), c("82", "100", "0"))
+  expect_equal(unname(h$far$shown), c("40", "142", "0"))
+  # every pair the report prints has a rule, by the names it prints
+  expect_true(all(unlist(T10_NESTED) %in% r$patients$definition))
 })
 
 test_that("the target trial's protocol says who was kept by lab", {

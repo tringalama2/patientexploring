@@ -354,6 +354,8 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       icu_regex = dept_slots$icu_regex, admit_type = dept_slots$admit_type,
       readmit_rule = if (identical(p$rule$position, "poa_any")) "x.poa_not_no" else "x.is_principal",
       combine_expr = if (combine) paste(sprintf("p_%s.value", p$parts), collapse = sprintf(" %s ", p$op)) else "",
+      combine_early = if (combine) paste(ifelse(vapply(p$parts, function(q) isTRUE(lib[[q]]$marks_early), TRUE), sprintf("p_%s.early", p$parts), "false"),
+        collapse = sprintf(" %s ", p$op)) else "",
       combine_joins = if (combine) paste(sprintf("left join %1$s%2$s p_%2$s using (unit_id)", prefix, p$parts), collapse = "\n") else "",
       aki_rise = .num_sql(PE_AKI_RISE), aki_ratio = .num_sql(PE_AKI_RATIO), aki_days = PE_AKI_DAYS
     ))))

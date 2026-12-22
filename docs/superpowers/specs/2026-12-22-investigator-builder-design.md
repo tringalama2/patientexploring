@@ -240,11 +240,11 @@ Added while building Part 2 (labs, readmission, combining):
 
 15. A lab is matched by its LOINC code. Results with no code are matched only when the investigator picks that lab by name, so a code and a name can sit in one definition.
 16. Baseline is the latest result from 365 days before through the admission day: the first of that day, or the last of an earlier day. In a treatment-decision study a day-0 result collected after the first treatment order is skipped; one with no collection time is kept.
-17. A lab cut-off outcome can be met by a patient already past the cut-off at admission. The screen says so and suggests a change from baseline, or leaving those patients out on screen 2.
+17. A lab cut-off outcome can be met by a patient already past the cut-off at admission. The screen says so and suggests a change from baseline, or leaving those patients out on screen 2. A change (or AKI) already there between admission and the day counting starts is not a new event: those patients leave the analysis at their own flow step, with a warning.
 18. The analysis that counts unmeasured outcomes as "no event" also covers results that don't settle the rule and changes with no baseline.
 19. "Any of" and "all of" work by three-valued logic and can be nested. Outcomes counted from admission and from discharge can't be mixed, and newly started medications can't be combined, because patients already on the drug leave the study.
 20. On screen 2, an admission where a definition can't be worked out is left out whether the definition is required or excluded, at its own flow step.
-21. AKI counts from the day after admission, or after the grace period. The 1.5 times rule stops at day 7; the 48-hour rule runs through the whole stay. Creatinine is LOINC 2160-0 in mg/dL only.
+21. AKI counts from the day after admission, or after the grace period. A result counts when it is 0.3 mg/dL above one from the previous 48 hours, 1.5 times one from the previous 7 days, or, to day 7 of the stay, 1.5 times the baseline. A result 1.5 times the baseline with nothing measured in the 7 days before it is unknown. Creatinine is LOINC 2160-0 in mg/dL only.
 
 ## 12. Not in this phase
 

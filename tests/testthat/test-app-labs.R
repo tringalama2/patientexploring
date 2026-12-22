@@ -93,3 +93,49 @@ test_that("screen 2 moves a definition between keep and leave out", {
     expect_null(state$results)
   })
 })
+
+test_that("the keep and leave-out boxes always show what the study uses (review, finding 8)", {
+  con <- lab_app_con()
+  s <- study_add_custom_labset(t1_study(), "F", data.frame(field = c("loinc", "unit"), value = c("2276-4", "ng/mL"), label = c("Ferritin", "")))
+  s <- study_add_custom_variable(s, list(title = "Low ferritin", what = "lab", when = "baseline", set = "custom_1", rule = list(type = "cutoff", op = "below", value = 100)))
+  s$eligibility$require_vars <- list("custom_var_1")
+  pe_test_server(mod_eligibility_server, args = list(state = lab_app_state(s, con)), {
+    session$setInputs(require_vars = "custom_var_1", exclude_vars = character(0))
+    before <- output$defs_ui$html
+    session$setInputs(require_vars = character(0))
+    expect_length(state$study$eligibility$require_vars, 0L)
+    expect_identical(output$defs_ui$html, before) # a pick here doesn't close the box
+    state$study <- s; state$study_rev <- state$study_rev + 1L # the same file again
+    session$flushReact()
+    expect_false(identical(output$defs_ui$html, before))
+    expect_match(output$defs_ui$html, "value=\"custom_var_1\" selected")
+  })
+})
+
+test_that("a change elsewhere in the study leaves a half-built definition alone (review, finding 11)", {
+  con <- lab_app_con()
+  pe_test_server(mod_builder_server, args = list(state = lab_app_state(t1_study(), con), role = "outcome"), {
+    session$setInputs(what = "lab", when = "within", from_day = 2, days = 30)
+    html <- output$days_ui$html
+    session$setInputs(days = 90)
+    s <- state$study; s$covariates <- list("age"); state$study <- s
+    session$flushReact()
+    expect_identical(output$days_ui$html, html) # not redrawn, so the 90 stays
+    session$setInputs(when = "stay_after"); session$setInputs(when = "within")
+    expect_match(output$days_ui$html, "value=\"90\"")
+  })
+  s <- t1_study()
+  for (v in c(50, 100, 200)) s <- study_with_definition(s, list(role = "covariate", keep_only = TRUE, title = paste("F", v), what = "lab", when = "baseline",
+    rows = data.frame(field = c("loinc", "unit"), value = c("2276-4", "ng/mL"), label = c("Ferritin", "")), rule = list(type = "cutoff", op = "below", value = v)))
+  pe_test_server(mod_builder_server, args = list(state = lab_app_state(s, con), role = "covariate"), {
+    session$setInputs(what = "combine", when = "any")
+    html <- output$parts_ui$html
+    session$setInputs(parts = c("custom_var_1", "custom_var_2"))
+    s2 <- state$study; s2$covariates <- list("age"); state$study <- s2
+    session$flushReact()
+    expect_identical(output$parts_ui$html, html)
+    state$study <- study_drop_definition(state$study, "custom_var_3", "covariate")
+    session$flushReact()
+    expect_equal(lengths(regmatches(output$parts_ui$html, gregexpr("checked=\"checked\"", output$parts_ui$html))), 2L)
+  })
+})

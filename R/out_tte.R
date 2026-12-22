@@ -123,14 +123,15 @@ out_protocol_table <- function(study, lib) {
 #' @param exact_counts TRUE to skip suppression
 #' @return a data.frame
 #' @keywords internal
-out_effect <- function(effect, exact_counts = FALSE) {
+out_effect <- function(effect, exact_counts = FALSE, full = NULL) {
   if (is.null(effect$risks)) return(data.frame(Note = effect$reason %||% "No effect was estimated."))
   a <- effect$arms
   small <- !exact_counts && any(.sup_small(c(a$events, a$n - a$events), PE_SMALL_CELL_MAX))
   note <- if (small) "Not shown: fewer than 11 patients with or without the outcome in the intervention or comparison group." else ""
   hide <- function(x) if (small) "" else x
   rbind(
-    data.frame(Measure = paste("Risk,", effect$risks$arm), Patients = .fmt_n(a$n, exact_counts),
+    data.frame(Measure = paste("Risk,", effect$risks$arm), Patients = ifelse(!exact_counts & !.sup_small(a$n, PE_SMALL_CELL_MAX) & .near_full(a$n, a$arm, full),
+      PE_SECONDARY_MARK, .fmt_n(a$n, exact_counts)),
       Events = .fmt_n(a$events, exact_counts),
       `Weighted estimate (95% CI)` = hide(.pct_ci(effect$risks$risk, effect$risks$lo, effect$risks$hi)), Note = note,
       check.names = FALSE),
@@ -247,14 +248,14 @@ out_balance <- function(balance) {
 #' @param sens `pe_results$sensitivity` (pathway B)
 #' @param exact_counts TRUE to skip suppression
 #' @keywords internal
-out_sensitivity_tte <- function(sens, exact_counts = FALSE) {
+out_sensitivity_tte <- function(sens, exact_counts = FALSE, full = NULL) {
   n <- .fmt_n(sens$n, exact_counts)
   ev <- .fmt_n(sens$events, exact_counts)
   if (!exact_counts) {
     main <- which(sens$analysis == "Main")[1]
     small <- function(x) .sup_small(x, PE_SMALL_CELL_MAX)
     d_n <- small(abs(sens$n - sens$n[main])); d_e <- small(abs(sens$events - sens$events[main]))
-    n[d_n] <- PE_SECONDARY_MARK
+    n[(d_n | .near_all(sens$n, full)) & n != "<11"] <- PE_SECONDARY_MARK
     ev[(d_n | d_e) & ev != "<11"] <- PE_SECONDARY_MARK
   }
   hide <- !exact_counts & .sup_small(sens$min_cell, PE_SMALL_CELL_MAX)

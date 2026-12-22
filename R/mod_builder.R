@@ -42,6 +42,25 @@ mod_builder_server <- function(id, state, role) {
     msg <- shiny::reactiveVal(NULL)
     shown <- shiny::reactiveVal(NULL)
     want <- shiny::reactiveVal(list()) # when / days to show when a saved one is opened
+    # A box is redrawn when what it offers changes; what was typed or ticked
+    # stays, unless a definition was opened or the form was cleared. `n` tells
+    # one opening from the next.
+    set_want <- function(x) want(c(x, list(n = (shiny::isolate(want())$n %||% 0) + 1)))
+    drawn <- list()
+    keep_input <- function(box, ids) {
+      key <- list(want()$n, what())
+      same <- identical(drawn[[box]], key)
+      drawn[[box]] <<- key
+      w <- want()
+      stats::setNames(lapply(ids, function(i) (if (same) shiny::isolate(input[[i]])) %||% w[[i]]), ids)
+    }
+    # the study's part of a box, passed on only when it really changed
+    settled <- function(f) {
+      v <- shiny::reactiveVal(NULL)
+      shiny::observe(v(f()), priority = 10)
+      v
+    }
+    first_day <- settled(function() if (identical(state$study$pathway, "tte")) as.integer(state$study$strategies$grace_days %||% PE_GRACE_DAYS) + 1L else 1L)
     what <- shiny::reactive(if (tr) "med" else input$what %||% "dx")
 
     output$when_ui <- shiny::renderUI({
@@ -58,22 +77,24 @@ mod_builder_server <- function(id, state, role) {
       m[vapply(m, function(id) !identical(id, e) && !(!is.null(e) && e %in% .cv_below(s, id)) &&
         !(identical(role, "outcome") && identical(.cv_get(s, id)$what, "med")), TRUE)]
     })
+    part_box <- settled(function() part_choices())
     output$parts_ui <- shiny::renderUI({
-      ch <- part_choices()
+      ch <- part_box()
+      w <- keep_input("parts", "parts")
       if (length(ch) < 2L) return(shiny::p(class = "small", help_text("builder.combine_none")))
       shiny::tagList(shiny::p(class = "small", help_text("builder.combine")),
-        shiny::checkboxGroupInput(session$ns("parts"), "Definitions to combine", choices = ch, selected = as.character(unlist(want()$parts)), width = "100%"))
+        shiny::checkboxGroupInput(session$ns("parts"), "Definitions to combine", choices = ch, selected = as.character(unlist(w$parts)), width = "100%"))
     })
     output$keep_ui <- shiny::renderUI(if (is.null(editing()))
       shiny::checkboxInput(session$ns("keep"), "Only save it for now, to combine with others", FALSE, width = "100%"))
     output$days_ui <- shiny::renderUI({
+      w <- keep_input("days", c("from_day", "days"))
       if (what() == "readmit") {
-        return(shiny::numericInput(session$ns("days"), "Days after discharge", want()$days %||% 30L, min = 1, max = PE_LOOKBACK_DAYS, width = "200px"))
+        return(shiny::numericInput(session$ns("days"), "Days after discharge", w$days %||% 30L, min = 1, max = PE_LOOKBACK_DAYS, width = "200px"))
       }
       if (!what() %in% c("med", "lab")) return(NULL)
       # After the grace period when there is one (M8 design, rule 2)
-      first <- if (identical(state$study$pathway, "tte")) as.integer(state$study$strategies$grace_days %||% PE_GRACE_DAYS) + 1L else 1L
-      w <- want()
+      first <- first_day() %||% 1L
       shiny::tagList(
         shiny::div(class = "d-flex gap-3",
           shiny::numericInput(session$ns("from_day"), "Start counting on day", max(first, w$from_day %||% first), min = first, max = PE_LOOKBACK_DAYS, width = "200px"),
@@ -158,7 +179,7 @@ mod_builder_server <- function(id, state, role) {
 
     clear <- function() {
       editing(NULL)
-      want(list())
+      set_want(list())
       if (!tr) codes$picked(codes$picked()[0, ])
       meds$load(NULL)
       if (!tr) {
@@ -171,8 +192,10 @@ mod_builder_server <- function(id, state, role) {
     shiny::observeEvent(input$save, {
       d <- def()
       if (!is.null(m <- problem(d))) return(msg(m))
+      new_id <- NULL
       .app_edit(state, function(s) {
         s <- study_with_definition(s, d)
+        new_id <<- attr(s, "new_id")
         attr(s, "new_id") <- NULL
         s
       }, lib)
@@ -180,6 +203,7 @@ mod_builder_server <- function(id, state, role) {
       just_saved <<- d$title
       msg(sprintf(if (!is.null(d$edit)) "Saved your changes to \u201c%s\u201d." else
         if (isTRUE(d$keep_only)) "Saved \u201c%s\u201d. Nothing uses it yet; pick \u201cYour saved definitions\u201d above to combine it." else
+        if (identical(role, "eligibility") && new_id %in% unlist(state$study$eligibility$exclude_vars)) "Saved \u201c%s\u201d. Admissions that have it are left out, in place of its parts." else
         if (identical(role, "eligibility")) "Saved \u201c%s\u201d. Only admissions that have it are kept; to leave them out instead, move it to the other box above." else
         if (d$what == "combine") "Saved \u201c%s\u201d. It is now used in your study in place of its parts." else
         "Saved \u201c%s\u201d. It is now used in your study.", d$title))
@@ -200,7 +224,7 @@ mod_builder_server <- function(id, state, role) {
       if (!isTRUE(input$pick %in% mine())) return()
       d <- study_definition(state$study, input$pick, role)
       just_saved <<- NULL
-      want(d[intersect(names(d), c("when", "from_day", "days", "parts"))])
+      set_want(d[intersect(names(d), c("when", "from_day", "days", "parts"))])
       if (d$what == "med") {
         meds$load(d$rows)
       } else if (d$what == "lab") {

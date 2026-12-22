@@ -82,3 +82,50 @@ test_that("flow groups hide 1 to 10, and a second group when one alone would be 
   ok <- out_suppress_groups(tibble::tibble(group = c("A", "B"), n = c(40, 70)), 110)
   expect_equal(ok$n, c(40, 70))
 })
+
+test_that("the few patients left out of the analysis can't be found by comparing outputs (M8 part 2 review, finding 4)", {
+  con <- mem_con()
+  day0 <- as.Date("2022-01-10")
+  n <- 200L
+  setup(con, lapply(seq_len(n), function(i) pe_adm(paste0("E", i), paste0("P", i), "2022-01-10", encounterdischargedate = day0 + 10)),
+    patients = data.frame(patient_id = paste0("P", seq_len(n)), patient_birth_date = as.Date("1950-01-01") - 30 * seq_len(n),
+      patient_sex = rep(c("Female", "Male"), n / 2), patient_ethnicity = "Not Hispanic or Latino"))
+  got <- seq_len(n)[-(1:6)]
+  DBI::dbWriteTable(con, "std_lab", data.frame(patient_id = paste0("P", got), lab_collection_date = day0 + 2, lab_collection_time = "08:00",
+    lab_common_name = "Ferritin", lab_name = "Ferritin", lab_unit = "ng/mL", lab_value = ifelse(got %% 5 < 2, "900", "10"), loinc_code = "2276-4"))
+  s <- t1_study(); s$covariates <- list("age"); s$describe <- list(); s$exposure$variable <- "sex"
+  s <- study_with_definition(s, list(role = "outcome", title = "High ferritin", what = "lab", when = "stay_after", from_day = 1L,
+    rows = data.frame(field = c("loinc", "unit"), value = c("2276-4", "ng/mL"), label = c("Ferritin", "")),
+    rule = list(type = "cutoff", op = "above", value = 100, stat = "highest")))
+  attr(s, "new_id") <- NULL
+  r <- pe_run_study(con, s)
+  expect_equal(r$sensitivity$n[1], 194)
+  dir <- withr::local_tempdir()
+  out_bundle(r, dir)
+  csv <- function(f) utils::read.csv(file.path(dir, paste0(f, ".csv")), colClasses = "character", check.names = FALSE)
+  expect_equal(csv("table1")$Overall[1], "200")
+  shown <- unlist(c(csv("table1"), csv("flow"), csv("sensitivity")), use.names = FALSE)
+  expect_false("194" %in% shown)
+  expect_equal(csv("sensitivity")$Admissions[1], PE_SECONDARY_MARK)
+  # by group too: 100 and 100 in Table 1, 97 and 97 analysed
+  expect_false("97" %in% shown)
+  # the outcome row's percentage would give the denominator away
+  expect_false(any(grepl("%", csv("table1")[grepl("High ferritin", csv("table1")$Characteristic), "Overall"])))
+  x <- utils::tail(csv("flow")$Admissions[!grepl("analysed)$", csv("flow")$Step) | grepl("Outcome recorded", csv("flow")$Step)], 1)
+  expect_equal(x, "200")
+  # exact counts stay on request, with their warning
+  ex <- withr::local_tempdir()
+  out_bundle(r, ex, exact_counts = TRUE)
+  expect_true(any(grepl("194", readLines(file.path(ex, "sensitivity.csv")))))
+})
+
+test_that("the box Table 1 describes keeps its count when a neighbour is too close to it", {
+  f <- tibble::tibble(step_order = 1:4, step = letters[1:4], n_units = c(500, 210, 205, 100), n_patients = c(500, 210, 205, 100), reason = c("", "r2", "r3", "r4"))
+  s <- out_suppress_flow(f, full = 205)
+  expect_equal(s$n_units, c(500, 205, 100))
+  expect_equal(s$reason[2], "r2\nr3")
+  last <- out_suppress_flow(f[1:3, ], full = 210)
+  expect_equal(last$n_units, c(500, 210))
+  g <- out_suppress_groups(tibble::tibble(group = c("Sex: Female", "Sex: Male"), n = c(95, 60)), 155, full = c(Overall = 180, Female = 100, Male = 80))
+  expect_equal(g$hidden, c("secondary", "secondary"))
+})

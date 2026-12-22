@@ -55,10 +55,36 @@
 
 # What happened to patients whose lab outcome was never measured, and the
 # other way a readmission's diagnosis was counted.
-.gaps_sentence <- function(study, ov) paste0(
-  if (isTRUE(ov$may_be_unmeasured)) paste("Patients without a usable laboratory result for the outcome were left out of the main analysis,",
+# `gaps`: whether that analysis was run, which it is only when someone had no
+# usable result.
+.gaps_sentence <- function(study, ov, gaps = TRUE) paste0(
+  if (isTRUE(ov$marks_early)) paste("Patients whose results showed that the change came before counting for the outcome started were left out,",
+    "because it could not be a new event. ") else "",
+  if (isTRUE(ov$may_be_unmeasured) && gaps) paste("Patients without a usable laboratory result for the outcome were left out of the main analysis,",
     "and a second analysis counted them as not having the outcome. ") else "",
   if (!is.null(.any_position(study))) "Another analysis counted readmissions with the diagnosis in any position, present on admission. " else "")
+
+# How lab results were read and chosen, once for all lab definitions, so a
+# reader could rebuild them; and the kidney injury definition, which is ours.
+.lab_methods_sentence <- function(study, lib) {
+  ids <- .with_parts(study, .study_and_eligibility_vars(study))
+  t <- vapply(ids, function(id) lib[[id]]$template %||% "", "")
+  aki <- "aki_kdigo" %in% t
+  baseline <- aki || any(t == "lab_baseline") || any(vapply(ids, function(id) identical(lib[[id]]$params$rule$type, "change"), TRUE))
+  covs <- setdiff(as.character(unlist(c(study$covariates, study$describe))), study$outcome$variable)
+  covs <- .with_parts(study, covs)
+  own <- any(vapply(covs, function(id) identical(lib[[id]]$template, "lab_baseline"), TRUE))
+  if (!aki && !any(startsWith(t, "lab_"))) return("")
+  paste0(
+    if (aki) sprintf(paste(" Acute kidney injury followed the creatinine part of the KDIGO 2012 definition: a rise of at least %s mg/dL within 48 hours,",
+      "or a result at least %s times one from the previous %d days or, in the first %d days of the stay, %s times the baseline;",
+      "without collection times, 48 hours was taken as 2 calendar days, and urine output was not available."),
+      PE_AKI_RISE, PE_AKI_RATIO, PE_AKI_DAYS, PE_AKI_DAYS, PE_AKI_RATIO) else "",
+    " Laboratory results recorded as text or in another unit were not used, and a result reported only as below or above a limit was used only where it settled the rule.",
+    if (baseline) sprintf(" The baseline was the latest result from %d days before admission through the admission day (the first one of that day).", PE_LOOKBACK_DAYS) else "",
+    if (baseline && identical(study$pathway, "tte")) " A result of the admission day collected after the first treatment order was skipped." else "",
+    if (own) " Patients whose baseline result was missing or did not settle a definition formed a category of their own, \u201cNot measured\u201d or \u201cNot known\u201d." else "")
+}
 
 #' Write the methods paragraph (pathway A association wording; pathway B
 #' conditional causal wording)
@@ -140,12 +166,13 @@ out_methods <- function(study, lib, results = list()) {
         if (uses("elix_")) " Elixhauser measures followed AHRQ's present-on-admission rules, which require some conditions to be present on admission and count chronic conditions regardless." else "",
         if (uses("charlson_") || uses("hfrs_")) " For the other scores, index-stay diagnoses counted only when present on admission." else "")
     } else "",
-    codeset_sentence = paste0(if (length(notes)) paste0(" ", paste(notes, collapse = " ")) else "", .custom_sentence(study, used_cs)),
+    codeset_sentence = paste0(if (length(notes)) paste0(" ", paste(notes, collapse = " ")) else "", .custom_sentence(study, used_cs), .lab_methods_sentence(study, lib)),
     model_text = model_text, measure_text = measure_text,
     se_text = if (identical(study$unit, "all_admissions")) ", with standard errors clustered by patient" else "",
     missing_sentence = if (!identical(ov$kind, "binary")) "Stays with a recorded length of zero or no recorded length were left out of the model. " else
       "Admissions with an unknown outcome were left out of the models. ",
-    gaps_sentence = .gaps_sentence(study, ov),
+    gaps_sentence = .gaps_sentence(study, ov, gaps = results$gaps %||%
+      (is.null(results$sensitivity) || PE_SENS_GAPS %in% results$sensitivity$description)),
     trend_sentence = paste0(
       if (identical(study$exposure$variable, "admission_year")) paste0(
         "A test for linear trend entered admission year as a continuous term. ",

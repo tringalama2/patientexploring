@@ -65,8 +65,10 @@ study_with_definition <- function(study, def) {
     if (def$role == "covariate") {
       s$covariates <- c(without(s$covariates), list(id))
     } else if (def$role == "eligibility") {
-      s$eligibility$exclude_vars <- without(s$eligibility$exclude_vars)
-      s$eligibility$require_vars <- c(without(s$eligibility$require_vars), list(id))
+      # a combination of definitions that were all left out is left out too
+      k <- if (length(parts) && all(parts %in% unlist(s$eligibility$exclude_vars))) "exclude_vars" else "require_vars"
+      for (b in c("require_vars", "exclude_vars")) if (length(s$eligibility[[b]])) s$eligibility[[b]] <- without(s$eligibility[[b]])
+      s$eligibility[[k]] <- c(s$eligibility[[k]], list(id))
     } else {
       s[[if (def$role == "outcome") "outcome" else "exposure"]]$variable <- id
     }

@@ -25,6 +25,17 @@ lab_study <- function(rule, when = "baseline", role = if (when == "baseline") "c
   if (role == "covariate") s$covariates <- c(s$covariates, id) else if (role == "outcome") s$outcome$variable <- id
   s
 }
+cr <- function(p, day, v, time = "08:00") lr(p, day, v, time, "2160-0", "mg/dL", "Creatinine")
+# A treatment study: metformin ordered in the stay or not, `grace` days.
+tte_lab_study <- function(grace = 2L) {
+  s <- study_new("tte")
+  s$eligibility$index_codeset <- "pe_i26_v1"
+  s <- study_add_custom_medset(s, "Metformin", data.frame(field = "drug", value = "METFORMIN"))
+  s$strategies$treat <- attr(s, "new_id")
+  s$strategies$grace_days <- grace
+  s$covariates <- list("age"); s$describe <- list()
+  s
+}
 within_req <- function(s) { s$eligibility$exclude_vars <- list(); s$eligibility$require_vars <- list("custom_var_1"); s }
 lval <- function(con, s, id = "custom_var_1") {
   b <- build_analytic(con, s)
@@ -289,7 +300,6 @@ test_that("a lab outcome gets a second analysis with the gaps counted as no", {
 # ---- Kidney injury ---------------------------------------------------------
 test_that("kidney injury follows the KDIGO creatinine rules", {
   con <- lab_con(11)
-  cr <- function(p, day, v, time = "08:00") lr(p, day, v, time, "2160-0", "mg/dL", "Creatinine")
   put_labs(con,
     cr("P1", 0, 1.0), cr("P1", 2, 1.3),                       # 0.3 in exactly 48 h
     cr("P2", 0, 1.0), cr("P2", 2, 1.3, "08:01"),              # a minute too late, 1.3 times
@@ -309,7 +319,112 @@ test_that("kidney injury follows the KDIGO creatinine rules", {
 
 test_that("in a treatment question kidney injury counts from after the grace period", {
   sql <- compile_study({ s <- t5_study(); s$outcome$variable <- "aki_kdigo"; s$strategies$grace_days <- 2L; s })
-  expect_match(sql[["var_aki_kdigo"]], "r.day >= 3 and", fixed = TRUE)
+  expect_match(sql[["var_aki_kdigo"]], "(where day >= 3)", fixed = TRUE)
+})
+
+test_that("the 1.5 times rule looks back 7 days from any result, and an untimed rise is unknown (review, finding 1)", {
+  con <- lab_con(4)
+  put_labs(con,
+    cr("P1", 0, 1.0), cr("P1", 5, 1.0), cr("P1", 9, 4.0),     # a late injury, 4 days after a normal result
+    cr("P2", 0, 1.0), cr("P2", 9, 4.0),                       # nothing in between: when it rose isn't known
+    cr("P3", 0, 1.0), cr("P3", 9, 1.2),                       # no rise at all
+    cr("P4", 0, 1.0), cr("P4", 3, 1.2), cr("P4", 6, 1.4), cr("P4", 9, 1.6)) # a slow rise
+  s <- t1_study("aki_kdigo"); s$covariates <- list("age")
+  expect_equal(unname(lval(con, s, "aki_kdigo")[paste0("P", 1:4)]), c(TRUE, NA, FALSE, FALSE))
+})
+
+test_that("an injury or change already there before counting starts leaves the study, with its own flow step (review, finding 2)", {
+  con <- lab_con(4)
+  put_labs(con, cr("P1", 0, 1.0), cr("P1", 1, 2.0), cr("P1", 3, 2.0),   # before the treatment window closed
+    cr("P2", 0, 1.0), cr("P2", 3, 2.0), cr("P3", 0, 1.0), cr("P3", 3, 1.0), cr("P4", 0, 1.0))
+  put_orders(con, transform(rx("P1", "2022-01-12", mode = "Inpatient", enc = "E1"), medication_order_start_time = "10:00"))
+  s <- tte_lab_study()
+  s$outcome$variable <- "aki_kdigo"
+  b <- build_analytic(con, s)
+  o <- match(paste0("P", 1:4), b$data$patient_id)
+  expect_equal(b$data$aki_kdigo[o], c(NA, TRUE, FALSE, NA))
+  expect_equal(b$data$started_early[o], c(TRUE, FALSE, FALSE, FALSE))
+  expect_match(tail(.flow_with_early(b, s, lib_for_study(s))$reason, 1), "already met the outcome definition")
+  expect_match(b$checks$message[b$checks$check == "early_starts"], "already met the outcome definition")
+  # the second analysis fills only the gaps, not the early ones
+  expect_equal(.gaps_as_no(b, s, lib_for_study(s))$data$aki_kdigo[o], c(NA, TRUE, FALSE, FALSE))
+  # a change built by the investigator, alone and inside a combination
+  crea <- data.frame(field = c("loinc", "unit"), value = c("2160-0", "mg/dL"), label = c("Creatinine", ""))
+  s2 <- lab_study(chg("rise", "ratio", 1.5), "within", from_day = 3, days = 7, rows = crea, s = tte_lab_study())
+  expect_equal(build_analytic(con, s2)$data$started_early[o], c(TRUE, FALSE, FALSE, FALSE))
+  s3 <- study_with_definition(s2, list(role = "outcome", title = "High", what = "lab", when = "within", from_day = 3L, days = 7L, rows = crea,
+    rule = cut_rule("above", 1.8, stat = "highest")))
+  s3 <- study_with_definition(s3, list(role = "outcome", title = "Either", what = "combine", when = "any", parts = c("custom_var_1", "custom_var_2")))
+  b3 <- build_analytic(con, s3)
+  expect_equal(b3$data[[s3$outcome$variable]][o], c(NA, TRUE, FALSE, NA))
+  expect_equal(b3$data$started_early[o], c(TRUE, FALSE, FALSE, FALSE))
+})
+
+test_that("a baseline below what can be measured settles a ratio when the result is high enough (review, finding 5)", {
+  con <- lab_con(4)
+  put_labs(con, lr("P1", 0, "<0.01"), lr("P1", 2, 5), lr("P2", 0, "<0.01"), lr("P2", 2, 0.012), lr("P3", 0, 0), lr("P3", 2, 5), lr("P4", 0, 5), lr("P4", 2, "<0.01"))
+  v <- function(...) unname(lval(con, lab_study(chg(...), "stay_after"))[paste0("P", 1:4)])
+  expect_equal(v("rise", "ratio", 1.5), c(TRUE, NA, NA, FALSE))
+  expect_equal(v("rise", "percent", 50), c(TRUE, NA, NA, FALSE))
+  expect_equal(v("fall", "ratio", 0.5, "lowest"), c(FALSE, FALSE, NA, TRUE))
+})
+
+test_that("the methods say how lab results were chosen and what was left out (review, findings 6 and 10)", {
+  s <- lab_study(cut_rule("below", 100), s = tte_lab_study())
+  s$outcome$variable <- "death_30d"
+  m <- out_methods(s, lib_load())
+  expect_match(m, "after the first treatment order was skipped")
+  expect_match(m, "recorded as text or in another unit were not used")
+  expect_match(m, "only where it settled the rule")
+  expect_match(m, "category of their own")
+  o <- lab_study(cut_rule("above", 100, stat = "highest"), "stay_after")
+  con <- lab_con(80)
+  put_labs(con, do.call(rbind, lapply(1:80, function(i) lr(paste0("P", i), 2, if (i %% 2) 900 else 10))))
+  r <- pe_run_study(con, o)
+  expect_false(PE_SENS_GAPS %in% r$sensitivity$rule)
+  expect_no_match(r$methods, "second analysis counted")
+  expect_match(out_methods({ a <- t1_study("aki_kdigo"); a }, lib_load()), "previous 7 days")
+})
+
+test_that("checks on the exposure see inside a combined definition (review, finding 7)", {
+  s <- t1_study(); s$covariates <- list("age"); s$describe <- list()
+  add <- function(s, ...) study_with_definition(s, list(role = "exposure_a", ...))
+  s <- add(s, title = "PE first", what = "dx", when = "principal", rows = data.frame(code = "I26", match = "prefix"))
+  expect_true(.exposure_follows_rule(s, lib_for_study(s)))
+  s <- add(s, title = "Sepsis first", what = "dx", when = "principal", rows = data.frame(code = "A41", match = "prefix"))
+  s <- add(s, title = "Either", what = "combine", when = "any", parts = c("custom_var_1", "custom_var_2"))
+  expect_true(.exposure_follows_rule(s, lib_for_study(s)))
+  con <- lab_con(3)
+  put_orders(con, rx("P1", "2021-06-01"))
+  met <- data.frame(field = "drug", value = "METFORMIN")
+  s <- t1_study(); s$covariates <- list(); s$describe <- list()
+  s <- add(s, title = "Metformin", what = "med", when = "baseline", rows = met)
+  s <- add(s, title = "Sepsis", what = "dx", when = "baseline", rows = data.frame(code = "A41", match = "prefix"))
+  s <- add(s, title = "Either", what = "combine", when = "any", parts = c("custom_var_1", "custom_var_2"))
+  s <- study_with_definition(s, list(role = "covariate", title = "Metformin again", what = "med", when = "baseline", rows = met))
+  k <- build_analytic(con, s)$checks
+  expect_match(k$message[k$check == "exposure_in_custom_var_4"], "METFORMIN|metformin|same drugs", ignore.case = TRUE)
+})
+
+test_that("a damaged part deep in a combination is refused, not a crash (review, finding 9)", {
+  s <- lab_study(cut_rule("below", 100))
+  s <- lab_study(cut_rule("below", 50), s = s, title = "B")
+  s$custom_variables <- c(s$custom_variables, list(
+    list(id = "custom_var_3", title = "Empty", what = "combine", when = "any", parts = list()),
+    list(id = "custom_var_4", title = "Outer", what = "combine", when = "any", parts = list("custom_var_1", "custom_var_3"))))
+  expect_match(paste(.custom_var_problems(s), collapse = " "), "problem of its own")
+  expect_no_error(lib_for_study(s))
+})
+
+test_that("combining two left-out definitions keeps leaving patients out (review, finding 13)", {
+  s <- lab_study(cut_rule("below", 100))
+  s <- lab_study(cut_rule("below", 50), s = s, title = "B")
+  s$covariates <- list("age")
+  d <- list(role = "eligibility", title = "Either", what = "combine", when = "any", parts = c("custom_var_1", "custom_var_2"))
+  s$eligibility$exclude_vars <- list("custom_var_1", "custom_var_2")
+  x <- study_with_definition(s, d)$eligibility
+  expect_equal(unlist(x$exclude_vars), "custom_var_3")
+  expect_length(x$require_vars, 0L)
 })
 
 test_that("studies without the new pieces compile as before", {

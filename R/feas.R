@@ -37,7 +37,7 @@ feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
   # chance (plan M8 task 11): its own limits, in each group and between them.
   if (isTRUE(lib[[p$outcome]]$may_be_unmeasured) && nrow(d)) {
     g <- if (is.null(d$.group)) rep("all", nrow(d)) else as.character(d$.group)
-    share <- tapply(is.na(y), g, mean)[setdiff(unique(g), "Unknown")]
+    share <- tapply(is.na(y[known]), g[known], mean)[setdiff(unique(g), "Unknown")]
     share <- share[!is.na(share)]
     worst <- if (length(share)) max(share) else miss
     gap <- if (length(share) > 1L) 100 * diff(range(share)) else 0

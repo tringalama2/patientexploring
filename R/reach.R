@@ -77,10 +77,12 @@
   others <- Filter(is_med, .with_parts(study, unique(c(study$outcome$variable, as.character(unlist(study$covariates))))))
   out <- list()
   if (!tte) {
-    ex <- study$exposure$variable
-    if (!is_med(ex)) return(NULL)
-    for (v in others) {
+    # every medication the exposure is built from, also inside a combination
+    exs <- Filter(is_med, .with_parts(study, study$exposure$variable))
+    whole <- identical(exs, study$exposure$variable)
+    for (ex in exs) for (v in setdiff(others, exs)) {
       s <- .shared_drugs(con, study, lib[[ex]]$params$codeset, lib[[v]]$params$codeset)
+      s$identical <- s$identical && whole # part of a combination isn't all of it
       if (!length(s$drugs)) next
       out[[v]] <- if (s$identical) .feas_row(paste0("exposure_in_", v), length(s$drugs), 0, "hard_fail",
         sprintf("%s matches the same drugs as the exposure, so the two can't be told apart. Take it out.", lib[[v]]$label)) else
@@ -114,19 +116,23 @@
   do.call(rbind, unname(out))
 }
 
-# Medication outcomes (finding 10 of the M8 final review): patients whose
-# first order came before the day counting starts have no usable outcome.
+# Medication outcomes (finding 10 of the M8 final review), lab changes and
+# kidney injury: patients whose first order or change came before the day
+# counting starts have no usable outcome.
 # They leave after time zero, so the app says how that can bias the result.
 .early_start_check <- function(data, study, lib) {
   early <- data[["started_early"]]
   if (is.null(early) || !any(early)) return(NULL)
-  day <- lib[[study$outcome$variable]]$params$from_day
+  ov <- lib[[study$outcome$variable]]
+  day <- ov$params$from_day
+  lab <- isTRUE(ov$marks_early)
   tte <- identical(study$pathway, "tte")
   gap <- if (tte && length(unique(data$treated)) == 2L) diff(100 * tapply(early, data$treated, mean)) else 0
   uneven <- abs(gap) > PE_MAX_EARLY_GAP
   if (!uneven && mean(early) <= 0.05) return(NULL)
   .feas_row("early_starts", round(100 * mean(early), 1), 5, "soft_fail", paste0(
-    if (mean(early) > 0.05) sprintf("More than 5%% of patients had a first order before day %d, too early to count as the outcome; they are left out.", day) else
+    if (lab) paste0(if (mean(early) > 0.05) "More than 5% of patients" else "Some patients",
+      " had already met the outcome definition when counting started, so it wasn't a new event; they are left out.") else if (mean(early) > 0.05) sprintf("More than 5%% of patients had a first order before day %d, too early to count as the outcome; they are left out.", day) else
       sprintf("Patients whose first order came before day %d are left out.", day),
     if (uneven) sprintf(" This happened more often in the %s group, which can bias the comparison.", if (gap > 0) "intervention" else "comparison") else ""))
 }

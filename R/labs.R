@@ -81,10 +81,11 @@ PE_LAB_CUTOFFS <- c("Below" = "below", "Above" = "above", "Between" = "between")
     percent = 1 + (if (rise) 1 else -1) * as.numeric(rule$value) / 100, stop("unknown lab rule"))
   k <- n(k)
   end <- function(e) r6(sprintf("%s * b.%s", k, e))
-  # A baseline of 0 has no ratio.
+  # A baseline of 0 has no ratio. One below what can be measured ("<0.01") has
+  # a range, so a clear rise from it still counts, but not a fall.
   body <- if (rise) yes_no(sprintf("%s >= %s", r6("v.lo"), end("hi")), sprintf("%s < %s", r6("v.hi"), end("lo"))) else
-    yes_no(sprintf("%s <= %s", r6("v.hi"), end("lo")), sprintf("%s > %s", r6("v.lo"), end("hi")))
-  sprintf("case when b.lo > 0 then %s end", body)
+    yes_no(sprintf("b.lo > 0 and %s <= %s", r6("v.hi"), end("lo")), sprintf("%s > %s", r6("v.lo"), end("hi")))
+  sprintf("case when b.lo >= 0 and b.hi > 0 then %s end", body)
 }
 
 # The value an outcome is judged by, as a range, from the window's results.
@@ -125,6 +126,9 @@ PE_LAB_CUTOFFS <- c("Below" = "below", "Above" = "above", "Between" = "between")
   change <- identical(p$rule$type, "change")
   list(
     lab_rows = rows,
+    # only a change can already have happened before counting starts; a cut-off
+    # is a level, which a patient may have had all along
+    early_rule = if (change) .lab_rule_sql(p$rule) else "false",
     lab_rule = if (!is.null(p$rule)) .lab_rule_sql(p$rule) else "",
     lab_stat = if (!is.null(p$rule$stat)) .lab_stat_sql(p$rule$stat) else "",
     from_day = as.integer(p$from_day %||% 1L),
