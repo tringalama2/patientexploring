@@ -8,16 +8,22 @@
 # Where-clause for medication orders (alias m) that match a medication code
 # set (plan M5b): a class or generic-name row, and a route row when the set has
 # any; labels trimmed and upper-cased; a start date; not cancelled (discontinued
-# before its start date).
+# before its start date). A generic-name row matches exactly or, with match
+# "prefix", the start of the name (real names can carry strength and form,
+# e.g. the PEDB dictionary's "propofol 10 mg/mL intravenous emulsion"). When
+# the generic name is blank the order name stands in: IV and compounded
+# orders in the Fresno export have a blank generic name, with the drug only in
+# medication_name (cocci-cohort 04_treatment.sql).
 .med_match <- function(set) {
+  gen <- "upper(trim(coalesce(nullif(trim(m.medication_generic_name), ''), m.medication_name)))"
   sprintf(paste0(
     "m.medication_order_start_date is not null\n",
     "    and (m.medication_order_discontinued_date is null or m.medication_order_discontinued_date >= m.medication_order_start_date)\n",
     "    and exists (select 1 from %1$s c where (c.field = 'pharm_class' and c.value = upper(trim(m.medication_pharmaceutical_class)))\n",
-    "      or (c.field = 'generic_name' and c.value = upper(trim(m.medication_generic_name))))\n",
+    "      or (c.field = 'generic_name' and (c.value = %2$s or (c.match = 'prefix' and starts_with(%2$s, c.value)))))\n",
     "    and (not exists (select 1 from %1$s c where c.field = 'route')\n",
     "      or exists (select 1 from %1$s c where c.field = 'route' and c.value = upper(trim(m.medication_route))))"
-  ), set)
+  ), set, gen)
 }
 
 # The new-user and arm SQL for a pathway B strategy. Strategies are medication

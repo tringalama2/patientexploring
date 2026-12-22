@@ -58,23 +58,31 @@ test_that("the treatment window at discharge: both counts as IV once, a clinic o
     ('A', 'p1', 'A', date '2023-01-01', date '2023-01-05'),
     ('B', 'p2', 'B', date '2023-01-01', date '2023-01-05'),
     ('C', 'p3', 'C', date '2023-01-01', date '2023-01-05'),
-    ('D', 'p4', 'D', date '2023-01-01', date '2023-01-05')) t(unit_id, patient_id, encounter_id, t0, discharge_date)")
+    ('D', 'p4', 'D', date '2023-01-01', date '2023-01-05'),
+    ('E', 'p5', 'E', date '2023-01-01', date '2023-01-05'),
+    ('F', 'p6', 'F', date '2023-01-01', date '2023-01-05')) t(unit_id, patient_id, encounter_id, t0, discharge_date)")
   # A: IV day 2 and oral at discharge (both); B: oral discharge prescription
   # ordered on the discharge day, starting the next day; C: oral started at a
   # clinic visit after discharge (another encounter); D: oral on the admission
   # encounter but started 10 days after discharge and ordered then.
+  # Generic names carry strength and form, as the PEDB dictionary's example
+  # does; E's IV order has a blank generic name with the drug only in the
+  # order name (seen for IV orders in the cocci export); F's is a prenatal
+  # vitamin whose order name merely contains an iron salt.
   DBI::dbExecute(con, "create table std_medication_orders as select * from (values
-    ('p1', 'A', 'IRON SUCROSE', 'Intravenous', 'Inpatient', date '2023-01-02', date '2023-01-02'),
-    ('p1', 'A', 'FERROUS SULFATE', 'Oral', 'Outpatient', date '2023-01-05', date '2023-01-05'),
-    ('p2', 'B', 'FERROUS SULFATE', 'Oral', 'Outpatient', date '2023-01-06', date '2023-01-05'),
-    ('p3', 'C2', 'FERROUS SULFATE', 'Oral', 'Outpatient', date '2023-01-15', date '2023-01-15'),
-    ('p4', 'D', 'FERROUS SULFATE', 'Oral', 'Outpatient', date '2023-01-15', date '2023-01-15'))
-    t(patient_id, medication_orders_encounter_id, medication_generic_name, medication_route, medication_order_mode,
+    ('p1', 'A', 'iron sucrose 20 mg iron/mL intravenous solution', 'IRON SUCROSE 100 MG IVPB', 'Intravenous', 'Inpatient', date '2023-01-02', date '2023-01-02'),
+    ('p1', 'A', 'FERROUS SULFATE 325 MG (65 MG IRON) TABLET', 'FERROUS SULFATE 325 MG PO TABS', 'Oral', 'Outpatient', date '2023-01-05', date '2023-01-05'),
+    ('p2', 'B', 'FERROUS SULFATE', 'FERROUS SULFATE', 'Oral', 'Outpatient', date '2023-01-06', date '2023-01-05'),
+    ('p3', 'C2', 'FERROUS SULFATE', 'FERROUS SULFATE', 'Oral', 'Outpatient', date '2023-01-15', date '2023-01-15'),
+    ('p4', 'D', 'FERROUS SULFATE', 'FERROUS SULFATE', 'Oral', 'Outpatient', date '2023-01-15', date '2023-01-15'),
+    ('p5', 'E', '', 'FERRIC CARBOXYMALTOSE IV CUSTOM DOSE', 'Intravenous', 'Inpatient', date '2023-01-03', date '2023-01-03'),
+    ('p6', 'F', '', 'PRENATAL VITAMIN WITH FERROUS FUMARATE', 'Oral', 'Outpatient', date '2023-01-05', date '2023-01-05'))
+    t(patient_id, medication_orders_encounter_id, medication_generic_name, medication_name, medication_route, medication_order_mode,
       medication_order_start_date, medication_order_ordered_date)")
   DBI::dbExecute(con, "alter table std_medication_orders add column medication_pharmaceutical_class varchar")
   DBI::dbExecute(con, "alter table std_medication_orders add column medication_order_discontinued_date date")
   hits <- function(id) DBI::dbGetQuery(con, .med_hits(.cs_table(id), "s_units", TRUE, 1L))$unit_id
-  expect_setequal(hits("iron_iv_v1"), "A")
+  expect_setequal(hits("iron_iv_v1"), c("A", "E"))
   expect_setequal(hits("iron_oral_v1"), c("A", "B"))
   # at admission (grace 1 day, inpatient only), only A's day-1 IV order counts
   expect_setequal(DBI::dbGetQuery(con, .med_hits(.cs_table("iron_iv_v1"), "s_units", FALSE, 1L))$unit_id, "A")

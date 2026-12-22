@@ -77,6 +77,7 @@ test_that("the outcome can't be the treatment itself (review I3)", {
   orders <- as.data.frame(orders, stringsAsFactors = FALSE)
   names(orders) <- cols
   for (d in cols[7:9]) orders[[d]] <- as.Date(orders[[d]])
+  orders$medication_name <- orders$medication_generic_name
   DBI::dbWriteTable(con, "std_medication_orders", orders)
   duckdb::duckdb_register(con, "codeset_glucocorticoid_systemic_v1",
     patientexploring:::.normalize_codeset(lib_codeset("glucocorticoid_systemic_v1")))

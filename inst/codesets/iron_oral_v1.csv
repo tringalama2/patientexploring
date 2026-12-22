@@ -1,10 +1,10 @@
 field,value,match,description
-generic_name,FERROUS SULFATE,exact,Ferrous sulfate
-generic_name,FERROUS GLUCONATE,exact,Ferrous gluconate
-generic_name,FERROUS FUMARATE,exact,Ferrous fumarate
-generic_name,POLYSACCHARIDE IRON COMPLEX,exact,Polysaccharide-iron complex
-generic_name,IRON BISGLYCINATE,exact,Iron bisglycinate (ferrous bisglycinate chelate)
-generic_name,CARBONYL IRON,exact,Carbonyl iron
+generic_name,FERROUS SULFATE,prefix,Ferrous sulfate
+generic_name,FERROUS GLUCONATE,prefix,Ferrous gluconate
+generic_name,FERROUS FUMARATE,prefix,Ferrous fumarate
+generic_name,POLYSACCHARIDE IRON COMPLEX,prefix,Polysaccharide-iron complex
+generic_name,IRON BISGLYCINATE,prefix,Iron bisglycinate (ferrous bisglycinate chelate)
+generic_name,CARBONYL IRON,prefix,Carbonyl iron
 route,ORAL,exact,By mouth
 route,PO,exact,By mouth (abbreviation)
 route,PER NG TUBE,exact,Via nasogastric tube

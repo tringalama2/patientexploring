@@ -109,7 +109,12 @@ test_that("a medication set with an unknown field or match is refused", {
   expect_error(patientexploring:::.codeset_check_medication(bad, "x"), "x.*dose")
   bad <- ok
   bad$match[1] <- "prefix"
-  expect_error(patientexploring:::.codeset_check_medication(bad, "x"), "exact")
+  expect_error(patientexploring:::.codeset_check_medication(bad, "x"), "prefix.*generic")
+  gen <- data.frame(field = c("generic_name", "route"), value = c("IRON SUCROSE", "INTRAVENOUS"),
+    match = c("prefix", "exact"))
+  expect_silent(patientexploring:::.codeset_check_medication(gen, "x"))
+  gen$match[2] <- "prefix"
+  expect_error(patientexploring:::.codeset_check_medication(gen, "x"), "prefix.*generic")
   expect_silent(lib_codeset("glucocorticoid_systemic_v1"))
 })
 

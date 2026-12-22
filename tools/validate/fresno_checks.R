@@ -37,7 +37,8 @@
 #  22, 23 medication order timing; CAP cohort and steroid orders (M5b)
 # v1 milestone 7 (IV vs oral iron in heart failure, T6):
 #  25 heart failure cohort, dispositions, iron orders and timing, IV vs oral
-#     groups, iron labs (run on a heart failure export)
+#     groups, iron labs, share of iron orders the app's iron sets find
+#     (run on a heart failure export)
 #  26 ICU stays in the CAP cohort
 #  (printed first) export_files: files per table, rows repeated across split
 #     files, files cut off at the 1 million row export limit
@@ -652,7 +653,7 @@ fresno_checks <- function(con, data_dir = NULL) {
   # orders exist and when they start relative to the stay, IV vs oral groups,
   # and how often iron studies and hemoglobin are measured. Aggregates only:
   # drug, route and lab names go through .fc_labels; no lab values.
-  m7_sets <- c("hf_v1", "iron_deficiency_v1", "anemia_v1")
+  m7_sets <- c("hf_v1", "iron_deficiency_v1", "anemia_v1", "iron_iv_v1", "iron_oral_v1")
   for (id in m7_sets) {
     duckdb::duckdb_register(con, .cs_table(id), .normalize_codeset(lib_codeset(id)), overwrite = TRUE)
   }
@@ -679,7 +680,7 @@ fresno_checks <- function(con, data_dir = NULL) {
                   WHEN regexp_matches(upper(coalesce(o.medication_route, '')), 'ORAL|^PO|MOUTH|TUBE') THEN 'oral'
                   ELSE 'other route' END AS rtype
       FROM std_medication_orders o
-      WHERE regexp_matches(upper(concat_ws(' ', o.medication_generic_name, o.medication_pharmaceutical_class,
+      WHERE regexp_matches(upper(concat_ws(' ', o.medication_generic_name, o.medication_name, o.medication_pharmaceutical_class,
               o.medication_pharmaceutical_subclass, o.medication_therapeutic_class)),
             'IRON|FERR|FERUMOXYTOL|FERROUS|FERRIC')),
     fea AS (
@@ -714,8 +715,30 @@ fresno_checks <- function(con, data_dir = NULL) {
   out$hf_dispositions <- .fc_labels(.fc_q(con, sprintf(
     "WITH %s SELECT discharge_disposition AS label, count(*)::DOUBLE AS n FROM hf GROUP BY 1", hf_cte)))
   out$hf_iron_drugs <- .fc_labels(.fc_q(con, sprintf(
-    "WITH %s SELECT concat(coalesce(medication_generic_name, '(no name)'), ' | ', coalesce(medication_route, '(no route)')) AS label,
+    "WITH %s SELECT concat(coalesce(nullif(trim(medication_generic_name), ''), '(blank generic) ' || coalesce(medication_name, '(no name)')),
+            ' | ', coalesce(medication_route, '(no route)')) AS label,
             count(DISTINCT encounter_id)::DOUBLE AS n FROM fea GROUP BY 1", hf_cte)))
+  # Do the app's iron sets find these orders? The sets match the start of the
+  # generic name, or of the order name when the generic name is blank (IV
+  # orders in the cocci export had blank generic names).
+  ns <- .fc_q(con, sprintf(
+    "WITH %s, named AS (
+       SELECT encounter_id, rtype, nullif(trim(medication_generic_name), '') IS NULL AS blank_generic,
+              EXISTS (SELECT 1 FROM codeset_iron_iv_v1 c WHERE c.field = 'generic_name'
+                      AND starts_with(upper(trim(coalesce(nullif(trim(medication_generic_name), ''), medication_name))), c.value)) AS in_iv,
+              EXISTS (SELECT 1 FROM codeset_iron_oral_v1 c WHERE c.field = 'generic_name'
+                      AND starts_with(upper(trim(coalesce(nullif(trim(medication_generic_name), ''), medication_name))), c.value)) AS in_po
+       FROM fea WHERE rtype IN ('IV', 'oral'))
+     SELECT rtype, count(*)::DOUBLE AS n,
+            count(*) FILTER (WHERE blank_generic)::DOUBLE AS blank,
+            count(*) FILTER (WHERE CASE rtype WHEN 'IV' THEN in_iv ELSE in_po END)::DOUBLE AS matched
+     FROM named GROUP BY 1 ORDER BY 1", hf_cte))
+  out$hf_iron_name_match <- tibble::tibble(
+    route = rep(ns$rtype, 3),
+    measure = rep(c("iron orders (admissions in the fallback cohort)", "... with a blank generic name",
+      "... found by the app's iron set for that route"), each = nrow(ns)),
+    value = c(.fc_small(ns$n), .fc_share(ns$blank, ns$n), .fc_share(ns$matched, ns$n))
+  )
   out$hf_iron_classes <- .fc_labels(.fc_q(con, sprintf(
     "WITH %s SELECT concat(coalesce(medication_pharmaceutical_class, '(no class)'), ' / ', coalesce(medication_pharmaceutical_subclass, '(no subclass)')) AS label,
             count(DISTINCT encounter_id)::DOUBLE AS n FROM fea GROUP BY 1", hf_cte)))

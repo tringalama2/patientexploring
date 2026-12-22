@@ -38,12 +38,16 @@ lib_codeset <- function(id) {
   df
 }
 
-# Refuse a medication set that names an unknown field or a non-exact match.
+# Refuse a medication set that names an unknown field, or a match other than
+# exact (prefix is allowed on generic_name rows only).
 .codeset_check_medication <- function(df, id) {
   f <- tolower(trimws(df$field))
   bad <- setdiff(f, PE_MED_FIELDS)
   if (length(bad)) stop(sprintf("code set %s: unknown medication field(s): %s", id, paste(bad, collapse = ", ")))
-  if (any(tolower(trimws(df$match)) != "exact")) stop(sprintf("code set %s: medication rows must use exact match", id))
+  m <- tolower(trimws(df$match))
+  if (any(!m %in% c("exact", "prefix") | (m == "prefix" & f != "generic_name"))) {
+    stop(sprintf("code set %s: medication rows must use exact match (prefix only for generic_name)", id))
+  }
   if (!any(f %in% c("pharm_class", "generic_name"))) stop(sprintf("code set %s: needs a pharm_class or generic_name row", id))
   invisible(df)
 }

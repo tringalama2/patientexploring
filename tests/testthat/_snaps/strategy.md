@@ -75,7 +75,7 @@
           and m.medication_order_start_date is not null
           and (m.medication_order_discontinued_date is null or m.medication_order_discontinued_date >= m.medication_order_start_date)
           and exists (select 1 from codeset_glucocorticoid_systemic_v1 c where (c.field = 'pharm_class' and c.value = upper(trim(m.medication_pharmaceutical_class)))
-            or (c.field = 'generic_name' and c.value = upper(trim(m.medication_generic_name))))
+            or (c.field = 'generic_name' and (c.value = upper(trim(coalesce(nullif(trim(m.medication_generic_name), ''), m.medication_name))) or (c.match = 'prefix' and starts_with(upper(trim(coalesce(nullif(trim(m.medication_generic_name), ''), m.medication_name))), c.value)))))
           and (not exists (select 1 from codeset_glucocorticoid_systemic_v1 c where c.field = 'route')
             or exists (select 1 from codeset_glucocorticoid_systemic_v1 c where c.field = 'route' and c.value = upper(trim(m.medication_route))))
       )
@@ -358,7 +358,7 @@
           and m.medication_order_start_date is not null
           and (m.medication_order_discontinued_date is null or m.medication_order_discontinued_date >= m.medication_order_start_date)
           and exists (select 1 from codeset_glucocorticoid_systemic_v1 c where (c.field = 'pharm_class' and c.value = upper(trim(m.medication_pharmaceutical_class)))
-            or (c.field = 'generic_name' and c.value = upper(trim(m.medication_generic_name))))
+            or (c.field = 'generic_name' and (c.value = upper(trim(coalesce(nullif(trim(m.medication_generic_name), ''), m.medication_name))) or (c.match = 'prefix' and starts_with(upper(trim(coalesce(nullif(trim(m.medication_generic_name), ''), m.medication_name))), c.value)))))
           and (not exists (select 1 from codeset_glucocorticoid_systemic_v1 c where c.field = 'route')
             or exists (select 1 from codeset_glucocorticoid_systemic_v1 c where c.field = 'route' and c.value = upper(trim(m.medication_route))))
       ),
