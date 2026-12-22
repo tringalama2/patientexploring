@@ -27,6 +27,13 @@
 #   27g  where vitals come from: inpatient, ED or other outpatient encounters,
 #        rows with no encounter link or one that isn't in the download, how
 #        many encounters of each kind have a reading, and rows by year
+#   27h  whether inpatient orders have a believable stop: where the scheduled
+#        end, the discontinued date and the earlier of the two fall relative to
+#        discharge, and when each stay's last order stops (a course length
+#        needs this). IV loop diuretics are a check on sense: they usually
+#        stop before discharge
+#   27i  which kinds of encounters the diagnoses, orders and labs come from (a
+#        download of hospital encounters only has no clinic history)
 #
 # Lab and vitals shares use only admissions the table can cover. Baseline
 # shares use admissions with a full year of that table before them.
@@ -261,6 +268,60 @@ builder_checks <- function(con) {
       sum(n) as n, case when count(*) = 1 then max(pts) end as pts from n group by 1 order by 1")
   out$vitals_years <- tibble::tibble(shifted_year = y$label, vitals_rows = .fc_small(y$n),
     patients = ifelse(is.na(y$pts), "", .fc_small(y$pts)))
+
+  # 27h. When inpatient orders stop, relative to discharge. bc_med holds orders
+  # on the admission's own encounter; cancelled orders (discontinued before
+  # their start) are left out, as in the app.
+  DBI::dbExecute(con, "create or replace temp table bc_stop as
+    select encounter_id, discharge_date as dis, medication_order_start_date as s, abx,
+           medication_order_end_date as e, medication_order_discontinued_date as dc,
+           least(medication_order_end_date, medication_order_discontinued_date) as first_stop,
+           regexp_matches(upper(concat_ws(' ', medication_generic_name, medication_name)), 'FUROSEMIDE|BUMETANIDE|TORSEMIDE')
+             and regexp_matches(upper(coalesce(medication_route, '')), '^IV|INTRAVENOUS|INJECTION') as loop_iv
+    from bc_med
+    where grp = 'Inpatient order' and medication_order_start_date is not null and discharge_date is not null
+      and (medication_order_discontinued_date is null or medication_order_discontinued_date >= medication_order_start_date)")
+  on.exit(try(DBI::dbExecute(con, "drop table if exists bc_stop"), silent = TRUE), add = TRUE)
+  groups <- c("All drugs" = "true", "Antibiotics (not topical)" = "abx", "IV loop diuretics" = "loop_iv")
+  stops <- c("scheduled end date" = "e", "discontinued date" = "dc", "earlier of the two" = "first_stop")
+  when <- c("no date" = "x is null", "before the start" = "x < s", "before the discharge day" = "x >= s and x < dis",
+    "on the discharge day" = "x >= s and x = dis", "1-7 days after discharge" = "x >= s and x - dis between 1 and 7",
+    "8-30 days after" = "x >= s and x - dis between 8 and 30", "31-364 days after" = "x >= s and x - dis between 31 and 364",
+    "365 days or more after" = "x >= s and x - dis >= 365")
+  out$inpatient_stop_vs_discharge <- do.call(rbind, lapply(names(groups), function(g) {
+    cols <- lapply(stops, function(col) {
+      q <- .fc_q(con, sprintf("with o as (select s, dis, %s as x from bc_stop where %s) select count(*)::double as n, %s from o",
+        col, groups[[g]], paste(sprintf("count(*) filter (where %s)::double as w%d", when, seq_along(when)), collapse = ", ")))
+      c(.fc_small(q$n), pct(unlist(q[1, -1]), q$n))
+    })
+    tibble::tibble(drugs = g, stop_falls = c("(orders)", names(when)), scheduled_end = cols[[1]],
+      discontinued = cols[[2]], earlier_of_the_two = cols[[3]])
+  }))
+  # One row per stay: the day its last order stops, taking the earlier date
+  out$last_inpatient_stop <- do.call(rbind, lapply(names(groups), function(g) {
+    q <- .fc_q(con, sprintf("with a as (
+        select encounter_id, any_value(dis) as dis, max(first_stop) as last, max(s) as last_start,
+               bool_or(first_stop is null) as open
+        from bc_stop where %s group by 1)
+      select count(*)::double as n, count(*) filter (where not open and last < dis)::double as bef,
+        count(*) filter (where not open and last = dis)::double as onday,
+        count(*) filter (where open or last > dis)::double as aft,
+        count(*) filter (where last_start >= dis - 1)::double as late from a", groups[[g]]))
+    tibble::tibble(drugs = g, measure = c("Stays with an inpatient order", "... last order stops before the discharge day",
+        "... on the discharge day", "... after discharge, or never", "... a new order in the last 2 days of the stay"),
+      value = c(.fc_small(q$n), pct(unlist(q[1, -1]), q$n)))
+  }))
+
+  # 27i. Where each table's rows come from
+  link <- c(diagnoses = "diagnoses_encounter_id", medication_orders = "medication_orders_encounter_id", lab = "lab_encounter_id")
+  k <- .fc_q(con, paste(sprintf("select '%s' as tbl, coalesce(e.setting, case when nullif(trim(t.%s), '') is null
+        then 'No encounter link' else 'Encounter not in the download' end) as setting,
+      count(*)::double as n, count(distinct t.patient_id)::double as pts
+    from std_%s t left join bc_enc e on e.encounter_id = t.%s and e.patient_id = t.patient_id group by 1, 2",
+    names(link), link, names(link), link), collapse = " union all "))
+  k <- k[order(k$tbl, -k$n), ]
+  out$rows_by_encounter_kind <- tibble::tibble(table = k$tbl, rows_from = k$setting, rows = .fc_small(k$n),
+    share = .fc_share(k$n, stats::ave(k$n, k$tbl, FUN = sum)), patients = .fc_small(k$pts))
   out
 }
 
