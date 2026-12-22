@@ -561,18 +561,25 @@ fresno_checks <- function(con, data_dir = NULL) {
     "WITH %s, %s SELECT medication_pharmaceutical_class AS label, count(DISTINCT encounter_id)::DOUBLE AS n
      FROM m GROUP BY 1", dadm, mo)))
 
-  # 23. CAP and corticosteroids (plan M5b task 1): the new T5 is systemic
+  # 23. CAP and corticosteroids (plan M5b task 1): the T5 cohort, systemic
   # corticosteroids within the grace period vs none in community-acquired
-  # pneumonia admissions. Aggregates only. CAP = J13, J14, J15, J16, J18, and
-  # J12 except J12.82 (COVID-19 pneumonia); COVID = U07.1.
+  # pneumonia admissions. Aggregates only. Uses the shipped code sets (cap_v1,
+  # and the exclusions covid19_v1 and pneumonia_not_cap_v1, present on
+  # admission), so the counts follow any change Steve makes to them.
+  for (id in c("cap_v1", "covid19_v1", "pneumonia_not_cap_v1")) {
+    duckdb::duckdb_register(con, .cs_table(id), .normalize_codeset(lib_codeset(id)), overwrite = TRUE)
+  }
+  on.exit(for (id in c("cap_v1", "covid19_v1", "pneumonia_not_cap_v1")) {
+    try(duckdb::duckdb_unregister(con, .cs_table(id)), silent = TRUE)
+  }, add = TRUE)
   cap_cte <- sprintf("%s, capdx AS (
       SELECT x.encounter_id,
              bool_or(x.poa_not_no) AS poa,
              bool_or(x.is_principal) AS princ
-      FROM d_admission_dx x
-      WHERE (regexp_matches(x.icd10_norm, '^J1[34568]') OR (x.icd10_norm LIKE 'J12%%' AND x.icd10_norm NOT LIKE 'J1282%%'))
+      FROM d_admission_dx x JOIN %s c ON %s
       GROUP BY 1),
-    covid AS (SELECT DISTINCT encounter_id FROM d_admission_dx WHERE icd10_norm LIKE 'U071%%'),
+    covid AS (SELECT DISTINCT x.encounter_id FROM d_admission_dx x JOIN %s c ON %s WHERE x.poa_not_no
+      UNION SELECT DISTINCT x.encounter_id FROM d_admission_dx x JOIN %s c ON %s WHERE x.poa_not_no),
     cap AS (
       SELECT a.*, c.poa, c.princ, a.encounter_id IN (SELECT encounter_id FROM covid) AS has_covid,
              row_number() OVER (PARTITION BY a.patient_id ORDER BY a.t0, a.encounter_id) AS rn
@@ -581,7 +588,9 @@ fresno_checks <- function(con, data_dir = NULL) {
     gc AS (
       SELECT o.*, upper(trim(o.medication_route)) AS route_u
       FROM std_medication_orders o
-      WHERE upper(trim(o.medication_pharmaceutical_class)) = 'GLUCOCORTICOIDS')", dadm)
+      WHERE upper(trim(o.medication_pharmaceutical_class)) = 'GLUCOCORTICOIDS')", dadm,
+    .cs_table("cap_v1"), .cs_match("x.icd10_norm"), .cs_table("covid19_v1"), .cs_match("x.icd10_norm"),
+    .cs_table("pneumonia_not_cap_v1"), .cs_match("x.icd10_norm"))
   cs <- .fc_q(con, sprintf(
     "WITH %s SELECT
        (SELECT count(DISTINCT a.patient_id) FROM dadm a JOIN capdx c USING (encounter_id) WHERE c.poa)::DOUBLE AS pts_poa_any,
@@ -591,8 +600,8 @@ fresno_checks <- function(con, data_dir = NULL) {
        (SELECT count(*) FROM capi WHERE princ)::DOUBLE AS pts_princ,
        (SELECT count(*) FROM capi WHERE inhospital_death)::DOUBLE AS died", cap_cte))
   out$cap_cohort <- tibble::tibble(
-    measure = c("Patients: CAP present on admission (any admission in window)", "... of those, with COVID-19 on that admission",
-      "Patients: first CAP admission without COVID-19 (T5 cohort)", "... with CAP as the principal diagnosis",
+    measure = c("Patients: CAP present on admission (any admission in window)", "... of those, with COVID-19 or non-CAP pneumonia on that admission",
+      "Patients: first CAP admission without either (T5 cohort)", "... with CAP as the principal diagnosis",
       "... died in hospital"),
     value = c(.fc_small(c(cs$pts_poa_any, cs$pts_covid, cs$pts)), .fc_share(c(cs$pts_princ, cs$died), rep(cs$pts, 2)))
   )
@@ -630,6 +639,42 @@ fresno_checks <- function(con, data_dir = NULL) {
       value = c(.fc_share(c(pr$p90, pr$p365), rep(pr$n, 2)), .fc_small(dc$n), .fc_share(c(dc$before, dc$same), rep(dc$n, 2)))
     )
   )
+
+  # 26. ICU stays in the T5 (CAP) cohort, from DEPARTMENTS (Steve,
+  # 2026-12-21): how many stays have unit rows and an admitting unit, ICU at
+  # admission, ICU transfer later, and which unit names count as ICU, so the
+  # ICU name rule (PE_ICU_UNIT_REGEX) can be checked. Aggregates only.
+  # (Check 24 is M6's, 25 the HF iron check.)
+  icu <- sprintf("regexp_matches(upper(d.department_name), '%s')", PE_ICU_UNIT_REGEX)
+  adm_type <- sprintf("upper(trim(d.department_type)) = '%s'", PE_DEPT_ADMIT_TYPE)
+  iu <- .fc_q(con, sprintf(
+    "WITH %s, per AS (
+       SELECT i.encounter_id,
+              count(d.departments_encounter_id) > 0 AS any_row,
+              coalesce(bool_or(%s), false) AS has_admit,
+              coalesce(bool_or(%s AND %s), false) AS admit_icu,
+              coalesce(bool_or(NOT %s AND %s), false) AS later_icu
+       FROM capi i LEFT JOIN std_departments d ON d.departments_encounter_id = i.encounter_id
+       GROUP BY 1)
+     SELECT count(*)::DOUBLE AS n,
+            count(*) FILTER (WHERE any_row)::DOUBLE AS any_row,
+            count(*) FILTER (WHERE has_admit)::DOUBLE AS has_admit,
+            count(*) FILTER (WHERE admit_icu)::DOUBLE AS admit_icu,
+            count(*) FILTER (WHERE has_admit AND NOT admit_icu)::DOUBLE AS at_risk,
+            count(*) FILTER (WHERE has_admit AND NOT admit_icu AND later_icu)::DOUBLE AS transfer
+     FROM per", cap_cte, adm_type, adm_type, icu, adm_type, icu))
+  out$icu_stays <- tibble::tibble(
+    measure = c("T5 (CAP) admissions", "... with any department (unit) rows", "... with an admitting unit",
+      "... admitted to an ICU", "Not admitted to an ICU (at risk of ICU transfer)", "... with an ICU unit later in the stay"),
+    value = c(.fc_small(iu$n), .fc_share(c(iu$any_row, iu$has_admit, iu$admit_icu), rep(iu$n, 3)),
+      .fc_small(iu$at_risk), .fc_share(iu$transfer, iu$at_risk))
+  )
+  out$icu_unit_names <- .fc_labels(.fc_q(con, sprintf(
+    "WITH %s SELECT concat(CASE WHEN %s THEN 'ICU: ' ELSE 'not ICU: ' END, d.department_name) AS label,
+            count(DISTINCT i.encounter_id)::DOUBLE AS n
+     FROM capi i JOIN std_departments d ON d.departments_encounter_id = i.encounter_id
+     WHERE %s OR regexp_matches(upper(d.department_name), 'CU\\b|CVU|STEP|INTENSIVE|CRITICAL')
+     GROUP BY 1", cap_cte, icu, icu)))
 
   out
 }
