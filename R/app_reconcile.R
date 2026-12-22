@@ -48,6 +48,7 @@ study_reconcile <- function(study, lib) {
     # Comparing durations fixes time zero and leaves one treatment (plan M8
     # part 3); leaving it gives time zero back to the admission.
     if (.is_duration(study)) {
+      if (.tz_discharge(study)) notes <- c(notes, "Time zero was changed from discharge to the day treatment starts, as comparing durations needs.")
       study$time_zero$anchor <- "treatment_start"
       study$strategies$control <- "none"
       oc <- study$outcome$variable

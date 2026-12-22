@@ -176,7 +176,7 @@ test_that("the preview shows course lengths and what isn't known, never the outc
   expect_equal(p$patients, 120)
   expect_equal(sum(p$days$patients), 120)
   expect_named(p, c("patients", "days", "unknown", "home_unusable", "fits"))
-  expect_equal(p$unknown, sum(is.na(d$death[1:12]) | d$death[1:12] > 2))
+  expect_equal(p$unknown, sum(is.na(d$death[1:12]) | d$death[1:12] > 1))
   x <- course_preview_text(p, t11_study())
   expect_match(x[1], "120 patients start"); expect_match(paste(x, collapse = " "), "isn't known")
   expect_no_match(paste(x, collapse = " "), "died|death|outcome")

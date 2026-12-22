@@ -104,7 +104,7 @@ mod_analysis_server <- function(id, state) {
       if (is.null(state$con)) return(run_msg("Load the data on the first screen, then run the analysis."))
       dur <- .is_duration(state$study)
       r <- shiny::withProgress(message = "Running the analysis", value = if (dur) 0 else 0.3,
-        detail = if (dur) "Resampling patients for the confidence intervals; this can take a few minutes.",
+        detail = if (dur) "Resampling patients for the confidence intervals; this usually takes a minute or two, and longer with thousands of patients.",
         phi_handle_error(pe_run_study(state$con, state$study, lib, progress = if (dur) shiny::setProgress), "analysis", .app_log(state)))
       if (r$ok) {
         state$results <- r$value

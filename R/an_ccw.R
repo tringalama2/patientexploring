@@ -74,14 +74,17 @@ ccw_expand <- function(course, plans, horizon, gap = PE_COURSE_GAP) {
 #' @param covs a data.frame of baseline covariates, one row per patient, or
 #'   NULL
 #' @param freq how often each patient is counted (resampling)
+#' @param start `coef` from an earlier fit on the same rows, to start from
 #' @return a list: `weights` (one per row of `x`), `warned` (a model didn't
-#'   settle), `raw_max`
+#'   settle), `raw_max`, `coef` (by group)
 #' @keywords internal
-ccw_weights <- function(x, covs = NULL, freq = NULL, design = .ccw_design(x, covs)) {
+ccw_weights <- function(x, covs = NULL, freq = NULL, design = .ccw_design(x, covs), start = NULL) {
   f <- if (is.null(freq)) rep(1, nrow(x)) else freq[x$row]
   ratio <- rep(1, nrow(x))
   warned <- FALSE
-  for (d in design) {
+  coefs <- list()
+  for (a in names(design)) {
+    d <- design[[a]]
     fi <- f[d$i]
     use <- fi > 0
     stay <- 1 - x$censored[d$i]
@@ -91,11 +94,14 @@ ccw_weights <- function(x, covs = NULL, freq = NULL, design = .ccw_design(x, cov
     if (!any(in_model)) next
     share <- tapply(fi * stay, day, sum) / tapply(fi, day, sum)
     m <- d$m[in_model, , drop = FALSE]
-    m <- m[, colSums(abs(m)) > 0, drop = FALSE]
+    cols <- colSums(abs(m)) > 0
+    m <- m[, cols, drop = FALSE]
     fit <- withCallingHandlers(
-      stats::glm.fit(m, stay[in_model], weights = fi[in_model], family = stats::quasibinomial()),
+      stats::glm.fit(m, stay[in_model], weights = fi[in_model], start = start[[a]][cols], family = stats::quasibinomial()),
       warning = function(w) { warned <<- TRUE; invokeRestart("muffleWarning") })
     if (!isTRUE(fit$converged)) warned <- TRUE
+    coefs[[a]] <- numeric(length(cols))
+    coefs[[a]][cols] <- ifelse(is.na(fit$coefficients), 0, fit$coefficients)
     r <- rep(1, length(fi))
     r[in_model] <- as.numeric(share[as.character(day[in_model])]) / pmax(fit$fitted.values, 1e-6)
     ratio[d$i] <- r
@@ -110,7 +116,7 @@ ccw_weights <- function(x, covs = NULL, freq = NULL, design = .ccw_design(x, cov
     lim <- .weighted_quantile(w[i][keep[i]], f[i][keep[i]], PE_CCW_TRUNCATE)
     w[i] <- pmin(pmax(w[i], lim[1]), lim[2])
   }
-  list(weights = w, warned = warned, raw_max = raw_max)
+  list(weights = w, warned = warned, raw_max = raw_max, coef = coefs)
 }
 
 .weighted_quantile <- function(v, f, p) {
@@ -209,7 +215,7 @@ ccw_effect <- function(course, covs, plans, horizon, gap = PE_COURSE_GAP, reps =
   boot <- .with_seed(PE_CCW_SEED, vapply(seq_len(reps), function(b) {
     f <- tabulate(sample.int(n, n, replace = TRUE), n)
     if (!is.null(progress) && b %% 10L == 0L) progress(b / reps)
-    tryCatch(unname(ccw_risk(x, ccw_weights(x, covs, f, design)$weights, freq = f)$risk[arms]), error = function(e) c(NA_real_, NA_real_))
+    tryCatch(unname(ccw_risk(x, ccw_weights(x, covs, f, design, w$coef)$weights, freq = f)$risk[arms]), error = function(e) c(NA_real_, NA_real_))
   }, numeric(2)))
   ci <- function(v) {
     v <- v[is.finite(v)]

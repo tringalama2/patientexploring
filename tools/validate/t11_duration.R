@@ -69,17 +69,19 @@ t11_tables <- function(con, study = t11_study()) {
   feas <- rbind(b$checks, .duration_feas(x$data, counts, used, .duration_labels(used)))
   band <- cut(d$known_days, c(0, 1, 3, 4, 7, 14, Inf), c("1 day", "2 to 3 days", "4 days", "5 to 7 days", "8 to 14 days", "15 days or more"))
   cn <- counts$censored
-  parts <- lapply(1:2, function(i) .t11_parts(c(cn$departed[i], cn$unknown[i], counts$arms$n[i])))
+  tab <- out_followed(list(censored = cn, arms = counts$arms), full = c(Overall = nrow(d)))
+  show <- function(k) ifelse(tab[[k]] == PE_SECONDARY_MARK, "hidden", tab[[k]])
   list(
-    patients = data.frame(Patients = format(nrow(d), big.mark = ",")),
+    # analysed patients are fewer when an outcome or covariate is missing
+    patients = data.frame(Patients = if (.sup_small(nrow(d) - nrow(x$data), PE_SMALL_CELL_MAX)) "hidden" else format(nrow(d), big.mark = ",")),
     lengths = data.frame(Days = levels(band), Patients = .t11_parts(as.numeric(table(band)))),
     # deaths on treatment aren't separated: only what is known about length
     ended = data.frame(Course = c("Length known", "Length not known"), Patients = .t11_parts(c(sum(d$course_reason != "unknown"), sum(d$course_reason == "unknown")))),
     discharge = data.frame(Question = c("Went home on a prescription for it", "Those prescriptions with a usable end date", "Only hospital days counted"),
       Answer = c(.t11_share(d$home_on_drug), if (sum(d$n_rx) > PE_SMALL_CELL_MAX) sprintf("about %d%%", as.integer(5 * round(20 * sum(d$n_rx_ok) / sum(d$n_rx)))) else "too few to say",
         if (fallback) "yes" else "no")),
-    followed = data.frame(Group = unname(.duration_labels(used)), Other_length = c(parts[[1]][1], parts[[2]][1]),
-      Not_known = c(parts[[1]][2], parts[[2]][2]), Followed = c(parts[[1]][3], parts[[2]][3])),
+    followed = data.frame(Group = unname(.duration_labels(used)), Other_length = show("Had a different length of treatment"),
+      Not_known = show("Length of treatment not known"), Followed = show("Followed this duration")),
     checks = as.data.frame(feas[c("check", "status", "message")])
   )
 }

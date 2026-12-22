@@ -141,7 +141,13 @@ out_effect <- function(effect, exact_counts = FALSE, full = NULL) {
       `Weighted estimate (95% CI)` = c(hide(.pp_ci(effect$rd$estimate, effect$rd$lo, effect$rd$hi)),
         hide(.fmt_est(effect$rr$estimate, effect$rr$lo, effect$rr$hi))), Note = note, check.names = FALSE)
   )
-  if (dur) out$Patients[1:2] <- out_followed(effect, exact_counts)[["Followed this duration"]]
+  if (dur) {
+    out$Patients[1:2] <- out_followed(effect, exact_counts, full)[["Followed this duration"]]
+    if (!exact_counts && !is.null(effect$deaths)) {
+      hide_ev <- .events_hidden(a$events, NA, effect$deaths)$arm & !.sup_small(a$events, PE_SMALL_CELL_MAX)
+      out$Events[1:2][hide_ev] <- PE_SECONDARY_MARK
+    }
+  }
   out
 }
 .small_effect_note <- function(dur) sprintf("Not shown: fewer than 11 patients with or without the outcome in %s.",

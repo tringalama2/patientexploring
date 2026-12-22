@@ -59,21 +59,46 @@ PE_CCW_CITE <- "Hern\u00e1n, BMJ 2018;360:k182, doi:10.1136/bmj.k182; Maringe et
 #' Who followed each duration, for export
 #'
 #' The three counts in a row add up to every patient, so when exactly one of
-#' them is 1 to 10 the larger of the others is hidden too.
+#' them is 1 to 10 the larger of the others is hidden too, and so is
+#' "Followed" when all but 1 to 10 patients did.
 #' @param effect `pe_results$effect` of a duration comparison
 #' @param exact_counts TRUE to skip suppression
+#' @param full Table 1's counts (`n_by_group`), or NULL
 #' @return a data.frame
 #' @keywords internal
-out_followed <- function(effect, exact_counts = FALSE) {
+out_followed <- function(effect, exact_counts = FALSE, full = NULL) {
   cn <- effect$censored
   m <- cbind(cn$departed, cn$unknown, effect$arms$n)
   txt <- matrix(.fmt_n(m, exact_counts), nrow(m))
+  copies <- .fmt_n(cn$copies, exact_counts)
   if (!exact_counts) for (i in seq_len(nrow(m))) {
     small <- .sup_small(m[i, ], PE_SMALL_CELL_MAX)
+    near <- .sup_small(c(cn$copies[i], if (!is.null(full)) full[["Overall"]]) - m[i, 3], PE_SMALL_CELL_MAX)
+    if (any(near) && !small[3]) txt[i, 3] <- PE_SECONDARY_MARK
+    if (.near_all(cn$copies[i], full)) copies[i] <- PE_SECONDARY_MARK
     if (sum(small) == 1L) txt[i, which.max(ifelse(small, -1, m[i, ]))] <- PE_SECONDARY_MARK
   }
-  data.frame(Group = cn$arm, `All patients` = .fmt_n(cn$copies, exact_counts), `Had a different length of treatment` = txt[, 1],
+  data.frame(Group = cn$arm, `All patients` = copies, `Had a different length of treatment` = txt[, 1],
     `Length of treatment not known` = txt[, 2], `Followed this duration` = txt[, 3], check.names = FALSE)
+}
+
+# Which death counts an export must hide because another one gives 1 to 10
+# deaths away by subtraction: `arm`, those of each group (from Table 1's
+# total); `either`, those of the sensitivity table, which counts deaths in
+# patients who followed either duration.
+.events_hidden <- function(arm, either, all) {
+  small <- function(x) .sup_small(x, PE_SMALL_CELL_MAX)
+  list(arm = small(all - arm), either = any(small(c(all - either, outer(either, arm, `-`), sum(arm) - either)), na.rm = TRUE))
+}
+
+# The sensitivity table of either kind of target trial study.
+.out_sens <- function(results, exact_counts = FALSE, full = NULL) {
+  if (!.is_duration(results$study)) return(out_sensitivity_tte(results$sensitivity, exact_counts, full))
+  out <- out_sensitivity_tte(results$sensitivity, exact_counts, full, duration = TRUE)
+  if (.duration_words(results$used_study)$hospital) names(out) <- sub("(shorter|longer) course", "\\1 course in hospital", names(out))
+  e <- results$effect
+  if (!exact_counts && .events_hidden(e$arms$events, results$sensitivity$events, e$deaths)$either) out$Events <- PE_SECONDARY_MARK
+  out
 }
 
 # TRUE when an export must hold back the risks (a count of 1 to 10 behind them).
@@ -124,12 +149,12 @@ out_followed <- function(effect, exact_counts = FALSE) {
     item("table1", "Table 1", "Baseline Characteristics of Patients Who Started Treatment",
       c("Values are No. (%) for categories and median [IQR] for numbers. Groups aren't shown, because every patient starts in both.", hidden), short = "Table 1: Baseline"),
     item("risk_curve", "Figure 2", sprintf("Weighted Risk of %s by Days of Treatment%s", outc, where),
-      "The curves run together until the day the groups' durations part.", short = "Figure 2: Risk by day"),
+      "The curves start together and part on the first day a patient can leave one of the groups.", short = "Figure 2: Risk by day"),
     item("effect", "Table 2", sprintf("Risk of %s by Days of Treatment%s", outc, where), .duration_effect_notes(results, lib, exact_counts), short = "Table 2: Outcomes"),
     item("followed", "Table 3", sprintf("Patients Who Followed Each Duration of Treatment%s", where),
       c(help_text("results.followed"), if (!is.na(q[1])) sprintf("Known days of treatment%s: median %s [IQR %s to %s].", if (w$hospital) " in hospital" else "",
         format(q[1]), format(q[2]), format(q[3])), hidden), short = "Table 3: Who followed"),
-    item("sensitivity", "Table 4", "Sensitivity Analyses", c(help_text("results.duration_sens"),
+    item("sensitivity", "Table 4", sprintf("Sensitivity Analyses%s", if (w$hospital) ", Days of Treatment in Hospital" else ""), c(help_text("results.duration_sens"),
       if (any(startsWith(results$sensitivity$description, "Only patients with medication history"))) help_text("results.washout_known"), hidden), short = "Table 4: Sensitivity"),
     item("protocol", "eTable 1", "Protocol of the Target Trial and Its Emulation", supplement = TRUE),
     item("weights", "eFigure 1", "Distribution of the Weights by Group",
@@ -145,7 +170,7 @@ out_followed <- function(effect, exact_counts = FALSE) {
   list(
     treat_text = w$treat, short_text = w$short, long_text = w$long, grace_text = w$grace, gap_text = .n_days(w$gap), treat_set = set_ref,
     unknown_text = .duration_unknown_words(w),
-    trunc_text = "1st and 99th percentiles", reps_text = as.character(PE_CCW_REPS), cite = PE_CCW_CITE,
+    trunc_text = "1st and 99th percentiles", reps_text = as.character(PE_CCW_REPS), sens_reps_text = as.character(PE_CCW_REPS_SENS), cite = PE_CCW_CITE,
     more_sens = paste0(paste(vapply(gaps, function(g) if (g) sprintf(", with a gap of up to %s allowed", .n_days(g)) else ", with no gap allowed within a course", ""), collapse = ""),
       if (PE_SENS_HOSPITAL %in% results$sensitivity$description) ", and counting hospital days only" else "")
   )

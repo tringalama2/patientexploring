@@ -125,7 +125,7 @@ mod_results_server <- function(id, state) {
       width = function() PE_FLOW_WIDTH_IN * 96, height = function() attr(flow_plot(), "height_in") * 96)
     output$sensitivity <- shiny::renderUI({
       shiny::req(r()$sensitivity)
-      .html_table(if (identical(r()$study$pathway, "tte")) out_sensitivity_tte(r()$sensitivity, exact_counts = TRUE, duration = .is_duration(r()$study)) else
+      .html_table(if (identical(r()$study$pathway, "tte")) .out_sens(r(), exact_counts = TRUE) else
         out_sensitivity(r()$sensitivity, exact_counts = TRUE))
     })
     output$methods <- shiny::renderUI({

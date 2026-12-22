@@ -61,9 +61,9 @@ out_word <- function(results, path, exact_counts = FALSE) {
   extra <- list(
     table1 = if (!exact_counts) PE_SECONDARY_NOTE,
     flow = if (any(.flow_hidden(fg) == "secondary")) PE_SECONDARY_NOTE,
-    followed = if (dur && any(out_followed(results$effect, exact_counts) == PE_SECONDARY_MARK)) PE_SECONDARY_NOTE,
-    sensitivity = if (!exact_counts && any(.near_all(results$sensitivity$n, full))) PE_SECONDARY_NOTE,
-    effect = if (tte && !exact_counts && any(.near_full(results$effect$arms$n, results$effect$arms$arm, full))) PE_SECONDARY_NOTE,
+    followed = if (dur && any(out_followed(results$effect, exact_counts, full) == PE_SECONDARY_MARK)) PE_SECONDARY_NOTE,
+    sensitivity = if (!exact_counts && (any(.near_all(results$sensitivity$n, full)) || (dur && any(.out_sens(results, FALSE, full)$Events == PE_SECONDARY_MARK)))) PE_SECONDARY_NOTE,
+    effect = if (dur && any(out_effect(results$effect, exact_counts, full) == PE_SECONDARY_MARK)) PE_SECONDARY_NOTE else if (tte && !dur && !exact_counts && any(.near_full(results$effect$arms$n, results$effect$arms$arm, full))) PE_SECONDARY_NOTE,
     regression = c(
       .trend_note(m, exact_counts),
       if (identical(m$se_type, "cluster (patient)")) "Standard errors are clustered by patient."))
@@ -81,8 +81,8 @@ out_word <- function(results, path, exact_counts = FALSE) {
       effect = out_effect(results$effect, exact_counts, full),
       regression = out_regression(results$model, exact_counts),
       risk_curve = if (!is.null(results$plots$risk_curve)) list(gg = results$plots$risk_curve, h = 3.8),
-      followed = out_followed(results$effect, exact_counts),
-      sensitivity = if (tte) out_sensitivity_tte(results$sensitivity, exact_counts, full, dur) else out_sensitivity(results$sensitivity, exact_counts, full),
+      followed = out_followed(results$effect, exact_counts, full),
+      sensitivity = if (tte) .out_sens(results, exact_counts, full) else out_sensitivity(results$sensitivity, exact_counts, full),
       protocol = results$protocol,
       definitions = out_definitions(results$definitions, exact_counts),
       balance = out_balance(results$balance),
@@ -122,10 +122,10 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
     list(
       table1 = out_table1(results$table1, exact_counts),
       effect = out_effect(results$effect, exact_counts, full),
-      followed = out_followed(results$effect, exact_counts),
+      followed = out_followed(results$effect, exact_counts, full),
       protocol = results$protocol,
       flow = out_flow_table(results$flow, exact_counts, results$flow_groups, full),
-      sensitivity = out_sensitivity_tte(results$sensitivity, exact_counts, full, duration = TRUE),
+      sensitivity = .out_sens(results, exact_counts, full),
       feasibility = results$feasibility[c("check", "status", "message")]
     )
   } else if (tte) {

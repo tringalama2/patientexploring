@@ -113,7 +113,7 @@ course_preview_text <- function(p, study) {
   l <- .duration_labels(study)
   pct <- function(n) sprintf("%.0f%%", 100 * n / p$patients)
   c(sprintf("%s patients start this treatment within the grace period.", format(p$patients, big.mark = ",")),
-    sprintf("Treated for %s: %s. Treated for %s: %s. The rest fall between the two, or their length isn't known.", l[["short"]], pct(p$fits[1]), l[["long"]], pct(p$fits[2])),
+    sprintf("Treated for %s: %s. Treated for %s: %s. Some fit neither (in between, or the length isn't known), and a few can fit both.", l[["short"]], pct(p$fits[1]), l[["long"]], pct(p$fits[2])),
     sprintf("For %s the full length isn't known, mostly because treatment may have gone on after discharge. They count up to the last day that is known.", pct(p$unknown)),
     if (p$home_unusable) sprintf("Fewer than %d%% of the discharge prescriptions have a usable end date, so the analysis will count hospital days only.", as.integer(100 * PE_MIN_RX_STOP_SHARE)))
 }
@@ -178,7 +178,8 @@ course_preview_text <- function(p, study) {
         merged[[v]] <- small
       }
     }
-    x[[v]] <- stats::relevel(factor(x[[v]]), ref = names(which.max(table(x[[v]]))) %||% NULL)
+    # the largest category first, as the reference
+    x[[v]] <- factor(x[[v]], levels = names(sort(table(x[[v]]), decreasing = TRUE)))
   }
   for (v in p$covariates[p$kinds[p$covariates] == "binary"]) x[[v]] <- as.integer(x[[v]] %in% TRUE)
   constant <- p$covariates[vapply(p$covariates, function(v) length(unique(x[[v]])) < 2L, TRUE)]
@@ -262,6 +263,7 @@ course_preview_text <- function(p, study) {
   curve <- rbind(start, e$curve[c("arm", "day", "risk")])
   curve$arm <- factor(curve$arm, lv)
   w <- data.frame(arm = factor(e$weights$arm, lv), w = e$weights$values)
+  # Densities, not histograms: a bar can hold 1 to 10 patients.
   cols <- c("#1B9E77", "#D95F02")
   list(
     risk_curve = ggplot2::ggplot(curve, ggplot2::aes(x = .data$day, y = 100 * .data$risk, colour = .data$arm, linetype = .data$arm)) +
@@ -270,8 +272,9 @@ course_preview_text <- function(p, study) {
       ggplot2::scale_y_continuous(limits = c(0, NA)) +
       ggplot2::labs(x = "Days since treatment started", y = "Weighted risk of death (%)") +
       ggplot2::theme_minimal(base_size = 11) + ggplot2::theme(legend.position = "bottom"),
-    weights = ggplot2::ggplot(w, ggplot2::aes(x = .data$w)) + ggplot2::geom_histogram(ggplot2::aes(y = ggplot2::after_stat(.data$density)), bins = 30, fill = "grey60", colour = "white") +
-      ggplot2::facet_wrap(ggplot2::vars(.data$arm), ncol = 1) + ggplot2::labs(x = "Weight", y = "Share of patients (density)") + ggplot2::theme_minimal(base_size = 11)
+    weights = ggplot2::ggplot(w, ggplot2::aes(x = .data$w, fill = .data$arm)) + ggplot2::geom_density(alpha = 0.5, colour = NA) +
+      ggplot2::scale_fill_manual(values = cols, name = NULL) + ggplot2::labs(x = "Weight", y = "Density") +
+      ggplot2::theme_minimal(base_size = 11) + ggplot2::theme(legend.position = "bottom")
   )
 }
 
@@ -302,7 +305,8 @@ PE_SENS_HOSPITAL <- "Hospital days only"
   main <- .analyse_duration(b, used, lib, reps = reps, progress = step(1L))
   rows <- lapply(seq_along(again), function(i) {
     a <- again[[i]]
-    r <- .analyse_duration(if (isTRUE(a$known)) b else build_analytic(con, a$study, lib), a$study, lib, isTRUE(a$known), reps, step(i + 1L))
+    r <- tryCatch(.analyse_duration(if (isTRUE(a$known)) b else build_analytic(con, a$study, lib), a$study, lib, isTRUE(a$known),
+      min(reps, PE_CCW_REPS_SENS), step(i + 1L)), error = function(e) list(effect = NULL, n = NA_real_, events = NA_real_, arms = data.frame(n = NA_real_, events = NA_real_)))
     .sens_tte_row(r, "Sensitivity", a$text)
   })
   flow <- b$flow
@@ -312,6 +316,8 @@ PE_SENS_HOSPITAL <- "Hospital days only"
   effect <- main$effect %||% list(risks = NULL, reason = "Not run: a feasibility check failed.")
   effect$arms <- main$arms
   effect$censored <- main$censored
+  effect$weights <- NULL # one per patient: only the figure needs them
+  effect$deaths <- sum(main$data[[study$outcome$variable]] %in% TRUE) # as in Table 1
   results <- list(
     study = study, used_study = used, fallback = fallback,
     flow = flow, flow_groups = NULL,

@@ -23,12 +23,13 @@
   invisible(TRUE)
 }
 
-.about_var <- function(v) {
+.about_var <- function(v, study = NULL) {
   if (is.null(v)) return(NULL)
   h <- timing_horizon(v)
   disch <- identical(v$anchor %||% "t0", "discharge")
   timing <- if ("outcome" %in% v$roles) {
-    if (h == 0) "Measured during the index stay, from admission to discharge." else if (disch)
+    if (.is_duration(study) && h > 0) sprintf(paste("Counted from the day treatment starts (time zero): the outcome is looked for in the %d days after treatment starts,",
+      "and an admission is kept only if those days fall inside the data."), h) else if (h == 0) "Measured during the index stay, from admission to discharge." else if (disch)
       sprintf("Counted from discharge: the outcome is looked for in the %d days after discharge, and an admission is kept only if those %d days after discharge fall inside the data.", h, h) else
       sprintf("Counted from admission (time zero): the outcome is looked for in the %d days after admission, and an admission is kept only if those days fall inside the data.", h)
   }
@@ -142,7 +143,7 @@ mod_exposure_server <- function(id, state) {
       tr <- input$treat %||% ""
       .app_edit(state, function(s) {
         s$strategies$treat <- if (nzchar(tr)) tr else NULL
-        s$strategies$control <- input$control %||% "none"
+        s$strategies$control <- if (.is_duration(s)) "none" else input$control %||% "none"
         s$strategies$grace_days <- as.integer(g)
         s$strategies$new_user_days <- as.integer(nu)
         s
@@ -161,7 +162,12 @@ mod_exposure_server <- function(id, state) {
           d[[k]] <- if (is.null(v) || is.na(v)) NULL else if (v == round(v)) as.integer(v) else v
         }
       }
-      .app_edit(state, function(s) { s$strategies$duration <- d; s }, lib)
+      .app_edit(state, function(s) {
+        # back to comparing treatments: the menu still shows the comparison
+        if (is.null(d) && .is_duration(s)) s$strategies$control <- input$control %||% "none"
+        s$strategies$duration <- d
+        s
+      }, lib)
     })
     output$duration_msg <- shiny::renderUI({
       s <- state$study

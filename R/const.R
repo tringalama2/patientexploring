@@ -229,12 +229,14 @@ PE_MAX_DISCHARGE_RX_DAYS <- 30L
 # no prescription has ended. Everywhere else it may have gone on unseen, so an
 # unrecognized label counts as unknown, not as stopped. Placeholders until a
 # real export's labels are checked (check 13, check 25).
-PE_HOME_DISPOSITION_REGEX <- "HOME|SELF[- ]?CARE|AGAINST MEDICAL"
-PE_NOT_HOME_DISPOSITION_REGEX <- "HOSPICE|NURSING|FACILITY|HOSPITAL|REHAB"
+PE_HOME_DISPOSITION_REGEX <- "HOME|SELF[- ]?CARE|AGAINST MEDICAL|\\bAMA\\b"
+PE_NOT_HOME_DISPOSITION_REGEX <- "HOSPICE|BOARD|SHELTER|HOMELESS|GROUP|NURSING|FACILITY|HOSPITAL|REHAB"
 # The course-length preview groups anything this long or longer.
 PE_COURSE_PREVIEW_DAYS <- 15L
 # Weights are cut off at these percentiles (Cole and Hernan, Am J Epidemiol
 # 2008;168:656-64), and intervals come from this many resamples with this seed.
 PE_CCW_TRUNCATE <- c(0.01, 0.99)
 PE_CCW_REPS <- 500L
+# The second analyses use fewer, so a run takes minutes rather than an hour.
+PE_CCW_REPS_SENS <- 200L
 PE_CCW_SEED <- 20261222L

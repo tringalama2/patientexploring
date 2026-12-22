@@ -49,6 +49,6 @@ mod_outcome_server <- function(id, state) {
       v <- input$outcome
       .app_edit(state, function(s) { s$outcome["variable"] <- list(v); s }, lib)
     })
-    output$about <- shiny::renderUI(.about_var(lib_for_study(state$study, lib)[[state$study$outcome$variable %||% ""]]))
+    output$about <- shiny::renderUI(.about_var(lib_for_study(state$study, lib)[[state$study$outcome$variable %||% ""]], state$study))
   })
 }

@@ -69,7 +69,8 @@ rx as (
   from ord o
   where not coalesce(o.inpatient, false) and o.discharge_date is not null and o.start_d >= o.t0
     and (o.start_d <= o.discharge_date or o.ordered_d between o.t0 and o.discharge_date)
-    and (o.raw_stop is null or o.raw_stop >= o.start_d)
+    -- one that ended before discharge isn't for after it
+    and (o.raw_stop is null or o.raw_stop >= greatest(o.start_d, o.discharge_date))
 ),
 -- the hospital course and the prescriptions, joined the same way
 parts as (
@@ -118,9 +119,12 @@ known as (
 select k.unit_id,
        date_diff('day', k.t0, k.start_d) as start_day,
        (least(k.last_d, k.death_d) - k.start_d + 1)::integer as known_days,
-       case when k.death_d <= k.last_d + {{gap}} then 'died' else k.next_is end as reason,
+       -- a death in the allowed gap ends a course that had stopped; when the
+       -- course isn't known, only a death on a known day does, because the
+       -- survivors leave the next day
+       case when k.death_d <= k.last_d + case when k.next_is = 'unknown' then 0 else {{gap}} end then 'died' else k.next_is end as reason,
        (k.death_d - k.start_d + 1)::integer as death_day,
-       not k.open_end or coalesce(k.death_d <= k.hosp_end + {{gap}}, false) as hosp_known,
+       not k.open_end or coalesce(k.death_d <= k.hosp_end, false) as hosp_known,
        k.has_rx as home_on_drug,
        coalesce(n.n_rx, 0)::integer as n_rx, coalesce(n.n_rx_ok, 0)::integer as n_rx_ok
 from known k
