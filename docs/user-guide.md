@@ -66,7 +66,11 @@ Each table's export has a **Scope of Export** step. For any table that would be 
 
 ("Directly belonging to the index event" is greyed out for encounters; "within a specific time range" is the alternative if you need a fixed window.)
 
-**Mind the history you cut.** Covariates look back 365 days before time zero, and the treatment washout looks back 90 to 365 days. Patients, encounters, diagnoses and coverage are small, so export them **in full** when they fit under the cap. If you must date-limit them, start the date limit at least a year before the first admissions you want to study, and treat admissions in that first year with care: their comorbidities will be undercounted, and the app can't yet move the start of its enrollment window to match.
+**Mind the history you cut.** Covariates look back 365 days before time zero, and the treatment washout looks back 90 to 365 days. "Same clinical encounter as any encounter from 2023 on" keeps nothing from before 2023, so an admission in early 2023 has almost no year-before history: its comorbidities are undercounted, its baseline labs look missing, and if medication orders were limited the same way, "not on the drug" may only mean "not downloaded".
+
+- **Export encounters, diagnoses and medication orders in full** when they fit under the cap. They matter most for history. Patients and coverage are small, so export them in full too.
+- If you must date-limit a table, **start its date range at least one year before the first admissions you want to study** (e.g. encounters from 2022 on to study 2023 to 2025 admissions). Another option is "within a specific time range of the index event" with a window that reaches 365 days back; we haven't checked that option's settings yet.
+- The app can't yet move the start of its enrollment window to match your download, so admissions in the first year of a date-limited export still enter the study. Treat them with care. (A planned change will count history the download doesn't cover as "not known" rather than "no".)
 
 ### Put it together
 
