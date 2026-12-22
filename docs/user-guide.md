@@ -224,14 +224,15 @@ Emulates the STEP trial (Blum et al., *Lancet* 2015;385:1511-8, [doi](https://do
 
 ### Example 8: IV vs. oral iron in heart failure with iron deficiency (planned, plan M7)
 
-*Question:* in adults admitted with heart failure who have iron deficiency but not anemia, does IV iron before discharge, compared with oral iron, change 30-day readmission? The nearest trial is AFFIRM-AHF (Ponikowski et al., *Lancet* 2020, [doi](https://doi.org/10.1016/S0140-6736(20)32339-4)), which compared IV iron with placebo; no trial compares IV with oral iron head to head.
+*Question:* in adults admitted with heart failure who have iron deficiency, does IV iron before discharge, compared with oral iron, change 30-day readmission? The nearest trial is AFFIRM-AHF (Ponikowski et al., *Lancet* 2020, [doi](https://doi.org/10.1016/S0140-6736(20)32339-4)), which compared IV iron with placebo; no trial compares IV with oral iron head to head.
 
 - **Download:** everyone with heart failure (I50, I11.0, I13.0, I13.2).
 - **Screen 1:** treatment decision.
-- **Screen 2:** *Heart failure*; also required *Iron deficiency without anemia* (E61.1); exclusion *Anemia* (D50 to D64). Patients who die in hospital or go to hospice are left out, since they can't be readmitted.
+- **Screen 2:** *Heart failure*; also required *Iron deficiency*. Patients with anemia stay in: in real data, IV iron goes mostly to patients with anemia, so leaving them out would leave few IV-iron patients. Patients who die in hospital or go to hospice are left out, since they can't be readmitted.
 - **Screen 3:** time zero at **discharge**, because oral iron is usually started at discharge.
 - **Screen 4:** treatment *IV iron*, compared with *oral iron* (an active comparator); washout 90 days.
 - **Screen 5:** *Readmission within 30 days of discharge*.
+- **Screen 6:** keep the suggested covariates and **add anemia**, so the weights balance it between the IV and oral iron groups. (The exact iron deficiency and anemia code sets are being settled in plan M7.)
 - **Not possible yet:** two active treatments, time zero at discharge and a second required diagnosis are all being built (plan M7). Defining iron deficiency and anemia by lab values (ferritin, transferrin saturation, hemoglobin) comes later. The export has no ejection fraction, so unlike the trials the study can't be limited to reduced EF.
 
 ## 6. Things that trip people up
