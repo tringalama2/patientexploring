@@ -24,20 +24,7 @@ out_word <- function(results, path, exact_counts = FALSE) {
   doc <- par(doc, if (nzchar(results$study$title %||% "")) results$study$title else "Study results", "heading 1")
   doc <- par(doc, "Methods", "heading 2")
   for (p in strsplit(results$methods, "\n\n", fixed = TRUE)[[1]]) doc <- par(doc, trimws(p))
-  doc <- par(doc, "Cohort flow", "heading 2")
-  fl <- if (exact_counts) results$flow else out_suppress_flow(results$flow)
-  doc <- officer::body_add_gg(doc, out_flow(fl), width = 6.5, height = 0.8 + 0.9 * nrow(fl))
-  doc <- par(doc, "Table 1. Characteristics by exposure group", "heading 2")
-  doc <- flextable::body_add_flextable(doc, .ft(out_table1(results$table1, exact_counts)))
-  if (!exact_counts) doc <- par(doc, PE_SECONDARY_NOTE)
-  doc <- par(doc, "Table 2. Association with the outcome", "heading 2")
-  doc <- flextable::body_add_flextable(doc, .ft(out_regression(results$model, exact_counts)))
-  if (!is.null(results$model$p_trend) && !is.na(results$model$p_trend)) {
-    doc <- par(doc, sprintf("p for linear trend across admission years: %s", .fmt_p(results$model$p_trend)))
-  }
-  if (identical(results$model$se_type, "cluster (patient)")) doc <- par(doc, "Standard errors are clustered by patient.")
-  doc <- par(doc, "Sensitivity analysis: the other diagnosis rule", "heading 2")
-  doc <- flextable::body_add_flextable(doc, .ft(out_sensitivity(results$sensitivity, exact_counts)))
+  doc <- .word_items(doc, results, exact_counts)
   notes <- results$feasibility[results$feasibility$status != "pass", ]
   doc <- par(doc, "Checks and cautions", "heading 2")
   if (nrow(notes)) for (m in notes$message) doc <- par(doc, paste("-", m)) else doc <- par(doc, "All feasibility checks passed.")
@@ -48,6 +35,46 @@ out_word <- function(results, path, exact_counts = FALSE) {
   if (length(draft)) doc <- par(doc, paste("Uses unreviewed code sets (DRAFT):", paste(draft, collapse = "; ")))
   print(doc, target = path)
   invisible(path)
+}
+
+# Every numbered table and figure, in the order of out_result_items(), title
+# above and footnotes beneath; the supplement (eTables, eFigures) last.
+.word_items <- function(doc, results, exact_counts) {
+  par <- function(d, txt, style = "Normal") officer::body_add_par(d, txt, style = style)
+  items <- out_result_items(results, lib_load(), exact_counts)
+  fl <- if (exact_counts) results$flow else out_suppress_flow(results$flow)
+  tte <- identical(results$study$pathway, "tte")
+  m <- results$model
+  extra <- list(
+    table1 = if (!exact_counts) PE_SECONDARY_NOTE,
+    regression = c(
+      if (!is.null(m$p_trend) && !is.na(m$p_trend)) sprintf("p for linear trend across admission years: %s", .fmt_p(m$p_trend)),
+      if (identical(m$se_type, "cluster (patient)")) "Standard errors are clustered by patient."))
+  supp_started <- FALSE
+  for (it in items) {
+    if (it$supplement && !supp_started) {
+      doc <- par(doc, "Supplement", "heading 1")
+      supp_started <- TRUE
+    }
+    content <- switch(it$key,
+      flow = list(gg = out_flow(fl), h = 0.8 + 0.9 * nrow(fl)),
+      table1 = out_table1(results$table1, exact_counts),
+      table1w = out_table1_weighted(results$table1_weighted, results$table1$groups, exact_counts),
+      love = if (!is.null(results$plots$love)) list(gg = results$plots$love, h = 0.6 + 0.3 * max(nrow(results$balance %||% data.frame()), 4)),
+      effect = out_effect(results$effect, exact_counts),
+      regression = out_regression(results$model, exact_counts),
+      sensitivity = if (tte) out_sensitivity_tte(results$sensitivity, exact_counts) else out_sensitivity(results$sensitivity, exact_counts),
+      protocol = results$protocol,
+      balance = out_balance(results$balance),
+      overlap = if (!is.null(results$plots$overlap)) list(gg = results$plots$overlap, h = 3.5),
+      weights = if (!is.null(results$plots$weights)) list(gg = results$plots$weights, h = 3.5))
+    if (is.null(content) || (is.data.frame(content) && !nrow(content))) next
+    doc <- par(doc, .item_heading(it), "heading 2")
+    doc <- if (is.data.frame(content)) flextable::body_add_flextable(doc, .ft(content)) else
+      officer::body_add_gg(doc, content$gg, width = 6.5, height = content$h)
+    for (n in c(it$notes, extra[[it$key]])) doc <- par(doc, n)
+  }
+  doc
 }
 
 .bundle_check <- function(df, name) {
@@ -129,29 +156,7 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
   doc <- par(doc, if (nzchar(results$study$title %||% "")) results$study$title else "Study results", "heading 1")
   doc <- par(doc, "Methods", "heading 2")
   for (p in strsplit(results$methods, "\n\n", fixed = TRUE)[[1]]) doc <- par(doc, trimws(p))
-  doc <- par(doc, "Protocol: target trial and emulation", "heading 2")
-  doc <- tab(doc, results$protocol)
-  doc <- par(doc, "Cohort flow", "heading 2")
-  fl <- if (exact_counts) results$flow else out_suppress_flow(results$flow)
-  doc <- officer::body_add_gg(doc, out_flow(fl), width = 6.5, height = 0.8 + 0.9 * nrow(fl))
-  doc <- par(doc, "Table 1. Characteristics by strategy, before weighting", "heading 2")
-  doc <- tab(doc, out_table1(results$table1, exact_counts))
-  if (!exact_counts) doc <- par(doc, PE_SECONDARY_NOTE)
-  doc <- par(doc, "Table 1b. Characteristics by strategy, after weighting (percentages and medians only)", "heading 2")
-  doc <- tab(doc, out_table1_weighted(results$table1_weighted, results$table1$groups, exact_counts))
-  tx <- out_effect_text(results, lib_load(), exact_counts)
-  doc <- par(doc, paste("Table 2.", tx$title), "heading 2")
-  doc <- tab(doc, out_effect(results$effect, exact_counts))
-  for (n in tx$notes) doc <- par(doc, n)
-  if (!is.null(results$plots$love)) {
-    doc <- par(doc, "Covariate balance before and after weighting", "heading 2")
-    doc <- officer::body_add_gg(doc, results$plots$love, width = 6.5, height = 0.6 + 0.3 * max(nrow(results$balance), 4))
-    doc <- par(doc, "Diagnostics: propensity score overlap and weights", "heading 2")
-    doc <- officer::body_add_gg(doc, results$plots$overlap, width = 6.5, height = 3.5)
-    doc <- officer::body_add_gg(doc, results$plots$weights, width = 6.5, height = 3.5)
-  }
-  doc <- par(doc, "Sensitivity analyses", "heading 2")
-  doc <- tab(doc, out_sensitivity_tte(results$sensitivity, exact_counts))
+  doc <- .word_items(doc, results, exact_counts)
   notes <- results$feasibility[results$feasibility$status != "pass", ]
   doc <- par(doc, "Checks and cautions", "heading 2")
   if (nrow(notes)) for (m in notes$message) doc <- par(doc, paste("-", m)) else doc <- par(doc, "All feasibility checks passed.")

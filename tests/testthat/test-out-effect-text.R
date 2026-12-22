@@ -30,3 +30,16 @@ test_that("when the table hides small counts, the notes explain the measures wit
   expect_match(paste(out_effect_text(fake_tte_results(events = c(16, 4)), lib_load(), exact_counts = TRUE)$notes, collapse = " "),
     "4.8% if everyone did", fixed = TRUE)
 })
+
+test_that("results are numbered in paper order, tables and figures separately, with the supplement last", {
+  items <- out_result_items(fake_tte_results(), lib_load())
+  labels <- vapply(items, `[[`, "", "label")
+  expect_equal(labels, c("Figure 1", "Table 1", "Table 2", "Figure 2", "Table 3", "Table 4",
+    "eTable 1", "eTable 2", "eFigure 1", "eFigure 2"))
+  expect_equal(items[[5]]$title, "Risk of Death Within 30 Days by Treatment Strategy")
+  expect_match(items[[4]]$notes, "love plot")
+  expect_true(all(vapply(items[7:10], `[[`, TRUE, "supplement")))
+  a <- out_result_items(list(study = t1_study()), lib_load())
+  expect_equal(vapply(a, `[[`, "", "label"), c("Figure 1", "Table 1", "Table 2", "Table 3"))
+  expect_equal(a[[3]]$title, "Association of Admission Year With In-Hospital Death")
+})

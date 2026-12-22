@@ -88,7 +88,9 @@ test_that("a resident can run T1 through all nine screens and export, leaving no
   nxt() # analysis
   app$click("step_analysis-run")
   app$wait_for_js("document.querySelector('#step_analysis-feasibility table') !== null", timeout = 120 * 1000)
-  nxt() # results
+  nxt() # results: Figure 1 (flow) opens first, as in a paper; open Table 1
+  app$wait_for_js("Array.from(document.querySelectorAll('a.nav-link')).some(a => a.textContent.startsWith('Table 1'))", timeout = 60 * 1000)
+  app$run_js("Array.from(document.querySelectorAll('a.nav-link')).find(a => a.textContent.startsWith('Table 1')).click()")
   app$wait_for_js("document.querySelector('#step_results-table1 table') !== null", timeout = 60 * 1000)
   app$click("step_results-export")
   app$wait_for_js("document.querySelector('#step_results-export_msg .alert-success') !== null", timeout = 120 * 1000)
@@ -144,7 +146,9 @@ test_that("a resident can run T5 (steroids vs none in CAP) through all nine scre
   nxt() # analysis
   app$click("step_analysis-run")
   app$wait_for_js("document.querySelector('#step_analysis-feasibility table') !== null", timeout = 180 * 1000)
-  nxt() # results
+  nxt() # results: open Table 3 (outcomes)
+  app$wait_for_js("Array.from(document.querySelectorAll('a.nav-link')).some(a => a.textContent.startsWith('Table 3'))", timeout = 60 * 1000)
+  app$run_js("Array.from(document.querySelectorAll('a.nav-link')).find(a => a.textContent.startsWith('Table 3')).click()")
   app$wait_for_js("document.querySelector('#step_results-effect table') !== null", timeout = 60 * 1000)
   app$click("step_results-export")
   app$wait_for_js("document.querySelector('#step_results-export_msg .alert-success') !== null", timeout = 180 * 1000)
