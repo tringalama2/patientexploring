@@ -24,6 +24,9 @@
 #   27e  how many vitals readings a stay has, and weights before and after
 #   27f  how far back each table reaches (a download limited to recent
 #        encounters hides earlier history, so a missing baseline is not a "no")
+#   27g  where vitals come from: inpatient, ED or other outpatient encounters,
+#        rows with no encounter link or one that isn't in the download, how
+#        many encounters of each kind have a reading, and rows by year
 #
 # Lab and vitals shares use only admissions the table can cover. Baseline
 # shares use admissions with a full year of that table before them.
@@ -195,18 +198,69 @@ builder_checks <- function(con) {
         (select count(*) from vw where vw.vitals_encounter_id = a.encounter_id and vw.patient_id = a.patient_id) as k,
         (select count(distinct d) from vw where vw.vitals_encounter_id = a.encounter_id and vw.patient_id = a.patient_id) as days,
         (select count(*) from vw where vw.vitals_encounter_id = a.encounter_id and vw.patient_id = a.patient_id and has_w) as w_stay,
+        (select count(*) from vw where vw.patient_id = a.patient_id and d between a.t0 and a.discharge_date) as dated,
         (select count(*) from vw where vw.patient_id = a.patient_id and has_w and d between a.t0 - 365 and a.t0 - 1) as w_pre,
         (select count(*) from vw where vw.patient_id = a.patient_id and has_w
            and d between a.discharge_date + 1 and a.discharge_date + 90) as w_post
       from bc_adm a where %s)
     select count(*)::double as n, count(*) filter (where k = 1)::double as k1, count(*) filter (where k > 1)::double as k2,
-      count(*) filter (where days > 1)::double as days2, count(*) filter (where w_stay > 0)::double as ws,
+      count(*) filter (where days > 1)::double as days2, count(*) filter (where dated > 0)::double as dated, count(*) filter (where w_stay > 0)::double as ws,
       count(*) filter (where w_pre > 0)::double as wpre, count(*) filter (where w_post > 0)::double as wpost
     from per", w, covered("vitals", 365L)))
   out$vitals <- tibble::tibble(
     measure = c("Admissions with a full year of vitals before them", "... with one vitals row", "... with more than one row", "... with rows on more than one date",
+      "... with a row dated in the stay, whatever its encounter",
       "... with a weight on the stay", "... with a weight in the year before", "... with a weight in the 90 days after discharge"),
-    value = c(.fc_small(v$n), pct(unlist(v[1, c("k1", "k2", "days2", "ws", "wpre", "wpost")]), v$n)))
+    value = c(.fc_small(v$n), pct(unlist(v[1, c("k1", "k2", "days2", "dated", "ws", "wpre", "wpost")]), v$n)))
+
+  # 27g. Where vitals come from. The encounters table decides the setting; the
+  # vitals row's own inpatient flag is used only when its encounter is missing.
+  DBI::dbExecute(con, "create or replace temp table bc_enc as
+    select patient_id, encounter_id,
+           case when bool_or(encounter_is_inpatient) then 'Inpatient encounter'
+                when bool_or(is_ed_visit) then 'ED visit'
+                when bool_or(not encounter_is_inpatient) then 'Other outpatient encounter'
+                else 'Encounter of unknown kind' end as setting
+    from std_encounters where nullif(trim(encounter_id), '') is not null group by 1, 2")
+  on.exit(try(DBI::dbExecute(con, "drop table if exists bc_enc"), silent = TRUE), add = TRUE)
+  DBI::dbExecute(con, sprintf("create or replace temp table bc_vit as
+    select v.patient_id, e.encounter_id, year(v.vitals_date) as yr,
+           coalesce(nullif(trim(v.vitals_encounter_type), ''), '(no encounter type)') || ' / ' ||
+             coalesce(nullif(trim(v.vitals_visit_type), ''), '(no visit type)') as type,
+           coalesce(e.setting, case
+             when nullif(trim(v.vitals_encounter_id), '') is null then 'No encounter link'
+             when v.vitals_encounter_is_inpatient then 'Encounter not in the download, marked inpatient'
+             when not v.vitals_encounter_is_inpatient then 'Encounter not in the download, marked outpatient'
+             else 'Encounter not in the download, unmarked' end) as setting,
+           coalesce(%s, false) as has_w, v.vitals_systolic_blood_pressure is not null as has_bp
+    from std_vitals v
+    left join bc_enc e on e.encounter_id = v.vitals_encounter_id and e.patient_id = v.patient_id", w))
+  on.exit(try(DBI::dbExecute(con, "drop table if exists bc_vit"), silent = TRUE), add = TRUE)
+  g <- .fc_q(con, "select coalesce(setting, 'All vitals rows') as setting, count(*)::double as n,
+      count(distinct patient_id)::double as pts, count(*) filter (where has_w)::double as wt,
+      count(*) filter (where has_bp)::double as bp
+    from bc_vit group by rollup (setting) order by grouping(setting) desc, n desc")
+  pts <- .fc_q(con, "select count(distinct patient_id)::double as n from std_patients")$n
+  out$vitals_source <- rbind(
+    tibble::tibble(rows_from = "(patients in the download)", vitals_rows = "", patients = .fc_small(pts),
+      with_weight = "", with_blood_pressure = ""),
+    tibble::tibble(rows_from = g$setting, vitals_rows = .fc_small(g$n), patients = .fc_small(g$pts),
+      with_weight = .fc_share(g$wt, g$n), with_blood_pressure = .fc_share(g$bp, g$n)))
+  e <- .fc_q(con, "select e.setting, count(*)::double as n, count(v.encounter_id)::double as k
+    from bc_enc e left join (select distinct patient_id, encounter_id from bc_vit) v
+      on v.encounter_id = e.encounter_id and v.patient_id = e.patient_id
+    group by 1 order by n desc")
+  out$encounters_with_vitals <- tibble::tibble(encounters = e$setting, in_download = .fc_small(e$n),
+    with_a_vitals_row = .fc_share(e$k, e$n))
+  ty <- .fc_labels(.fc_q(con, "select type as label, count(distinct patient_id)::double as n from bc_vit group by 1"))
+  out$vitals_encounter_types <- tibble::tibble(encounter_and_visit_type = ty$label, patients = ty$admissions)
+  # Years with fewer than 11 patients are folded. Dates are shifted back by up
+  # to a year per patient, so these are not the real calendar years.
+  y <- .fc_q(con, "with n as (select yr, count(*)::double as n, count(distinct patient_id)::double as pts from bc_vit group by 1)
+    select case when yr is null then '(no date)' when pts < 11 then '(years with few patients)' else yr::varchar end as label,
+      sum(n) as n, case when count(*) = 1 then max(pts) end as pts from n group by 1 order by 1")
+  out$vitals_years <- tibble::tibble(shifted_year = y$label, vitals_rows = .fc_small(y$n),
+    patients = ifelse(is.na(y$pts), "", .fc_small(y$pts)))
   out
 }
 

@@ -92,6 +92,7 @@ lab_catalog(con)                     # -> name, loinc, unit, n_patients
 
 - [x] Aggregate tables: blank medication fields, class labels, stop dates and course length by order type (all drugs, antibiotics), lab completeness, baseline creatinine, hemoglobin and ferritin, vitals per stay.
 - [x] Table reach: where each table's data starts, and the share of admissions with a full year before them. Baseline shares use only those admissions.
+- [x] Vitals source: rows and patients by kind of encounter (inpatient, ED, other outpatient), rows with no encounter link, the share of encounters with a reading, and rows by year.
 - [ ] Steve runs it on the RHF download.
 - [ ] Record the result in `docs/validation-results.md`, and settle: the 80% threshold, whether collection times are usable, whether LOINC alone can find common labs, whether `drug` grouping needs more rules.
 
@@ -192,6 +193,8 @@ lab_catalog(con)                     # -> name, loinc, unit, n_patients
 - [ ] If Part 0 shows collection times are filled, a day-0 value taken after the first treatment order is not baseline. Otherwise the caveat goes in the methods text.
 
 ### Task 9: Vitals
+
+**Depends on check 27g.** If few admissions have a reading of their own, the baseline is the latest visit in the year before, and the screen shows how many patients have one before the investigator can pick a vital sign.
 
 **Files:** `inst/sql/var/vital_baseline.sql`, `inst/sql/var/vital_outcome.sql`, `R/const.R`, `tests/testthat/test-vital-variables.R`
 

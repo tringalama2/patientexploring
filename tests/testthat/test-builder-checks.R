@@ -4,12 +4,14 @@ source(file.path(pe_repo_root(), "tools", "validate", "builder_checks.R"), local
 test_that("builder checks return aggregates only", {
   res <- builder_checks(pe_test_con())
   expect_setequal(names(res), c("med_fields", "med_distinct", "med_therapeutic_classes", "med_stop_dates",
-    "med_course_length", "lab_fields", "lab_names_without_loinc", "lab_baseline", "vitals", "table_reach"))
+    "med_course_length", "lab_fields", "lab_names_without_loinc", "lab_baseline", "vitals", "table_reach",
+    "vitals_source", "encounters_with_vitals", "vitals_encounter_types", "vitals_years"))
   for (nm in names(res)) {
     expect_s3_class(res[[nm]], "tbl_df")
     txt <- unlist(lapply(res[[nm]], as.character))
     expect_false(any(grepl("SYN[0-9]|E[0-9]{9}|[0-9]{4}-[0-9]{2}-[0-9]{2}", txt)), label = nm)
-    num <- unlist(lapply(res[[nm]][intersect(names(res[[nm]]), c("value", "admissions", "distinct_values", "share"))], as.character))
+    num <- unlist(lapply(res[[nm]][intersect(names(res[[nm]]), c("value", "admissions", "distinct_values", "share",
+      "vitals_rows", "patients", "in_download", "with_a_vitals_row", "with_weight", "with_blood_pressure"))], as.character))
     expect_false(any(grepl("^([1-9]|10)$", num)), label = nm)
   }
 })
@@ -46,4 +48,47 @@ test_that("a table that starts late is reported, and baselines use covered admis
   expect_equal(c(lab$admissions, lab$after_table_starts, lab$with_a_full_year_before), c("3", "2/3", "1/3"))
   expect_equal(res$lab_baseline$value[1], "1")
   expect_equal(res$vitals$value[1], "1")
+})
+
+test_that("vitals are traced to the kind of encounter they came from", {
+  con <- mem_con()
+  fixture_std(con, rbind(
+    adm("E1", "P1", "2023-06-01", encounterdischargedate = as.Date("2023-06-04"), encounter_is_inpatient = TRUE),
+    adm("E2", "P1", "2023-08-01", encounterdischargedate = as.Date("2023-08-01"), encounter_is_inpatient = FALSE),
+    adm("E3", "P2", "2023-09-01", encounterdischargedate = as.Date("2023-09-01"), encounter_is_inpatient = FALSE)))
+  dt <- pe_dictionary("v1")
+  ty <- c(date = "DATE", integer = "INTEGER", double = "DOUBLE", flag = "BOOLEAN", text = "VARCHAR")
+  put <- function(t, df) {
+    d <- dt[dt$table == t, ]
+    duckdb::duckdb_register(con, "_v", df)
+    on.exit(duckdb::duckdb_unregister(con, "_v"))
+    sel <- sprintf("%s::%s as %s", ifelse(d$column %in% names(df), d$column, "null"), ty[d$type], d$column)
+    DBI::dbExecute(con, sprintf("create table std_%s as select %s from _v", t, paste(sel, collapse = ", ")))
+  }
+  put("medication_orders", data.frame(patient_id = "P1"))
+  put("lab", data.frame(patient_id = "P1"))
+  put("vitals", data.frame(
+    patient_id = c("P1", "P1", "P1", "P2", "P2"),
+    vitals_encounter_id = c("E2", "E2", NA, "E9", "E1"),   # E9 is not in the download; E1 is another patient's
+    vitals_encounter_is_inpatient = c(FALSE, FALSE, NA, FALSE, TRUE),
+    vitals_date = as.Date(c("2023-08-01", "2023-08-01", "2023-06-02", "2021-01-01", "2023-06-01")),
+    vitals_weight_in_pounds = c(150, NA, 150, 150, 150)))
+  .fc_small <- function(n) format(n, trim = TRUE)
+  .fc_share <- function(num, den) paste0(num, "/", den)
+  environment(builder_checks) <- environment()
+  res <- builder_checks(con)
+  s <- res$vitals_source
+  n <- stats::setNames(s$vitals_rows, s$rows_from)
+  expect_equal(n[["All vitals rows"]], "5")
+  expect_equal(n[["Other outpatient encounter"]], "2")
+  expect_equal(n[["No encounter link"]], "1")
+  expect_equal(n[["Encounter not in the download, marked outpatient"]], "1")
+  expect_equal(n[["Encounter not in the download, marked inpatient"]], "1")
+  expect_equal(s$with_weight[s$rows_from == "Other outpatient encounter"], "1/2")
+  e <- res$encounters_with_vitals
+  expect_equal(e$with_a_vitals_row[e$encounters == "Inpatient encounter"], "0/1")
+  expect_equal(e$with_a_vitals_row[e$encounters == "Other outpatient encounter"], "1/2")
+  # every year here has under 11 patients, so none is named
+  expect_equal(res$vitals_years$shifted_year, "(years with few patients)")
+  expect_equal(res$vitals_years$vitals_rows, "5")
 })
