@@ -239,6 +239,7 @@ test_that("an investigator can build both treatments on screen 4 and get the sam
   con <- pe_hf_con()
   same <- comparator_study()
   same$covariates <- st$covariates
+  same$describe <- st$describe # the app lists the 38 conditions in Table 1 by default
   same$strategies$new_user_days <- st$strategies$new_user_days
   expect_identical(build_analytic(con, st, lib_load())$data, build_analytic(con, same, lib_load())$data)
   expect_equal(utils::read.csv(file.path(out, "definitions.csv"))$Definition, c("Heart failure", "IV iron", "Oral iron"))
