@@ -40,6 +40,9 @@
 #     groups, iron labs, share of iron orders the app's iron sets find
 #     (run on a heart failure export)
 #  26 ICU stays in the CAP cohort
+#  28 (printed last) readiness of a narrowed heart failure export: files with
+#     Fresno rows, rows per year per table, history and follow-up around the
+#     index admission, the T6 study's flow and feasibility, and a verdict
 #  (printed first) export_files: files per table, rows repeated across split
 #     files, files cut off at the 1 million row export limit
 
@@ -875,6 +878,179 @@ fc_export_files <- function(con) {
   )
 }
 
+# 28. Is a narrowed heart failure export good enough? (Steve, 2026-12-22: the
+# full heart failure cohort is over 20 GB, so check 25 runs on a smaller
+# right heart failure cohort whose labs are limited to encounters from 2023
+# on.) Answers two questions separately: is there enough to confirm the
+# drug names, hospice spelling and discharge prescriptions, and is there
+# enough to run the T6 study (IV vs oral iron, readmission at 30 days)?
+# Also: which tables hold Fresno rows, how much history and follow-up each
+# index admission has, and whether a table stops or starts at the 2023 cut.
+# Aggregates only: counts 1-10 shown as "<11"; years of shifted dates only.
+fc_readiness <- function(con, data_dir) {
+  out <- list()
+  # Every CSV in the folder, including tables the app doesn't read (e.g.
+  # imaging): rows, and rows belonging to Fresno patients.
+  # The app's database refuses file reads, so the files are counted on a
+  # separate in-memory connection holding only the Fresno patient list.
+  sc <- load_scan(data_dir)
+  fcon <- DBI::dbConnect(duckdb::duckdb())
+  on.exit(DBI::dbDisconnect(fcon, shutdown = TRUE), add = TRUE)
+  DBI::dbWriteTable(fcon, "std_patients", DBI::dbGetQuery(con, "SELECT DISTINCT patient_id FROM std_patients"))
+  out$ready_files <- do.call(rbind, lapply(seq_len(nrow(sc)), function(i) {
+    f <- normalizePath(file.path(data_dir, sc$file[i]), winslash = "/")
+    src <- sprintf("read_csv('%s', header = true, all_varchar = true, strict_mode = false)", gsub("'", "''", f))
+    r <- tryCatch({
+      hdr <- tolower(DBI::dbGetQuery(fcon, sprintf("DESCRIBE SELECT * FROM %s", src))$column_name)
+      pid <- hdr[hdr == "patient_id"]
+      if (length(pid)) {
+        .fc_q(fcon, sprintf("SELECT count(*)::DOUBLE AS n,
+          count(*) FILTER (WHERE patient_id IN (SELECT patient_id FROM std_patients))::DOUBLE AS fresno FROM %s", src))
+      } else {
+        .fc_q(fcon, sprintf("SELECT count(*)::DOUBLE AS n, NULL::DOUBLE AS fresno FROM %s", src))
+      }
+    }, error = function(e) tibble::tibble(n = NA_real_, fresno = NA_real_))
+    tibble::tibble(file = sc$file[i], read_as = ifelse(is.na(sc$table[i]), sc$status[i], paste(sc$table[i], sc$status[i])),
+      rows = .fc_small(r$n), fresno_rows = ifelse(is.na(r$fresno), "(no patient_id)", .fc_small(r$fresno)))
+  }))
+
+  # Rows per year (shifted dates) for each dated table: a table cut at 2023
+  # while the others run from 2020 shows here.
+  yrs <- list(encounters = "encounterdate", diagnoses = "diagnosis_start_date", billing = "billing_service_date",
+    medication_orders = "medication_order_start_date", lab = "lab_collection_date", vitals = "vitals_date",
+    procedure_orders = "procedure_order_date")
+  yr <- do.call(rbind, lapply(names(yrs), function(t) {
+    .fc_q(con, sprintf("SELECT '%s' AS tbl, year(%s) AS yr, count(*)::DOUBLE AS n FROM std_%s
+      WHERE %s IS NOT NULL GROUP BY 2", t, yrs[[t]], t, yrs[[t]]))
+  }))
+  yr$yr <- ifelse(yr$yr < 2019, "before 2019", ifelse(yr$yr > 2025, "after 2025", as.character(yr$yr)))
+  yr <- stats::aggregate(n ~ tbl + yr, yr, sum)
+  ycols <- c("before 2019", as.character(2019:2025), "after 2025")
+  out$ready_rows_by_year <- if (nrow(yr)) {
+    w <- tibble::tibble(table = names(yrs))
+    for (y in ycols) {
+      v <- yr$n[match(paste(w$table, y), paste(yr$tbl, yr$yr))]
+      w[[y]] <- .fc_small(ifelse(is.na(v), 0, v))
+    }
+    w
+  } else tibble::tibble(table = character(0))
+
+  # History and follow-up around each patient's first heart failure admission
+  # (present on admission, in the window), by admission year.
+  reg <- function(on) for (id in c("hf_v1", "iron_deficiency_v1", "anemia_v1", "iron_iv_v1", "iron_oral_v1")) {
+    try(duckdb::duckdb_unregister(con, .cs_table(id)), silent = TRUE)
+    if (on) duckdb::duckdb_register(con, .cs_table(id), .normalize_codeset(lib_codeset(id)))
+  }
+  reg(TRUE)
+  on.exit(reg(FALSE), add = TRUE)
+  hx <- .fc_q(con, sprintf(
+    "WITH hf AS (
+       SELECT a.*, row_number() OVER (PARTITION BY a.patient_id ORDER BY a.t0, a.encounter_id) AS rn
+       FROM d_admissions a
+       WHERE NOT a.is_observation AND a.t0 BETWEEN DATE '%s' AND DATE '%s'
+         AND a.encounter_id IN (SELECT DISTINCT x.encounter_id FROM d_admission_dx x JOIN %s c ON %s WHERE x.poa_not_no)),
+     ix AS (SELECT * FROM hf WHERE rn = 1 AND NOT coalesce(inhospital_death, false) AND discharge_date IS NOT NULL)
+     SELECT CAST(year(ix.t0) AS VARCHAR) AS yr, count(*)::DOUBLE AS n,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM std_encounters e WHERE e.patient_id = ix.patient_id
+         AND e.encounterdate BETWEEN ix.t0 - 365 AND ix.t0 - 1))::DOUBLE AS enc_before,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM std_lab l WHERE l.patient_id = ix.patient_id
+         AND l.lab_collection_date BETWEEN ix.t0 - 90 AND ix.t0 - 1))::DOUBLE AS lab_before,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM std_lab l WHERE l.patient_id = ix.patient_id
+         AND l.lab_collection_date BETWEEN ix.t0 AND ix.discharge_date))::DOUBLE AS lab_stay,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM std_medication_orders m WHERE m.patient_id = ix.patient_id
+         AND m.medication_order_start_date BETWEEN ix.t0 - 90 AND ix.t0 - 1))::DOUBLE AS med_before,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM std_medication_orders m WHERE m.patient_id = ix.patient_id
+         AND m.medication_order_start_date BETWEEN ix.t0 AND ix.discharge_date))::DOUBLE AS med_stay,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM std_encounters e WHERE e.patient_id = ix.patient_id
+         AND e.encounterdate BETWEEN ix.discharge_date + 1 AND ix.discharge_date + 30))::DOUBLE AS enc_after,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM d_admissions b WHERE b.patient_id = ix.patient_id AND NOT b.is_observation
+         AND b.t0 > ix.discharge_date AND b.t0 <= ix.discharge_date + 30))::DOUBLE AS readmit30,
+       count(*) FILTER (WHERE ix.discharge_date + 30 <= DATE '%s')::DOUBLE AS followable
+     FROM ix GROUP BY ROLLUP (1) ORDER BY 1 NULLS LAST",
+    format(PE_ENROLL_START), format(PE_DATA_END), .cs_table("hf_v1"), .cs_match("x.icd10_norm"), format(PE_DATA_END)))
+  hx$yr[is.na(hx$yr)] <- "all years"
+  k <- c(enc_before = "any visit in the 365 days before", lab_before = "any lab in the 90 days before (baseline)",
+    lab_stay = "any lab during the stay", med_before = "any medication order in the 90 days before (washout)",
+    med_stay = "any medication order during the stay", enc_after = "any visit 1-30 days after discharge",
+    readmit30 = "readmitted within 30 days", followable = "discharged at least 30 days before the data end")
+  out$ready_history <- do.call(rbind, lapply(seq_len(nrow(hx)), function(i) {
+    r <- hx[i, ]
+    tibble::tibble(admission_year = r$yr,
+      measure = c("first heart failure admissions, alive at discharge", unname(k)),
+      value = c(.fc_small(r$n), .fc_share(unlist(r[names(k)]), rep(r$n, length(k)))))
+  }))
+
+  # The T6 study itself, and a fallback without the E61.1 requirement, run
+  # through the app's own engine: flow counts and feasibility checks.
+  t6 <- study_new("tte")
+  t6$eligibility$index_codeset <- "hf_v1"
+  t6$eligibility$also_required <- list("iron_deficiency_v1")
+  t6$eligibility$exclusions <- list("anemia_v1")
+  t6$time_zero$anchor <- "discharge_date"
+  t6$strategies$treat <- "iron_iv_v1"
+  t6$strategies$control <- "iron_oral_v1"
+  t6$strategies$new_user_days <- 90L
+  t6$outcome$variable <- "readmit_30d"
+  t6$covariates <- list("age", "sex", "elix_count")
+  fb <- t6
+  fb$eligibility$also_required <- list()
+  runs <- list(`T6 (E61.1, no anemia)` = t6, `Fallback (no anemia, E61.1 not required)` = fb)
+  reg(FALSE) # the engine registers its own code sets
+  res <- lapply(runs, function(st) tryCatch(pe_run_study(con, st, lib_load()),
+    error = function(e) structure(list(), error_class = class(e)[1])))
+  out$ready_t6_flow <- do.call(rbind, lapply(names(res), function(nm) {
+    r <- res[[nm]]
+    if (is.null(r$flow)) return(tibble::tibble(study = nm, step = paste("could not run:", attr(r, "error_class")), admissions = ""))
+    rbind(tibble::tibble(study = nm, step = r$flow$step, admissions = .fc_small(r$flow$n_units)),
+      tibble::tibble(study = nm, step = r$flow_groups$group, admissions = .fc_small(r$flow_groups$n)))
+  }))
+  out$ready_t6_feasibility <- do.call(rbind, lapply(names(res), function(nm) {
+    f <- res[[nm]]$feasibility
+    if (is.null(f) || !nrow(f)) return(tibble::tibble(study = nm, check = "(not run)", value = "", threshold = "", status = ""))
+    cnt <- f$check %in% c("events", "exposed")
+    tibble::tibble(study = nm, check = f$check,
+      value = ifelse(cnt, .fc_small(f$value), as.character(round(f$value, 3))),
+      threshold = as.character(f$threshold), status = f$status)
+  }))
+
+  # The verdicts. Confirming names needs a handful of each kind of order in
+  # the heart failure cohort; running the study needs every feasibility
+  # check to pass.
+  reg(TRUE)
+  nm <- .fc_q(con, sprintf(
+    "WITH ix AS (SELECT a.* FROM d_admissions a WHERE NOT a.is_observation
+       AND a.t0 BETWEEN DATE '%s' AND DATE '%s'
+       AND a.encounter_id IN (SELECT DISTINCT x.encounter_id FROM d_admission_dx x JOIN %s c ON %s WHERE x.poa_not_no)),
+     m AS (SELECT ix.encounter_id, o.medication_orders_encounter_id = ix.encounter_id AS same_enc,
+             upper(coalesce(o.medication_order_mode, '')) AS mode,
+             upper(trim(coalesce(nullif(trim(o.medication_generic_name), ''), o.medication_name))) AS nm, o.medication_route
+           FROM ix JOIN std_medication_orders o ON o.patient_id = ix.patient_id
+            AND o.medication_order_start_date BETWEEN ix.t0 AND ix.discharge_date + 1
+           WHERE regexp_matches(upper(concat_ws(' ', o.medication_generic_name, o.medication_name)), 'IRON|FERR|FERUMOXYTOL'))
+     SELECT (SELECT count(*) FROM ix)::DOUBLE AS adm,
+       (SELECT count(DISTINCT encounter_id) FROM m WHERE regexp_matches(upper(coalesce(medication_route, '')), 'INTRAVEN|^IV|INJECT|INFUS'))::DOUBLE AS iv,
+       (SELECT count(DISTINCT encounter_id) FROM m WHERE regexp_matches(upper(coalesce(medication_route, '')), 'ORAL|^PO|MOUTH|TUBE'))::DOUBLE AS po,
+       (SELECT count(DISTINCT encounter_id) FROM m WHERE same_enc AND mode LIKE 'OUTPATIENT%%')::DOUBLE AS disch_rx,
+       (SELECT count(*) FROM ix WHERE regexp_matches(upper(coalesce(discharge_disposition, '')), 'HOSPICE'))::DOUBLE AS hospice",
+    format(PE_ENROLL_START), format(PE_DATA_END), .cs_table("hf_v1"), .cs_match("x.icd10_norm")))
+  enough <- function(n) ifelse(n >= 11, "enough", "too few")
+  t6f <- res[[1]]$feasibility
+  fbf <- res[[2]]$feasibility
+  run_ok <- function(f) if (is.null(f) || !nrow(f)) "no: did not run" else if (pe_feasible(f)) "yes" else
+    paste("no:", paste(f$check[f$status == "hard_fail"], collapse = ", "), "failed")
+  out$ready_verdict <- tibble::tibble(
+    question = c("Confirm IV iron names and routes (heart failure admissions with an IV iron order)",
+      "Confirm oral iron names and routes (admissions with an oral iron order)",
+      "Confirm discharge prescriptions sit on the admission encounter (outpatient-mode iron order on it)",
+      "Confirm the hospice spelling (heart failure admissions discharged to hospice)",
+      "Run the T6 study (all feasibility checks pass)",
+      "Run the fallback study without E61.1 (all feasibility checks pass)"),
+    count = c(.fc_small(c(nm$iv, nm$po, nm$disch_rx, nm$hospice)), "", ""),
+    answer = c(enough(c(nm$iv, nm$po, nm$disch_rx, nm$hospice)), run_ok(t6f), run_ok(fbf))
+  )
+  out
+}
+
 if (sys.nframe() == 0L) {
   real <- Sys.getenv("PE_REAL_DATA")
   if (!nzchar(real)) {
@@ -893,7 +1069,7 @@ if (sys.nframe() == 0L) {
   }
   cat("Loading (first time can take several minutes)...\n")
   con <- pe_build_db(real)
-  res <- c(list(export_files = fc_export_files(con)), fresno_checks(con, real))
+  res <- c(list(export_files = fc_export_files(con)), fresno_checks(con, real), fc_readiness(con, real))
   old <- options(width = 200, pillar.print_max = 200)
   for (nm in names(res)) {
     cat("\n## ", nm, "\n", sep = "")

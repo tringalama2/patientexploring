@@ -111,3 +111,24 @@ test_that("export_files lists files per table and suppresses small counts", {
   expect_true(all(ef$files_at_1m_limit_probably_cut_off == 0))
   expect_equal(.fc_small(c(0, 5, 11)), c("0", "<11", "11"))
 })
+
+test_that("check 28 says whether a heart failure export can confirm names and run T6", {
+  r <- fc_readiness(pe_t6_con(), pe_t6_dir())
+  expect_setequal(names(r), c("ready_files", "ready_rows_by_year", "ready_history",
+    "ready_t6_flow", "ready_t6_feasibility", "ready_verdict"))
+  v <- stats::setNames(r$ready_verdict$answer, r$ready_verdict$question)
+  expect_equal(unname(v[grepl("^Run the T6", names(v))]), "yes")
+  expect_equal(unname(v[grepl("IV iron names", names(v))]), "enough")
+  f <- r$ready_files
+  expect_false(any(f$rows == "NA"))
+  pr <- as.numeric(gsub(",", "", f[f$file == "patients.csv", c("rows", "fresno_rows")]))
+  expect_true(pr[2] > 0 && pr[2] <= pr[1])
+  expect_true("all years" %in% r$ready_history$admission_year)
+  for (n in c("ready_files", "ready_rows_by_year", "ready_history", "ready_t6_flow", "ready_verdict")) {
+    v <- suppressWarnings(as.numeric(gsub(",", "", unlist(r[[n]][, -1]))))
+    expect_false(any(v %in% 1:10), label = n)
+  }
+  # the tiny export has no heart failure: the studies say they can't run
+  t <- fc_readiness(pe_test_con(), pe_test_dir())
+  expect_match(t$ready_verdict$answer[5], "^no")
+})
