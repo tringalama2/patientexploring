@@ -55,3 +55,8 @@ builder.limit_no_principal: "About 3 in 10 admissions in the Fresno data have no
 builder.limit_complication: "Counts only codes marked as arising during the stay. Codes with a blank or unknown mark count as present on admission, so complications are undercounted."
 builder.limit_med_history: "Based on orders and prescriptions, not doses taken. If your download doesn't include the year before admission, or has no clinic prescriptions, a drug that isn't found is \"Unknown\", not \"no\"."
 builder.limit_med_orders: "Based on orders, not doses given. Patients already taking the drug at admission are left out. A patient whose first order came before the day you start counting has an unknown outcome."
+# --- Data limits shown on the screens where they apply (Steve, 2026-12-22).
+limits.principal: "Fresno data: about 3 in 10 admissions have no principal problem flagged, so \"principal diagnosis\" leaves them out (the app reports how many)."
+limits.discharge: "With time zero at discharge: after discharge the app sees only care in CHS Epic. Readmissions to other hospitals and deaths recorded elsewhere are missed. A discharge prescription is an order, not proof it was filled or taken."
+limits.washout: "The washout and baseline history only see what is in your download. If the export was limited to hospital encounters, outpatient prescriptions and clinic diagnoses are missing, and some patients who already took the treatment will look like new users."
+limits.results: "Limits of these data: dates are shifted up to a year per patient (intervals are exact); outcomes after discharge are CHS only; treatments are orders, not administrations; insurance is unspecified on most Fresno admissions; labs exist only for the encounters your export included."

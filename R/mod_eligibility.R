@@ -41,6 +41,7 @@ mod_eligibility_ui <- function(id) {
       choiceNames = c("Coded and present on admission (any position)", "The principal diagnosis"),
       choiceValues = c("poa_any", "principal"), width = "100%"),
     shiny::p(class = "small text-muted", help_text("elig.dx_position")),
+    shiny::p(class = "small text-muted fst-italic", help_text("limits.principal")),
     shiny::checkboxInput(ns("include_observation"), "Include observation stays", FALSE),
     shiny::div(class = "d-flex gap-3",
       shiny::numericInput(ns("age_min"), "Youngest age", 18, min = 0, max = PE_AGE_CAP, step = 1, width = "150px"),

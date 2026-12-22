@@ -24,7 +24,9 @@ mod_timezero_server <- function(id, state) {
         shiny::radioButtons(session$ns("anchor"), "Time zero",
           choices = c("Admission date" = "admission_date", "Discharge date" = "discharge_date"),
           selected = s$time_zero$anchor %||% "admission_date"),
-        shiny::p(class = "small text-muted", help_text("timezero.choice")))
+        shiny::p(class = "small text-muted", help_text("timezero.choice")),
+        shiny::p(class = "small text-muted fst-italic", help_text("limits.washout")),
+        shiny::p(class = "small text-muted fst-italic", help_text("limits.discharge")))
     })
     shiny::observeEvent(input$anchor, {
       a <- input$anchor
