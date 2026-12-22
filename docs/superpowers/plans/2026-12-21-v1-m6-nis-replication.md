@@ -45,7 +45,7 @@ The download must contain both I and C. A download of only exposed patients leav
    - `charlson_group`: 0, 1, 2, 3 or more.
    - `race_ethnicity`: Hispanic (any race), then non-Hispanic White, Black, Asian, Other or Multiracial, Unknown, as in the NIS `RACE` variable.
 8. **New DRAFT code sets for comorbidities NIS papers use that AHRQ Refined Elixhauser lacks:** arrhythmia (Quan 2005 Elixhauser arrhythmia codes), prior MI (I25.2), hyperlipidemia (E78.0 to E78.5), tobacco use (F17, Z72.0, Z87.891) and medication nonadherence (Z91.1x). Each becomes a baseline library variable. All stay DRAFT until Steve signs off.
-9. **Reporting extras are opt-in and last.** Table 1 p-values (off by default; SMDs stay the default), an LOS mean-difference line beside the ratio of geometric means, and a p for trend on Table 1 rows when the exposure is admission year. Task 8 can be dropped without touching the rest.
+9. **Reporting extras are opt-in and last.** An LOS mean-difference line beside the ratio of geometric means, and a p for trend on Table 1 rows when the exposure is admission year. Task 8 can be dropped without touching the rest.
 
 ## Global Constraints
 
@@ -136,7 +136,6 @@ Aggregates only:
 
 **Files:** `R/an_table1.R`, `R/an_models.R`, `R/out_tables.R`, `R/mod_results.R`, tests
 
-- [ ] Table 1 p-values (chi-square or Fisher for categorical, Wilcoxon for continuous), off by default, with a note that SMDs are the measure of balance.
 - [ ] LOS: a mean difference in days (linear model on raw LOS) as a second line under the ratio of geometric means.
 - [ ] When the exposure is admission year, a p for trend on each binary Table 1 row (Cochran-Armitage), so a prevalence trend like Ismail's Figure 1 can be reported.
 
@@ -154,6 +153,7 @@ Aggregates only:
 
 - Cost, hospital traits (region, teaching status, bed size), household income, ICD-10-PCS procedures, survey weights and population incidence: not in PEDB.
 - Season, month and weekday variables: dates are shifted per patient (CONTEXT.md, shifted date).
+- Table 1 p-values: Table 1 reports SMDs only (Steve, 2026-12-21).
 - A "predictors" table with every covariate's odds ratio, and univariable p < 0.1 screening: kept out on purpose (Table 2 fallacy; pre-specified covariates).
 - A separate comparison code set (I vs. a chosen C instead of the rest of P): possible later.
 - Medication-order or procedure-order custom variables (e.g., vasopressor orders as a severity marker): after M5b's medication code sets settle.
