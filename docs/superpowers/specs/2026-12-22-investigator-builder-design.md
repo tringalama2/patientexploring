@@ -19,8 +19,8 @@ The app can only compare treatments we have shipped as code sets, and only use v
 |---|---|
 | Comparisons | Drug vs. no drug, drug A vs. drug B, duration X vs. duration Y |
 | Dose | Skipped for now |
-| Outcomes and covariates | Diagnoses, medications, labs, vitals (including weight), readmission for a cause |
-| Lab and vitals rules | Cut-off, plus change from baseline |
+| Outcomes and covariates | Diagnoses, medications, labs, readmission for a cause. Vitals were in the first plan; left out of this phase after check 27 (2026-12-22) |
+| Lab rules | Cut-off, plus change from baseline |
 | Duration | Hospital days plus the discharge prescription. If the real data can't support that, fall back to hospital days only |
 | Real-data testing | A right heart failure download of about 300 patients, with labs limited to 2023-2025 encounters. The full heart failure download was over 20 GB (2026-12-22) |
 | Download size | Investigators are advised to use 100 to 1,000 patients, encounters within 2020-2025 or less, and an export limited around an index event (2026-12-22) |
@@ -38,7 +38,7 @@ Everything else in this document is Claude's proposal. The ones worth checking a
 | Labs always had a LOINC code and a collection time; about 10% of results are not plain numbers and 12% have no unit | LOINC finds labs, with the name as a backup. Text results need rules | Check 27 |
 | Discharge prescriptions usually have a stop date (86%, antibiotics 99%), but 28% of the antibiotic ones run over 30 days | A long prescription may be long-term treatment, so its length can't be taken at face value (section 7) | Check 27 |
 | Inpatient orders have stop dates, but 61% of antibiotic orders stop after the patient went home | An inpatient order's stop can't be trusted as it stands (section 7) | Check 27 |
-| Vitals come almost entirely from home care and clinic visits. 1.4% of admissions have a weight of their own, 20% have one in the year before, and 9% in the 90 days after discharge | Vitals can't describe the hospital stay, and most patients would be "not measured" (section 5.3) | Check 27 |
+| Vitals come almost entirely from home care and clinic visits. 1.4% of admissions have a weight of their own, 20% have one in the year before, and 9% in the 90 days after discharge | Vitals can't describe the hospital stay, and most patients would be "not measured", so vitals are left out (section 12) | Check 27 |
 | Vitals are only BP, BMI, height and weight, dated to the encounter | Change between visits works. Change within one stay can't be timed | PEDB field dictionary |
 | Downloads are often limited to some encounters, to keep files small | Earlier labs and orders are missing, which can look like "never had it" (section 6, rule 9) | Steve, 2026-12-22 |
 | Dates are shifted per patient | Only intervals are used (existing rule) | CONTEXT.md |
@@ -61,7 +61,7 @@ The same panel opens from eligibility, treatment, outcome and covariate screens,
 
 ```
  Build a covariate                                     used as: covariate
- 1 WHAT   ( ) Diagnosis  ( ) Medication  (o) Lab  ( ) Vital sign
+ 1 WHAT   ( ) Diagnosis  ( ) Medication  (o) Lab
           Search: ferritin
           [x] Ferritin           LOINC 2276-4   ng/mL    1,204 patients
           [ ] Ferritin, outside  no LOINC       ng/mL       38 patients
@@ -94,10 +94,7 @@ The medication picker browses the investigator's own data in a tree: therapeutic
 | Diagnosis | On the admission and present on admission, or in the lookback; or principal diagnosis | Complication: on the study admission with POA = No | Any code in the set |
 | Medication | Active at admission: an outpatient order that started before time zero and had not stopped; or any order in the lookback | First order after a chosen day, to discharge or within N days | Any order in the set |
 | Lab | Latest value from 365 days before admission through day 0; if several on day 0, the first | First, last, highest or lowest value from day 1 to discharge, or within N days | Cut-off, or change from baseline (amount, percent or ratio) |
-| Vital sign | Latest visit value from 365 days before admission through the study admission | Closest visit to day N within a window, after discharge | Cut-off, or change from baseline |
 | Readmission for a cause | Not offered | Within N days of discharge | Principal diagnosis in the set |
-
-**Vital signs (Steve to decide).** On real data about 80% of admissions had no weight in the year before, and 91% had none in the 90 days after discharge. Those who do are mostly home care patients, who differ from the rest, so filling in the gaps would not be safe. Claude recommends leaving vitals out of this phase. If they stay, the row above applies, and the screen shows how many patients have a value before a vital sign can be picked.
 
 **Combining:** a definition can also be "any of" or "all of" other saved definitions. This is needed for lab-defined iron deficiency as used in AFFIRM-AHF: ferritin below 100, or ferritin 100 to 299 with transferrin saturation below 20%.
 
@@ -232,6 +229,6 @@ These are software tests, not studies. T11 is confounded by how sick the patient
 
 - Dose, until the PEDB team adds frequency and dose unit to the Fresno export.
 - Timing comparisons, three or more treatment groups, and add-on therapy (A plus B vs. A).
-- Change in vitals within a stay.
+- Vitals: weight, BMI and blood pressure (Steve, 2026-12-22). About 80% of admissions had no weight in the year before, and those who did were mostly home care patients. Revisit if inpatient vitals reach the Fresno export.
 - Unit conversion.
 - Sharing definitions between investigators outside a study file.

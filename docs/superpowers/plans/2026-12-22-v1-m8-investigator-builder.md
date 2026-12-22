@@ -4,7 +4,7 @@
 
 **Status:** Draft for Steve's review. Do not start until he approves the spec and PR 27 (M7) has merged.
 
-**Goal:** An investigator can define treatments, outcomes, covariates and eligibility rules from the diagnoses, medications, labs and vitals in their own download, and compare drug vs. none, drug A vs. B, or a shorter vs. longer course.
+**Goal:** An investigator can define treatments, outcomes, covariates and eligibility rules from the diagnoses, medications and labs in their own download, and compare drug vs. none, drug A vs. B, or a shorter vs. longer course.
 
 **Architecture:** A custom variable is a library entry stored in the study file. `lib_for_study(study)` merges the shipped library with the study's custom variables, so compile, Table 1, models and outputs treat them alike. A custom medication set is stored like a shipped strategy set and compiled by the same matching SQL. Duration is a separate analysis path (clone, censor, weight) fed by the same cohort SQL.
 
@@ -20,7 +20,7 @@ Each part is its own branch and PR, and is useful without the next.
 |---|---|---|
 | 0 | Check 27 on real data | Right heart failure (RHF) download, about 300 patients |
 | 1 | Custom variables, diagnosis and medication builders, built treatments, T9 (iron sets) | PR 27 merged, Part 0 output |
-| 2 | Labs, vitals, readmission, combining, eligibility, T9 (lab eligibility), T10 | Part 1 |
+| 2 | Labs, readmission, combining, eligibility, T9 (lab eligibility), T10 | Part 1 |
 | 3 | Duration, T11 | Part 1, and check 27h must pass (spec section 7). Otherwise this part is dropped |
 
 M6 (PR 22) Tasks 2 and 3 are absorbed by Tasks 1, 2 and 5 here. The rest of M6 can run after Part 1.
@@ -45,7 +45,7 @@ custom_codesets: list(id, title, kind = "icd10" | "medication" | "lab", rows)
 #     field: therapeutic_class | pharm_class | pharm_subclass | drug | route
 #   lab rows: field (loinc | name | unit), value
 custom_variables: list(id, title, what, set, when, rule, parts)
-#   what: dx | med | lab | vital | readmit | combine
+#   what: dx | med | lab | readmit | combine
 #   when: a named window (below), with `days` or `from_day` where needed
 #   rule: list(type = "any" | "cutoff" | "change", stat, op, value, value2, unit)
 #   parts: ids of other custom variables, for what = "combine"
@@ -184,7 +184,7 @@ lab_catalog(con)                     # -> name, loinc, unit, n_patients
 
 ---
 
-## Part 2: Labs, vitals, readmission and combining
+## Part 2: Labs, readmission and combining
 
 ### Task 8: Lab values
 
@@ -195,15 +195,9 @@ lab_catalog(con)                     # -> name, loinc, unit, n_patients
 - [ ] Baseline and outcome templates with first, last, highest and lowest value; cut-off (below, above, between) and change (amount, percent, ratio; rise or fall).
 - [ ] A day-0 value collected after the first treatment order is not baseline (check 27: collection times are filled).
 
-### Task 9: Vitals
+### Task 9: Vitals (removed)
 
-**Waiting for Steve's decision.** Check 27 found a weight for 1.4% of stays, 20% in the year before and 9% in the 90 days after discharge, mostly from home care. Claude recommends dropping this task. If it stays, the screen shows how many patients have a value before a vital sign can be picked.
-
-**Files:** `inst/sql/var/vital_baseline.sql`, `inst/sql/var/vital_outcome.sql`, `R/const.R`, `tests/testthat/test-vital-variables.R`
-
-- [ ] Weight in kg (from pounds, else ounces), BMI, systolic and diastolic BP. Implausible values count as not measured, with limits in `R/const.R` and their source.
-- [ ] Outcome: the visit closest to day N after discharge, within a chosen margin (default 30 days either side, never before discharge).
-- [ ] The screen says that readings carry the visit date, and how many patients have a follow-up value.
+Left out of this phase by Steve, 2026-12-22 (spec section 12). The number is kept so later task numbers don't change.
 
 ### Task 10: Readmission for a cause, and combining
 
