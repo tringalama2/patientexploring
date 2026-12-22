@@ -163,3 +163,19 @@ PE_FLOW_WIDTH_IN <- 6.5
 # upper-cased disposition; a placeholder until check 25 shows the Fresno
 # spelling (check 13 showed death is "Deceased/Expired").
 PE_HOSPICE_DISPOSITION_REGEX <- "HOSPICE"
+
+# Custom medication sets (plan M8): stand-in for a blank route.
+PE_NO_ROUTE <- "(NO ROUTE RECORDED)"
+
+# How far back a download reaches (plan M8, task 4b). A table starts at the
+# 1st percentile of its dates, so a few stray early rows don't count as
+# history. Medication history also needs clinic orders: a download limited to
+# hospital encounters holds none, and "not on the drug" would only mean "not
+# downloaded". Real right heart failure export, 2026-12-22: 305 of 347
+# patients had a clinic order in a full export; a hospital-only export held
+# 18 clinic encounters in total. The cut-off sits between the two.
+PE_REACH_QUANTILE <- 0.01
+PE_MIN_CLINIC_SHARE <- 0.20
+# Warn when medication history is not covered for more than this share of the
+# cohort (M8 design, section 6, rule 9).
+PE_MAX_UNKNOWN_HISTORY <- 0.20

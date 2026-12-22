@@ -82,7 +82,7 @@ test_that("the outcome can't be the treatment itself (review I3)", {
   duckdb::duckdb_register(con, "codeset_glucocorticoid_systemic_v1",
     patientexploring:::.normalize_codeset(lib_codeset("glucocorticoid_systemic_v1")))
   strat <- list(treat = "glucocorticoid_systemic_v1", grace_days = grace, new_user_days = washout)
-  sql <- patientexploring:::.strategy_sql(strat)
+  sql <- patientexploring:::.strategy_sql(list(strategies = strat))
   DBI::dbExecute(con, sql[["new_user"]])
   DBI::dbExecute(con, sql[["var_strategy"]])
   out <- DBI::dbGetQuery(con, "select u.unit_id, v.treated, v.treated_day from s_units u

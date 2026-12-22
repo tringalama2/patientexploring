@@ -2,6 +2,20 @@
 # screens (milestone 4) call this. Results hold aggregates only: the
 # analytic rows never leave this function.
 
+# TRUE when the exposure is a principal-diagnosis definition that shares codes
+# with the qualifying diagnosis.
+.exposure_follows_rule <- function(study, lib) {
+  v <- lib[[study$exposure$variable %||% ""]]
+  if (!identical(v$template, "dx_flag_principal")) return(FALSE)
+  sets <- study_custom_codesets(study)
+  get <- function(id) .normalize_codeset(sets[[id]] %||% lib_codeset(id))
+  .codes_overlap(get(v$params$codeset), get(study$eligibility$index_codeset))
+}
+.codes_overlap <- function(a, b) {
+  hit <- function(x, y) any(vapply(y$code[y$match == "prefix"], function(p) any(startsWith(x$code, p)), TRUE))
+  any(a$code %in% b$code) || hit(a, b) || hit(b, a)
+}
+
 .other_rule <- function(study) {
   s <- study
   s$eligibility$dx_position <- if (identical(study$eligibility$dx_position, "principal")) "poa_any" else "principal"
@@ -17,7 +31,8 @@
   # last flow step: admissions with a usable outcome and complete covariates
   # (plan decisions 5 and 8; final review, finding 6)
   covs <- setdiff(as.character(unlist(study$covariates)), c(study$exposure$variable, study$outcome$variable))
-  ok <- !is.na(y) & stats::complete.cases(b$data[covs])
+  covs <- covs[!vapply(covs, function(v) isTRUE(lib[[v]]$unknown_ok), TRUE)] # unknown is a category there
+  ok <- !is.na(y) & (if (length(covs)) stats::complete.cases(b$data[covs]) else TRUE)
   if (!is.logical(y)) ok <- ok & !is.na(y) & y > 0
   step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L,
     step = if (is.logical(y)) "Outcome recorded (analysed)" else "Outcome recorded, length of stay over 0 (analysed)",
@@ -58,10 +73,14 @@
 #'   draft), `sql` (the compiled study, no data), `warnings`
 #' @keywords internal
 pe_run_study <- function(con, study, lib = lib_load()) {
+  lib <- lib_for_study(study, lib)
   if (identical(study$pathway, "tte")) return(.run_tte(con, study, lib))
   main <- .analyse(con, study, lib)
   other <- .other_rule(study)
-  sens <- .analyse(con, other, lib)
+  # An exposure defined by the principal diagnosis changes meaning under the
+  # other rule when it is part of the qualifying condition: patients whose
+  # stay was for something else would join the comparison group (plan M8).
+  sens <- if (!.exposure_follows_rule(study, lib)) .analyse(con, other, lib)
   rule_text <- function(s) if (identical(s$eligibility$dx_position, "principal")) "Principal diagnosis" else "Coded and present on admission"
   cs <- .codesets_for(study)
   used <- .study_codesets(study, lib)
@@ -73,7 +92,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
     model = main$model %||% list(table = NULL, reason = "Not run: a feasibility check failed."),
     feasibility = main$feasibility,
     methods = out_methods(study, lib, list(model = main$model)),
-    sensitivity = rbind(.sens_rows(main, "Main", rule_text(study)), .sens_rows(sens, "Sensitivity", rule_text(other))),
+    sensitivity = rbind(.sens_rows(main, "Main", rule_text(study)), if (!is.null(sens)) .sens_rows(sens, "Sensitivity", rule_text(other))),
     codesets = cs[cs$id %in% used, c("id", "title", "version", "draft")],
     sql = main$build$sql,
     warnings = unique(c(main$model$warnings, character(0)))
@@ -85,10 +104,11 @@ pe_run_study <- function(con, study, lib = lib_load()) {
 # One pathway B analysis: arms, weights, checks and effect. `drop_grace_deaths`
 # is the grace-period sensitivity analysis Steve chose (2026-12-20): drop
 # everyone who died in [T0, T0 + grace].
-.analyse_tte <- function(b, study, lib, drop_grace_deaths = FALSE) {
+.analyse_tte <- function(b, study, lib, drop_grace_deaths = FALSE, known_washout = FALSE) {
   d <- b$data
+  if (known_washout) d <- d[d$washout_covered %in% TRUE, , drop = FALSE]
   if (drop_grace_deaths) d <- d[!(d$died_in_grace %in% TRUE), , drop = FALSE]
-  feas <- feas_check(d, study, lib)
+  feas <- rbind(feas_check(d, study, lib), b$checks)
   fit <- NULL
   if (pe_feasible(feas)) {
     fit <- tryCatch(an_iptw(d, study, lib), error = function(e) NULL)
@@ -96,7 +116,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
       rbind(feas, .feas_row("weights", 0, 1, "hard_fail",
         "The chance of treatment could not be estimated from these covariates; try fewer or different ones."))
     } else {
-      feas_check(d, study, lib, iptw = fit)
+      rbind(feas_check(d, study, lib, iptw = fit), b$checks)
     }
   }
   used <- if (!is.null(fit)) fit$data else an_prepare(d, study, lib)$df
@@ -144,6 +164,8 @@ pe_run_study <- function(con, study, lib = lib_load()) {
   # Time zero at discharge has no grace period (everyone was alive at
   # discharge), so that sensitivity analysis is left out (plan M7).
   sens_grace <- if (!.tz_discharge(study)) .analyse_tte(b, study, lib, drop_grace_deaths = TRUE)
+  # Patients whose washout the download can't confirm (plan M8 task 4b)
+  sens_known <- if (any(!(b$data$washout_covered %in% TRUE))) .analyse_tte(b, study, lib, known_washout = TRUE)
   rule_text <- function(s) if (identical(s$eligibility$dx_position, "principal")) "Principal diagnosis" else "Coded and present on admission"
   step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L,
     step = "Outcome and covariates recorded (analysed)",
@@ -170,7 +192,9 @@ pe_run_study <- function(con, study, lib = lib_load()) {
     sensitivity = rbind(
       .sens_tte_row(main, "Main", paste(rule_text(study), "cohort")),
       .sens_tte_row(sens_rule, "Sensitivity", paste(rule_text(other), "cohort")),
-      if (!is.null(sens_grace)) .sens_tte_row(sens_grace, "Sensitivity", sprintf("Excluding deaths in the %d-day grace period", as.integer(study$strategies$grace_days)))
+      if (!is.null(sens_grace)) .sens_tte_row(sens_grace, "Sensitivity", sprintf("Excluding deaths in the %d-day grace period", as.integer(study$strategies$grace_days))),
+      if (!is.null(sens_known)) .sens_tte_row(sens_known, "Sensitivity",
+        sprintf("Only patients with medication history covering the %d-day washout", as.integer(study$strategies$new_user_days)))
     ),
     protocol = out_protocol_table(study, lib),
     codesets = cs[cs$id %in% used, c("id", "title", "version", "draft")],

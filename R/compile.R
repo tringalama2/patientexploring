@@ -26,14 +26,43 @@
   ), set, gen)
 }
 
+# The same, for a set the investigator built (plan M8): classes at any level
+# or drugs (names without strength and form, .drug_expr()), minus the ones
+# left out, and only the ticked routes. A left-out drug wins over an included
+# class.
+.med_match_custom <- function(set) {
+  blank <- function(col) sprintf("coalesce(nullif(upper(trim(m.%s)), ''), '%s')", col, PE_NO_CLASS)
+  drug <- .drug_expr("m")
+  hit <- paste0(
+    "((c.field = 'therapeutic_class' and c.value = ", blank("medication_therapeutic_class"), ")\n",
+    "      or (c.field = 'pharm_class' and c.value = ", blank("medication_pharmaceutical_class"), ")\n",
+    "      or (c.field = 'pharm_subclass' and c.value = ", blank("medication_pharmaceutical_subclass"), ")\n",
+    "      or (c.field = 'drug' and (c.value = ", drug, "\n        or (c.match = 'prefix' and starts_with(", drug, ", c.value)))))")
+  paste0(
+    "m.medication_order_start_date is not null\n",
+    "    and (m.medication_order_discontinued_date is null or m.medication_order_discontinued_date >= m.medication_order_start_date)\n",
+    "    and exists (select 1 from ", set, " c where c.include and ", hit, ")\n",
+    "    and not exists (select 1 from ", set, " c where not c.include and ", hit, ")\n",
+    "    and (not exists (select 1 from ", set, " c where c.field = 'route')\n",
+    "      or exists (select 1 from ", set, " c where c.field = 'route' and c.include and c.value = ",
+    "coalesce(nullif(upper(trim(m.medication_route)), ''), '", PE_NO_ROUTE, "')))")
+}
+
+# The matching rule for one of a study's medication sets, shipped or custom.
+.med_match_for <- function(study, id) {
+  cs <- .codesets_for(study)
+  i <- match(id, cs$id)
+  if (!identical(cs$kind[i], "medication")) stop("not a medication set: ", id)
+  if (identical(cs$role[i], "custom_medication")) .med_match_custom(.cs_table(id)) else .med_match(.cs_table(id))
+}
+
 # The new-user and arm SQL for a pathway B strategy. Strategies are medication
 # sets only: Fresno billing dates are all the admission day, so a billed
 # procedure can't be timed (checks 19-20; TAVR removed, Steve 2026-12-21).
-.strategy_sql <- function(strat, disch = FALSE) {
-  cs <- lib_codesets()
-  if (!identical(cs$kind[match(strat$treat, cs$id)], "medication")) stop("not a medication strategy set: ", strat$treat)
+.strategy_sql <- function(study, disch = FALSE) {
+  strat <- study$strategies
   set <- .cs_table(strat$treat)
-  m <- .med_match(set)
+  m <- .med_match_for(study, strat$treat)
   ctl <- strat$control %||% "none"
   active <- !identical(ctl, "none")
   if (!active && !disch) {
@@ -45,14 +74,14 @@
     ))
   }
   # Plan M7: an active comparator and/or time zero at discharge.
-  if (active && !identical(cs$kind[match(ctl, cs$id)], "medication")) stop("not a medication strategy set: ", ctl)
+  m_ctl <- if (active) .med_match_for(study, ctl)
   grace <- as.integer(strat$grace_days)
-  m_all <- if (active) sprintf("((%s)\n    or (%s))", m, .med_match(.cs_table(ctl))) else m
+  m_all <- if (active) sprintf("((%s)\n    or (%s))", m, m_ctl) else m
   out <- list(
     new_user = .fill(.pe_sql("new_user_med", "study"), list(
       treat_set = set, med_match = m_all, new_user_days = as.integer(strat$new_user_days))),
     var_strategy = .fill(.pe_sql("strategy_med2", "study"), list(
-      treat_hits = .med_hits(set, "s_units", disch, grace),
+      treat_hits = .med_hits(m, "s_units", disch, grace),
       grace_death = if (disch) "false" else sprintf(paste0(
         "(coalesce(a.inhospital_death, false) and a.discharge_date <= u.t0 + %1$d)\n",
         "         or coalesce(p.death_date >= u.t0 and p.death_date <= u.t0 + %1$d, false)"), grace)))
@@ -63,19 +92,18 @@
       "-- received: an active comparator keeps only units that received one of the\n",
       "-- two strategies in the treatment window (plan M7, call 1).\n",
       "create or replace temp table s_units as\nselect u.* from s_units_nu u\nwhere u.unit_id in (\n",
-      "select unit_id from (\n", .med_hits(set, "s_units_nu", disch, grace), "\n) h1\nunion\n",
-      "select unit_id from (\n", .med_hits(.cs_table(ctl), "s_units_nu", disch, grace), "\n) h2\n)")
+      "select unit_id from (\n", .med_hits(m, "s_units_nu", disch, grace), "\n) h1\nunion\n",
+      "select unit_id from (\n", .med_hits(m_ctl, "s_units_nu", disch, grace), "\n) h2\n)")
   }
   out
 }
 
-# Units with an order from `set` in the treatment window, and the first day
+# Units with an order matching `m` in the treatment window, and the first day
 # (from admission) of such an order. Time zero at admission: an inpatient
 # order on the admission starting in [T0, T0 + grace]. Time zero at discharge
 # (plan M7, call 2): any order on the admission encounter, inpatient or a
 # discharge prescription, that starts in the stay or was ordered in it.
-.med_hits <- function(set, units, disch, grace) {
-  m <- .med_match(set)
+.med_hits <- function(m, units, disch, grace) {
   if (disch) {
     sprintf(paste0(
       "  select u.unit_id, min(date_diff('day', u.t0, m.medication_order_start_date)) as day\n",
@@ -199,6 +227,7 @@ PE_COMORB_CODESETS <- c(
 #'   `var_<id>` for each variable, `analytic`
 #' @keywords internal
 compile_study <- function(study, lib = lib_load(), extra_codesets = character()) {
+  lib <- lib_for_study(study, lib)
   v <- study_validate(study, lib, extra_codesets)
   if (!v$ok) {
     stop(structure(
@@ -262,7 +291,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   if (tte) {
     # Pathway B: new users only (dev spec 4.5), counted as flow step 8.
     out[["units_all"]] <- "create or replace temp table s_units_all as select * from s_units"
-    strat_sql <- .strategy_sql(strat, disch)
+    strat_sql <- .strategy_sql(study, disch)
     out[["new_user"]] <- strat_sql[["new_user"]]
     if (active) out[["received"]] <- strat_sql[["received"]]
   }
@@ -270,11 +299,24 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   # ICU) drop those units as the last flow step (Steve, 2026-12-21).
   at_risk <- ovar$at_risk
   dept_slots <- list(icu_regex = PE_ICU_UNIT_REGEX, admit_type = PE_DEPT_ADMIT_TYPE)
+  # Slots of the medication templates (plan M8); empty for other variables.
+  med_slots <- function(var) {
+    med <- startsWith(var$template, "med_")
+    p <- var$params
+    list(
+      med_match = if (med) .med_match_for(study, p$codeset) else "",
+      active_at_t0 = .fill(.pe_sql("med_active_rule", "study"), list(lookback = PE_LOOKBACK_DAYS)),
+      reach_ok = .reach_ok_sql(PE_LOOKBACK_DAYS), from_day = as.integer(p$from_day %||% 0L),
+      # "within N days" counts any order; "during the stay" counts inpatient
+      # orders, since a prescription written to go home with isn't in-hospital use
+      window_end = if (is.null(p$days)) "u.discharge_date" else sprintf("u.t0 + %d", as.integer(p$days)),
+      mode_rule = if (is.null(p$days)) "upper(trim(m.medication_order_mode)) = 'INPATIENT'" else "true")
+  }
   if (!is.null(at_risk)) {
     out[["at_risk_pre"]] <- "create or replace temp table s_units_pre_risk as select * from s_units"
     out[["at_risk"]] <- paste0(
       "delete from s_units where unit_id in (\n",
-      .fill(.pe_sql(at_risk$template, "var"), c(list(units = "s_units"), dept_slots)), "\n)"
+      .fill(.pe_sql(at_risk$template, "var"), c(list(units = "s_units"), dept_slots, med_slots(ovar))), "\n)"
     )
   }
   rs <- .flow_reasons(study, bounds, tte)
@@ -334,10 +376,11 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   }
 
   ids <- .study_vars(study)
+  if (any(vapply(ids, function(v) identical(lib[[v]]$needs, "reach"), TRUE))) out[["reach"]] <- .reach_sql()
   for (id in ids) {
     var <- lib[[id]]
     p <- var$params
-    body <- .fill(.pe_sql(var$template, "var"), list(
+    body <- .fill(.pe_sql(var$template, "var"), c(med_slots(var), list(
       units = "s_units", lookback = PE_LOOKBACK_DAYS, age_cap = PE_AGE_CAP,
       days = as.integer(p$days %||% 0L),
       codeset = if (!is.null(p$codeset)) .cs_table(p$codeset) else "",
@@ -346,7 +389,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       charlson_weights = .cs_table(PE_COMORB_CODESETS[["charlson_weights"]]),
       match_x = .cs_match("x.icd10_norm"), match_d = .cs_match("d.icd10_norm"),
       icu_regex = dept_slots$icu_regex, admit_type = dept_slots$admit_type
-    ))
+    )))
     out[[paste0("var_", id)]] <- sprintf("create or replace temp table s_var_%s as\n%s", id, body)
   }
 

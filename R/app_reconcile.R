@@ -28,6 +28,7 @@ app_new_study <- function() {
 #'   nothing changed
 #' @keywords internal
 study_reconcile <- function(study, lib) {
+  lib <- lib_for_study(study, lib)
   notes <- character(0)
   lab <- function(id) trimws(sub("\\s*\\([^)]*\\)\\s*$", "", lib[[id]]$label %||% id))
   # Pathway switch (plan M5 task 5, review focus 3).
@@ -92,7 +93,7 @@ covariate_options <- function(lib, study) {
     label = unname(vapply(other, `[[`, "", "label")),
     group = unname(vapply(other, function(e) e$group %||% "General", "")),
     allowed = FALSE,
-    reason = unname(vapply(other, function(e) timing_check(e, "covariate") %||% "It is measured after time zero, so it can't be adjusted for.", ""))
+    reason = unname(vapply(other, function(e) e$why_not_covariate %||% timing_check(e, "covariate") %||% "It is measured after time zero, so it can't be adjusted for.", ""))
   )
   out <- rbind(ok[, c("id", "label", "group", "allowed", "reason")], no)
   taken <- c(study$exposure$variable, study$outcome$variable)

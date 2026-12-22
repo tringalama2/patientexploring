@@ -30,6 +30,7 @@
 #'   `kinds` and `labels` (named by variable id)
 #' @keywords internal
 an_prepare <- function(df, study, lib) {
+  lib <- lib_for_study(study, lib)
   if (identical(study$pathway, "tte")) return(.an_prepare_tte(df, study, lib))
   exposure <- study$exposure$variable
   outcome <- study$outcome$variable
@@ -38,9 +39,8 @@ an_prepare <- function(df, study, lib) {
   vars <- c(exposure, covariates, describe, outcome)
   kinds <- vapply(vars, function(v) lib[[v]]$kind, "")
   labels <- vapply(vars, function(v) lib[[v]]$label, "")
-  for (v in vars[kinds == "categorical"]) {
-    df[[v]] <- ifelse(is.na(df[[v]]), "Unknown", as.character(df[[v]]))
-  }
+  u <- .unknown_as_category(df, vars, c(covariates, describe), kinds, lib)
+  df <- u$df; kinds <- u$kinds
   eg <- .an_exposure_groups(df[[exposure]], exposure, kinds[[exposure]])
   if (!is.null(eg$g)) df$.group <- eg$g
   list(
@@ -48,6 +48,19 @@ an_prepare <- function(df, study, lib) {
     outcome = outcome, outcome_kind = kinds[[outcome]], covariates = covariates, describe = describe,
     kinds = kinds, labels = labels
   )
+}
+
+# A missing category becomes "Unknown". So does a missing yes/no covariate
+# whose library entry says unknown is an answer (`unknown_ok`: medication
+# history a limited download doesn't cover, plan M8), instead of dropping
+# the patient or counting them as "no".
+.unknown_as_category <- function(df, vars, baseline, kinds, lib) {
+  for (v in baseline[vapply(baseline, function(v) isTRUE(lib[[v]]$unknown_ok) && anyNA(df[[v]]), TRUE)]) {
+    df[[v]] <- ifelse(is.na(df[[v]]), NA_character_, ifelse(df[[v]], "Yes", "No"))
+    kinds[[v]] <- "categorical"
+  }
+  for (v in vars[kinds == "categorical"]) df[[v]] <- ifelse(is.na(df[[v]]), "Unknown", as.character(df[[v]]))
+  list(df = df, kinds = kinds)
 }
 
 # The treatment's short name: its code set title without the bracketed codes.
@@ -79,9 +92,8 @@ an_prepare <- function(df, study, lib) {
   vars <- c(covariates, describe, outcome)
   kinds <- vapply(vars, function(v) lib[[v]]$kind, "")
   labels <- vapply(vars, function(v) lib[[v]]$label, "")
-  for (v in vars[kinds == "categorical"]) {
-    df[[v]] <- ifelse(is.na(df[[v]]), "Unknown", as.character(df[[v]]))
-  }
+  u <- .unknown_as_category(df, vars, c(covariates, describe), kinds, lib)
+  df <- u$df; kinds <- u$kinds
   lv <- c(.control_label(study), .strategy_label(study))
   df$.group <- factor(ifelse(df$treated %in% TRUE, lv[2], lv[1]), levels = lv)
   list(

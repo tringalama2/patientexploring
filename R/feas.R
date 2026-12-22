@@ -20,6 +20,7 @@
 #'   soft_fail / hard_fail), `message`
 #' @keywords internal
 feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
+  lib <- lib_for_study(study, lib)
   p <- an_prepare(df, study, lib)
   d <- p$df
   y <- d[[p$outcome]]

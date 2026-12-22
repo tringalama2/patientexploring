@@ -1,7 +1,9 @@
 # The study file: every choice a resident makes, as data (dev spec 5.1).
 # It holds codes, choices and versions only: never a patient ID, date or count.
 
-PE_STUDY_SCHEMA <- 1L
+# 2: medication code sets and custom variables (plan M8). Version 1 files open
+# unchanged; saving stamps the current version.
+PE_STUDY_SCHEMA <- 2L
 
 #' A new study with defaults filled in
 #' @param pathway `"association"` (pathway A) or `"tte"` (pathway B, target trial emulation)
@@ -49,6 +51,7 @@ study_new <- function(pathway = "association") {
 #'   shown to the resident as they are)
 #' @keywords internal
 study_validate <- function(study, lib, extra_codesets = character()) {
+  lib <- lib_for_study(study, lib)
   cs <- .codesets_for(study)
   extra_codesets <- setdiff(extra_codesets, cs$id)
   if (length(extra_codesets)) {
@@ -57,7 +60,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
       source_citation = "", draft = FALSE, methods_note = "", role = ""
     ))
   }
-  err <- .custom_problems(study)
+  err <- c(.custom_problems(study), .custom_var_problems(study))
   warn <- character(0)
   e <- study$eligibility %||% list()
   used_sets <- character(0)
@@ -74,6 +77,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
   }
   check_set <- function(id, what) {
     if (!id %in% cs$id) return(sprintf("%s uses an unknown code set (%s).", what, id))
+    if (identical(cs$kind[match(id, cs$id)], "medication")) return(sprintf("%s must be a diagnosis code set, not a medication.", what))
     used_sets <<- c(used_sets, id)
     NULL
   }
@@ -106,9 +110,11 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     if (is.null(id)) return(sprintf("Choose %s.", what))
     v <- lib[[id]]
     if (is.null(v)) return(sprintf("%s is an unknown variable (%s).", tools::toTitleCase(sub("^an? ", "", what)), id))
-    if (!role %in% v$roles) {
+    # Anything that can be adjusted for can also be described in Table 1.
+    if (!role %in% v$roles && !(role == "describe" && "covariate" %in% v$roles)) {
       # The timing reason explains more than "not allowed", when there is one.
-      return(timing_check(v, role) %||% sprintf("%s can't be used as %s.", v$label, what))
+      why <- if (role == "covariate" && !is.null(v$why_not_covariate)) paste(sprintf("%s can't be a covariate.", v$label), v$why_not_covariate)
+      return(why %||% timing_check(v, role) %||% sprintf("%s can't be used as %s.", v$label, what))
     }
     if (!is.null(v$params$codeset)) used_sets <<- c(used_sets, v$params$codeset)
     timing_check(v, role)
@@ -120,7 +126,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     }
     if (is.null(st$treat)) {
       err <- c(err, "Choose the treatment (the intervention).")
-    } else if (!st$treat %in% cs$id[cs$role == "strategy"]) {
+    } else if (!st$treat %in% cs$id[cs$role %in% PE_STRATEGY_ROLES]) {
       err <- c(err, "That code set can't define a treatment; choose a medication from the list.")
     } else {
       used_sets <- c(used_sets, st$treat)
@@ -129,7 +135,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     # medication strategy instead of no treatment.
     ctl <- st$control %||% "none"
     if (!identical(ctl, "none")) {
-      if (!ctl %in% cs$id[cs$role == "strategy"] || !identical(cs$kind[match(ctl, cs$id)], "medication")) {
+      if (!ctl %in% cs$id[cs$role %in% PE_STRATEGY_ROLES] || !identical(cs$kind[match(ctl, cs$id)], "medication")) {
         err <- c(err, "The comparison treatment must be a medication from the list, or no treatment.")
       } else if (identical(ctl, st$treat)) {
         err <- c(err, "The intervention and the comparison treatment are the same; choose a different comparison.")
@@ -144,8 +150,18 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     if (.tz_discharge(study) && !is.null(ov) && !identical(ov$anchor %||% "t0", "discharge")) {
       err <- c(err, sprintf("%s is counted from admission; with time zero at discharge, choose an outcome counted from discharge, such as readmission.", ov$label))
     }
-    if (!is.null(ov) && identical(ov$params$codeset, st$treat %||% "")) {
+    if (!is.null(ov) && !is.null(ov$params$codeset) && ov$params$codeset %in% c(st$treat, ctl)) {
       err <- c(err, sprintf("%s is the treatment itself, so it can't be the outcome; choose another outcome.", ov$label))
+    }
+    for (cv in as.character(unlist(study$covariates))) {
+      if (!is.null(lib[[cv]]$params$codeset) && lib[[cv]]$params$codeset %in% c(st$treat, ctl)) {
+        err <- c(err, sprintf("%s is the treatment itself, so it can't be a covariate.", lib[[cv]]$label))
+      }
+    }
+    # An order inside the grace period can be part of the treatment decision,
+    # so a medication outcome starts counting after it (M8 design, rule 2).
+    if (!is.null(ov$params$from_day) && is.numeric(st$grace_days) && ov$params$from_day <= st$grace_days) {
+      err <- c(err, sprintf("%s must start counting after the grace period (day %d or later).", ov$label, as.integer(st$grace_days) + 1L))
     }
     if (!is.null(ov) && !identical(ov$kind, "binary")) {
       err <- c(err, sprintf("%s isn't a yes/no outcome; a treatment-decision study reports risks, so choose a yes/no outcome.", ov$label))
@@ -162,7 +178,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
   covs <- as.character(unlist(study$covariates))
   for (cv in covs) err <- c(err, check_var(cv, "covariate", "a covariate"))
   if (anyDuplicated(covs)) err <- c(err, "A covariate is listed more than once.")
-  for (dv in as.character(unlist(study$describe))) err <- c(err, check_var(dv, "covariate", "a Table 1 variable"))
+  for (dv in as.character(unlist(study$describe))) err <- c(err, check_var(dv, "describe", "a Table 1 variable"))
   if (!is.null(study$exposure$variable) && study$exposure$variable %in% covs) {
     lab <- lib[[study$exposure$variable]]$label %||% study$exposure$variable
     err <- c(err, sprintf("%s is both the exposure and a covariate; remove it from the covariates.", lab))
@@ -178,6 +194,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
 #' @param path file to write
 #' @keywords internal
 study_write <- function(study, path) {
+  study$schema_version <- max(PE_STUDY_SCHEMA, study$schema_version %||% 1L)
   writeLines(jsonlite::toJSON(unclass(study), auto_unbox = TRUE, null = "null", pretty = TRUE), path, useBytes = TRUE)
   invisible(path)
 }
@@ -232,13 +249,8 @@ study_fill_defaults <- function(s) {
     ok <- ok && .is_opt_id(st$treat) && .is_id(st$control) && .is_opt_num(st$grace_days) && .is_opt_num(st$new_user_days) &&
       .is_id(s$analysis$estimand) && .is_id(s$analysis$method)
   }
-  cc <- s$custom_codesets
-  if (!is.null(cc)) {
-    ok <- ok && is.list(cc) && all(vapply(cc, function(x) {
-      is.list(x) && .is_id(x$id) && is.character(x$title) && length(x$title) == 1L && is.list(x$codes) &&
-        all(vapply(x$codes, function(c) is.list(c) && .is_id(c$code) && .is_id(c$match), TRUE))
-    }, TRUE))
-  }
+  ok <- ok && (is.null(s$custom_codesets) || (is.list(s$custom_codesets) && all(vapply(s$custom_codesets, .set_shape_ok, TRUE)))) &&
+    (is.null(s$custom_variables) || (is.list(s$custom_variables) && all(vapply(s$custom_variables, .cv_shape_ok, TRUE))))
   if (!isTRUE(ok)) return(NULL)
   structure(s, class = "pe_study")
 }

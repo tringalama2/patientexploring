@@ -97,12 +97,12 @@ test_that("the treatment window at discharge: both counts as IV once, a clinic o
       medication_order_start_date, medication_order_ordered_date)")
   DBI::dbExecute(con, "alter table std_medication_orders add column medication_pharmaceutical_class varchar")
   DBI::dbExecute(con, "alter table std_medication_orders add column medication_order_discontinued_date date")
-  hits <- function(id) DBI::dbGetQuery(con, .med_hits(.cs_table(id), "s_units", TRUE, 1L))$unit_id
+  hits <- function(id) DBI::dbGetQuery(con, .med_hits(.med_match(.cs_table(id)), "s_units", TRUE, 1L))$unit_id
   expect_setequal(hits("iron_iv_v1"), c("A", "E"))
   expect_setequal(hits("iron_oral_v1"), c("A", "B"))
   # at admission (grace 1 day, inpatient only), only A's day-1 IV order counts
-  expect_setequal(DBI::dbGetQuery(con, .med_hits(.cs_table("iron_iv_v1"), "s_units", FALSE, 1L))$unit_id, "A")
-  expect_length(DBI::dbGetQuery(con, .med_hits(.cs_table("iron_oral_v1"), "s_units", FALSE, 1L))$unit_id, 0)
+  expect_setequal(DBI::dbGetQuery(con, .med_hits(.med_match(.cs_table("iron_iv_v1")), "s_units", FALSE, 1L))$unit_id, "A")
+  expect_length(DBI::dbGetQuery(con, .med_hits(.med_match(.cs_table("iron_oral_v1")), "s_units", FALSE, 1L))$unit_id, 0)
 })
 
 test_that("T6 words: methods, protocol and risk title name both strategies and time zero at discharge", {

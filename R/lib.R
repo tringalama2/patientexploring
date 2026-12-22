@@ -120,7 +120,7 @@ lib_load <- function() {
       probs <- c(probs, sprintf("%s: at_risk needs a template that exists, a label and an excluded reason", id))
     }
     if (!(e$anchor %||% "t0") %in% c("t0", "discharge")) probs <- c(probs, sprintf("%s: anchor must be t0 or discharge", id))
-    if (!is.null(e$needs) && !identical(e$needs, "comorb")) probs <- c(probs, sprintf("%s: unknown needs %s", id, e$needs))
+    if (!is.null(e$needs) && !isTRUE(e$needs %in% c("comorb", "reach"))) probs <- c(probs, sprintf("%s: unknown needs %s", id, e$needs))
     if (!is.null(e$params$codeset) && !e$params$codeset %in% cs$id) {
       probs <- c(probs, sprintf("%s: code set %s not found", id, e$params$codeset))
     }

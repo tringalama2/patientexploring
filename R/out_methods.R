@@ -39,6 +39,7 @@
 #' @return character(1), Markdown
 #' @keywords internal
 out_methods <- function(study, lib, results = list()) {
+  lib <- lib_for_study(study, lib)
   cs <- .codesets_for(study)
   tte <- identical(study$pathway, "tte")
   e <- study$eligibility
@@ -53,7 +54,7 @@ out_methods <- function(study, lib, results = list()) {
   cov_labels <- vapply(covs, function(v) .text_label(lib[[v]]$label), "")
   vars <- .study_vars(study)
   used_cs <- intersect(.study_codesets(study, lib), cs$id)
-  drafts <- cs$title[cs$id %in% used_cs & cs$draft & cs$kind != "table" & cs$role != "custom"]
+  drafts <- cs$title[cs$id %in% used_cs & cs$draft & cs$kind != "table" & !startsWith(cs$role, "custom")]
   notes <- cs$methods_note[cs$id %in% used_cs & nzchar(cs$methods_note)]
   uses <- function(prefix) any(startsWith(vars, prefix))
   comorb <- c(
@@ -113,6 +114,12 @@ out_methods <- function(study, lib, results = list()) {
       "Admissions with an unknown outcome were left out of the models. ",
     trend_sentence = if (identical(study$exposure$variable, "admission_year")) "A test for linear trend entered admission year as a continuous term. " else "",
     sensitivity_rule = rule_other,
+    sensitivity_sentence = if (.exposure_follows_rule(study, lib)) {
+      paste("We did not repeat the analysis with the other diagnosis rule, because the exposure is itself defined by the principal diagnosis",
+        "and shares codes with the qualifying diagnosis.")
+    } else {
+      sprintf("As a sensitivity analysis, we repeated the analysis in admissions with the qualifying diagnosis %s.", rule_other)
+    },
     draft_sentence = if (length(drafts)) sprintf("Code sets not yet signed off by the PatientExploring Build Team: %s. ", paste(drafts, collapse = "; ")) else "",
     r_version = paste(R.version$major, R.version$minor, sep = "."),
     app_version = .pe_version()
@@ -120,8 +127,9 @@ out_methods <- function(study, lib, results = list()) {
   if (tte) {
     st <- study$strategies
     tset <- cs[cs$id == st$treat, ]
+    set_ref <- function(x) if (startsWith(x$role, "custom")) sprintf("custom \u201c%s\u201d", x$title) else sprintf("%s, version %d", x$id, x$version)
     vals$treat_text <- .text_label(.strategy_label(study))
-    vals$treat_set <- sprintf("%s, version %d", tset$id, tset$version)
+    vals$treat_set <- set_ref(tset)
     vals$grace_days <- as.integer(st$grace_days)
     vals$grace_text <- .n_days(st$grace_days)
     vals$treat_source_sentence <- sprintf(paste("Treatment was identified from inpatient medication orders (orders, not administrations) for the",
@@ -139,8 +147,7 @@ out_methods <- function(study, lib, results = list()) {
         vals$treat_text, vals$grace_text, vals$treat_source_sentence, vals$grace_days, vals$prior_verb, vals$new_user_days)
     } else {
       csets <- paste0(vals$treat_set, if (w$active) {
-        c2 <- cs[cs$id == st$control, ]
-        sprintf(" and %s, version %d", c2$id, c2$version)
+        paste0(" and ", set_ref(cs[cs$id == st$control, ]))
       } else "")
       paste0(
         sprintf("We compared two strategies: %s %s, and %s%s.", w$treat, w$when, w$control,
@@ -177,7 +184,10 @@ out_methods <- function(study, lib, results = list()) {
           sprintf("%s: %s", .text_label(lib[[v]]$label), paste(fit_merged[[v]], collapse = ", ")), ""), collapse = "; ")) else "",
       if (length(fit_constant)) sprintf("%s had the same value for every patient and was left out of the model. ",
         .fmt_list(vapply(fit_constant, function(v) lib[[v]]$label, ""))) else "")
-    vals$missing_sentence <- "Admissions with an unknown outcome or a missing continuous covariate were left out. "
+    vals$missing_sentence <- paste0("Admissions with an unknown outcome or a missing continuous covariate were left out. ",
+      if (any(startsWith(results$sensitivity$description %||% "", "Only patients with medication history"))) sprintf(paste(
+        "For some patients the data did not cover the %d-day washout, so new use could not be confirmed;",
+        "they were kept in the main analysis, and a sensitivity analysis left them out. "), vals$new_user_days) else "")
     vals$weightit_version <- as.character(utils::packageVersion("WeightIt"))
     vals$me_version <- as.character(utils::packageVersion("marginaleffects"))
   }

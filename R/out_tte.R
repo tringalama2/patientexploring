@@ -15,6 +15,7 @@
 #' @return a data.frame: Component, Target trial, Emulation
 #' @keywords internal
 out_protocol_table <- function(study, lib) {
+  lib <- lib_for_study(study, lib)
   cs <- .codesets_for(study)
   e <- study$eligibility
   st <- study$strategies
@@ -133,6 +134,7 @@ out_effect <- function(effect, exact_counts = FALSE) {
 #' @return a list: `title` (character(1)), `notes` (character)
 #' @keywords internal
 out_effect_text <- function(results, lib, exact_counts = FALSE) {
+  lib <- lib_for_study(results$study, lib)
   study <- results$study
   e <- results$effect
   outcome <- .text_label(lib[[study$outcome$variable]]$label)

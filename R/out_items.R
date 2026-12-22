@@ -22,6 +22,7 @@
 #'   (tab name), `supplement` (logical)
 #' @keywords internal
 out_result_items <- function(results, lib, exact_counts = FALSE) {
+  lib <- lib_for_study(results$study, lib)
   study <- results$study
   tte <- identical(study$pathway, "tte")
   tc <- function(x) tools::toTitleCase(x)

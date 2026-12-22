@@ -6,8 +6,10 @@
     return(data.frame(label = trimws(df$label), group = trimws(df$group), stringsAsFactors = FALSE))
   }
   if (all(c("field", "value") %in% names(df))) { # a medication set (plan M5b)
-    return(data.frame(field = tolower(trimws(df$field)), value = toupper(trimws(df$value)),
-      match = tolower(trimws(df$match)), stringsAsFactors = FALSE))
+    out <- data.frame(field = tolower(trimws(df$field)), value = toupper(trimws(df$value)),
+      match = tolower(trimws(df$match)), stringsAsFactors = FALSE)
+    if (!is.null(df$include)) out$include <- df$include # a set built in the app (plan M8)
+    return(out)
   }
   if (!"code" %in% names(df)) return(df) # a table (weights, measures)
   out <- data.frame(
@@ -23,13 +25,14 @@
 # Register the study's code sets, run `steps`, clean up on exit (in the
 # caller's frame via withr-free on.exit chaining).
 .with_study <- function(con, study, lib, codesets, steps, collect) {
+  lib <- lib_for_study(study, lib)
   codesets <- c(codesets, study_custom_codesets(study))
   sql <- compile_study(study, lib, names(codesets))
   ids <- .study_codesets(study, lib)
   registered <- character(0)
   on.exit({
     for (t in c("s_analytic", paste0("s_var_", .study_vars(study)), "s_hfrs", "s_charlson", "s_elix",
-                "s_dx_base", "s_flow", "s_units", "s_units_all", "s_units_pre_risk", "s_units_nu", "s_var_strategy", "s_cand")) {
+                "s_dx_base", "s_flow", "s_reach", "s_units", "s_units_all", "s_units_pre_risk", "s_units_nu", "s_var_strategy", "s_cand")) {
       try(DBI::dbExecute(con, sprintf("drop table if exists %s", t)), silent = TRUE)
     }
     for (r in registered) try(duckdb::duckdb_unregister(con, r), silent = TRUE)
@@ -50,9 +53,11 @@
 #' @param lib from [lib_load()]
 #' @param codesets optional named list of extra code sets (tests)
 #' @return a list: `data` (tibble, one row per unit; column per variable),
-#'   `flow` (tibble: step_order, step, n_units, n_patients), `sql`
+#'   `flow` (tibble: step_order, step, n_units, n_patients), `sql`, `checks`
+#'   (feasibility rows that need the orders themselves, pathway B; or NULL)
 #' @keywords internal
 build_analytic <- function(con, study, lib = lib_load(), codesets = list()) {
+  lib <- lib_for_study(study, lib)
   .with_study(con, study, lib, codesets, steps = NULL, collect = function(sql) {
     for (s in sql) DBI::dbExecute(con, s)
     data <- tibble::as_tibble(DBI::dbGetQuery(con, "select * from s_analytic order by patient_id, t0, unit_id"))
@@ -63,7 +68,13 @@ build_analytic <- function(con, study, lib = lib_load(), codesets = list()) {
         sum(src$n[src$source == k])
       }, 0)
     }
-    list(data = data, flow = flow, sql = sql)
+    checks <- .set_drug_checks(con, study, lib)
+    if (identical(study$pathway, "tte") && nrow(data)) {
+      reach <- .washout_reach(con, study$strategies$new_user_days)
+      data$washout_covered <- reach$covered[match(data$unit_id, reach$unit_id)]
+      checks <- rbind(checks, .washout_check(data$washout_covered))
+    }
+    list(data = data, flow = flow, sql = sql, checks = checks)
   })
 }
 

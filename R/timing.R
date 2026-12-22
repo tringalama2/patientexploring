@@ -23,12 +23,13 @@ timing_t0_bounds <- function(horizon_days = 0L) {
 #' lookback (dev spec 4.5: 365 days, Preen 2006); outcomes must come after T0
 #' (dev spec 5.2).
 #' @param var a library entry (needs `label` and `window`)
-#' @param role `"covariate"`, `"exposure_a"` or `"outcome"`
+#' @param role `"covariate"`, `"exposure_a"`, `"describe"` (Table 1 only) or
+#'   `"outcome"`
 #' @param lookback covariate lookback in days
 #' @return `NULL` when allowed, otherwise a plain-language reason
 #' @keywords internal
 timing_check <- function(var, role, lookback = PE_LOOKBACK_DAYS) {
-  role <- match.arg(role, c("covariate", "exposure_a", "outcome"))
+  role <- match.arg(role, c("covariate", "exposure_a", "describe", "outcome"))
   w <- var$window
   label <- var$label %||% var$id
   at_t0 <- identical(w, "at_t0")
