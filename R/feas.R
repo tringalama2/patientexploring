@@ -28,7 +28,8 @@ feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
   # first orders too early to count have their own check (.early_start_check)
   known <- if (is.null(d[["started_early"]])) rep(TRUE, nrow(d)) else !d[["started_early"]]
   miss <- if (any(known)) mean(is.na(y[known])) else 0
-  out$outcome_missing <- .feas_row("outcome_missing", round(100 * miss, 1), 5,
+  # a lab outcome has its own check below
+  if (!isTRUE(lib[[p$outcome]]$may_be_unmeasured)) out$outcome_missing <- .feas_row("outcome_missing", round(100 * miss, 1), 5,
     if (miss > 0.05) "soft_fail" else "pass",
     if (miss > 0.05) "More than 5% of patients have no recorded outcome; they are left out of the model." else
       "Outcome recorded for at least 95% of patients.")
