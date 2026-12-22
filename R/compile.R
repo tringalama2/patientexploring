@@ -284,7 +284,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   e <- study$eligibility
   ovar <- lib[[study$outcome$variable]]
   anchored_t0 <- !identical(ovar$anchor %||% "t0", "discharge")
-  bounds <- timing_t0_bounds(if (anchored_t0) timing_horizon(ovar) else 0L)
+  bounds <- timing_t0_bounds(if (anchored_t0) .study_horizon(study, ovar) else 0L)
   excl <- as.character(unlist(e$exclusions))
   also <- as.character(unlist(e$also_required))
   excl_sql <- if (length(excl)) {
@@ -317,6 +317,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   tte <- identical(study$pathway, "tte")
   disch <- tte && .tz_discharge(study)
   active <- tte && .active_comparator(study)
+  duration <- .is_duration(study)
   strat <- study$strategies
 
   dept_slots <- list(icu_regex = PE_ICU_UNIT_REGEX, admit_type = PE_DEPT_ADMIT_TYPE)
@@ -398,6 +399,12 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
     out[["units_all"]] <- "create or replace temp table s_units_all as select * from s_units"
     strat_sql <- .strategy_sql(study, disch)
     out[["new_user"]] <- strat_sql[["new_user"]]
+    if (duration) { # who started, and for how long (plan M8 part 3)
+      out[["new_user"]] <- sub("create or replace temp table s_units as", "create or replace temp table s_units_nu as", out[["new_user"]], fixed = TRUE)
+      dsql <- .duration_sql(study, .med_match_for(study, strat$treat))
+      out[["course"]] <- dsql$course
+      out[["received"]] <- dsql$received
+    }
     if (active) out[["received"]] <- strat_sql[["received"]]
   }
   at_risk <- ovar$at_risk
@@ -438,7 +445,10 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       paste0(first_adm, "s_units_all\n", sprintf(
         "union all\nselect 8, 'New users: no %s in the %d days before admission', count(*), count(distinct patient_id), '%s'\nfrom %s",
         if (active) "treatment with either strategy" else "treatment", as.integer(strat$new_user_days), q(rs$new_user),
-        if (active) "s_units_nu" else "s_units"),
+        if (active || duration) "s_units_nu" else "s_units"),
+        if (duration) sprintf("\nunion all\nselect 8.5, '%s', count(*), count(distinct patient_id), '%s'\nfrom s_units",
+          q(sprintf("Started %s within %s of admission", .lc_first(.strategy_label(study)), .n_days(strat$grace_days))),
+          q(sprintf("Didn't start %s within %s of admission", .lc_first(.strategy_label(study)), .n_days(strat$grace_days)))) else "",
         if (active) sprintf(
           "\nunion all\nselect 8.5, 'Received one of the two strategies', count(*), count(distinct patient_id), '%s'\nfrom s_units",
           q(rs$received)) else "")
@@ -449,7 +459,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
     }
   )))
   if (!is.null(at_risk)) {
-    n_last <- if (active) 9L else if (tte) 8L else if (index_only) 7L else 6L
+    n_last <- if (active || duration) 9L else if (tte) 8L else if (index_only) 7L else 6L
     # the steps before this one count the units before the at-risk drop
     out[["flow"]] <- sub("from s_units\\s*$", "from s_units_pre_risk", out[["flow"]])
     out[["flow"]] <- paste0(out[["flow"]], sprintf(
@@ -483,6 +493,10 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   if (tte) {
     cols <- c("v_strategy.treated", "v_strategy.treated_day", "v_strategy.died_in_grace", cols)
     joins <- c("left join s_var_strategy v_strategy using (unit_id)", joins)
+  }
+  if (duration) {
+    cols <- c(.DURATION_COLS, cols)
+    joins <- c("left join s_course c using (unit_id)", joins)
   }
   out[["analytic"]] <- paste0(
     "create or replace temp table s_analytic as\nselect u.unit_id, u.patient_id, u.t0,\n       ",

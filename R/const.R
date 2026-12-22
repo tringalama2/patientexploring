@@ -210,3 +210,29 @@ PE_MAX_UNMEASURED_GAP <- 10
 PE_AKI_RISE <- 0.3
 PE_AKI_RATIO <- 1.5
 PE_AKI_DAYS <- 7L
+
+# Comparing durations (plan M8 part 3, design section 7).
+# A gap of up to this many days without an order doesn't end a course.
+PE_COURSE_GAP <- 1L
+# Share of patients whose last day of treatment in hospital must be known, or
+# the comparison isn't run (design section 11, item 11).
+PE_MIN_KNOWN_COURSE <- 0.80
+# Share of matching discharge prescriptions that need a usable stop date, or
+# only hospital days are counted (design section 7, fallback).
+PE_MIN_RX_STOP_SHARE <- 0.80
+# Under that fallback, the most who may go home still on the drug.
+PE_MAX_HOME_ON_DRUG <- 0.50
+# A discharge prescription longer than this may be long-term treatment, so
+# its length counts as unknown (design section 11, item 12).
+PE_MAX_DISCHARGE_RX_DAYS <- 30L
+# Discharge dispositions that mean the patient went home, where a course with
+# no prescription has ended. Everywhere else it may have gone on unseen, so an
+# unrecognized label counts as unknown, not as stopped. Placeholders until a
+# real export's labels are checked (check 13, check 25).
+PE_HOME_DISPOSITION_REGEX <- "HOME|SELF[- ]?CARE|AGAINST MEDICAL"
+PE_NOT_HOME_DISPOSITION_REGEX <- "HOSPICE|NURSING|FACILITY|HOSPITAL|REHAB"
+# Weights are cut off at these percentiles (Cole and Hernan, Am J Epidemiol
+# 2008;168:656-64), and intervals come from this many resamples with this seed.
+PE_CCW_TRUNCATE <- c(0.01, 0.99)
+PE_CCW_REPS <- 500L
+PE_CCW_SEED <- 20261222L

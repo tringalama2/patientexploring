@@ -45,6 +45,19 @@ study_reconcile <- function(study, lib) {
       notes <- c(notes, "A treatment-decision study uses each patient's first qualifying admission only, so the unit was changed.")
       study$unit <- "index_admission"
     }
+    # Comparing durations fixes time zero and leaves one treatment (plan M8
+    # part 3); leaving it gives time zero back to the admission.
+    if (.is_duration(study)) {
+      study$time_zero$anchor <- "treatment_start"
+      study$strategies$control <- "none"
+      oc <- study$outcome$variable
+      if (!is.null(oc) && !is.null(lib[[oc]]) && !.has_event_date(lib[[oc]])) {
+        notes <- c(notes, sprintf("%s was cleared as the outcome: durations are compared on death within 30 or 90 days.", lab(oc)))
+        study$outcome["variable"] <- list(NULL)
+      }
+    } else if (identical(study$time_zero$anchor, "treatment_start")) {
+      study$time_zero$anchor <- "admission_date"
+    }
     oc <- study$outcome$variable
     if (!is.null(oc) && !identical(lib[[oc]]$kind, "binary")) {
       notes <- c(notes, sprintf("%s was cleared as the outcome: a treatment-decision study needs a yes/no outcome.", lab(oc)))
@@ -54,6 +67,7 @@ study_reconcile <- function(study, lib) {
     if (!is.null(study$strategies$treat)) {
       notes <- c(notes, "The treatment comparison was cleared: an association study has an exposure instead.")
     }
+    if (identical(study$time_zero$anchor, "treatment_start")) study$time_zero$anchor <- "admission_date"
     study["strategies"] <- list(NULL)
     study["analysis"] <- list(NULL)
   }

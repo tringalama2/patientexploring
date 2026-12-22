@@ -158,7 +158,7 @@ test_that("a study with every new kind of definition survives a save and load", 
   p <- withr::local_tempfile(fileext = ".json")
   study_write(s, p)
   r <- study_fill_defaults(study_read(p))
-  expect_equal(r$schema_version, 4L)
+  expect_equal(r$schema_version, PE_STUDY_SCHEMA)
   expect_equal(unclass(compile_study(r)), unclass(compile_study(s)))
 })
 

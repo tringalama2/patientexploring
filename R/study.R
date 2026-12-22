@@ -6,7 +6,8 @@
 # 3: the admission type filter and the optional reports (plan M6).
 # 4: lab sets, lab, readmission and combined definitions, and definitions
 # that decide who is in the study (plan M8 part 2).
-PE_STUDY_SCHEMA <- 4L
+# 5: comparisons of treatment duration (plan M8 part 3).
+PE_STUDY_SCHEMA <- 5L
 
 #' A new study with defaults filled in
 #' @param pathway `"association"` (pathway A) or `"tte"` (pathway B, target trial emulation)
@@ -182,6 +183,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     ov <- lib[[study$outcome$variable %||% ""]]
     # Time zero at discharge (plan M7, Steve 2026-12-21): follow-up starts at
     # discharge, so the outcome must be counted from discharge too.
+    if (.is_duration(study)) err <- c(err, .duration_problems(study, lib))
     if (.tz_discharge(study) && !is.null(ov) && !identical(ov$anchor %||% "t0", "discharge")) {
       err <- c(err, sprintf("%s is counted from admission; with time zero at discharge, choose an outcome counted from discharge, such as readmission.", ov$label))
     }
@@ -204,7 +206,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
   } else {
     err <- c(err, check_var(study$exposure$variable, "exposure_a", "an exposure"))
   }
-  if (!(study$time_zero$anchor %||% "admission_date") %in% c("admission_date", "discharge_date")) {
+  if (!(study$time_zero$anchor %||% "admission_date") %in% c("admission_date", "discharge_date", if (.is_duration(study)) "treatment_start")) {
     err <- c(err, "Time zero must be the admission date or the discharge date.")
   } else if (!tte && .tz_discharge(study)) {
     err <- c(err, "Time zero at discharge is for treatment-decision questions only; an association question starts at admission.")
@@ -324,6 +326,7 @@ study_fill_defaults <- function(s) {
   if (identical(s$pathway, "tte")) {
     st <- s$strategies
     ok <- ok && .is_opt_id(st$treat) && .is_id(st$control) && .is_opt_num(st$grace_days) && .is_opt_num(st$new_user_days) &&
+      (is.null(st$duration) || (is.list(st$duration) && !is.null(names(st$duration)) && all(vapply(st$duration, .is_opt_num, TRUE)))) &&
       .is_id(s$analysis$estimand) && .is_id(s$analysis$method)
   }
   ok <- ok && (is.null(s$custom_codesets) || (is.list(s$custom_codesets) && all(vapply(s$custom_codesets, .set_shape_ok, TRUE)))) &&
