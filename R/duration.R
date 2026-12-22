@@ -113,7 +113,7 @@ course_preview_text <- function(p, study) {
   l <- .duration_labels(study)
   pct <- function(n) sprintf("%.0f%%", 100 * n / p$patients)
   c(sprintf("%s patients start this treatment within the grace period.", format(p$patients, big.mark = ",")),
-    sprintf("Treated for %s: %s. Treated for %s: %s. A patient can fit both while the full length isn't known.", l[["short"]], pct(p$fits[1]), l[["long"]], pct(p$fits[2])),
+    sprintf("Treated for %s: %s. Treated for %s: %s. The rest fall between the two, or their length isn't known.", l[["short"]], pct(p$fits[1]), l[["long"]], pct(p$fits[2])),
     sprintf("For %s the full length isn't known, mostly because treatment may have gone on after discharge. They count up to the last day that is known.", pct(p$unknown)),
     if (p$home_unusable) sprintf("Fewer than %d%% of the discharge prescriptions have a usable end date, so the analysis will count hospital days only.", as.integer(100 * PE_MIN_RX_STOP_SHARE)))
 }
@@ -208,7 +208,7 @@ course_preview_text <- function(p, study) {
         "They count only up to the last day that is known."), pct(1 - PE_MIN_KNOWN_COURSE)) else
         sprintf("The full length of treatment is known for at least %d%% of patients.", pct(PE_MIN_KNOWN_COURSE))),
     .feas_row("followed", if (n) min(counts$arms$n) else 0, PE_MIN_EXPOSED, if (small) "hard_fail" else "pass",
-      if (small) sprintf("Fewer than %d patients had a course that fits one of the two groups (%s); each needs %d or more. Try different ranges of days.",
+      if (small) sprintf("Fewer than %d patients had a course that fits at least one of the two groups (%s); each needs %d or more. Try different ranges of days.",
         PE_MIN_EXPOSED, .fmt_list(unname(labels)), PE_MIN_EXPOSED) else
         sprintf("At least %d patients had a course that fits each group.", PE_MIN_EXPOSED)),
     .feas_row("events", counts$events, PE_MIN_EVENTS, if (counts$events < PE_MIN_EVENTS) "hard_fail" else "pass",

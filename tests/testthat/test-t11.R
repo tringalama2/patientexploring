@@ -184,3 +184,16 @@ test_that("the preview shows course lengths and what isn't known, never the outc
   s <- t11_study(); s$eligibility$age_min <- 90L
   expect_match(course_preview_text(course_preview(con, s), s), "No patients")
 })
+
+test_that("the real-data script prints counts only, small ones hidden", {
+  source_t11()
+  d <- t11_data[1:200, ]; d$want[1:200] <- rep(c(2, 6), c(5, 195))
+  x <- t11_tables(t11_con(d))
+  expect_named(x, c("patients", "lengths", "ended", "discharge", "followed", "checks"))
+  expect_equal(sum(x$lengths$Patients == "<11") + sum(x$lengths$Patients == "hidden") >= 2, TRUE)
+  all <- unlist(lapply(x, function(t) unlist(t)))
+  n <- suppressWarnings(as.numeric(all))
+  expect_false(any(n >= 1 & n <= 10, na.rm = TRUE))
+  expect_no_match(paste(all, collapse = " "), "P[0-9]+|died|20[0-9]{2}-")
+  expect_equal(t11_tables(t11_con(d[1:8, ]))$patients$Patients, "<11, nothing more is shown")
+})

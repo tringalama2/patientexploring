@@ -19,7 +19,8 @@ mod_outcome_ui <- function(id) {
     shiny::p(help_text("outcome.what")),
     shiny::uiOutput(ns("choices")),
     shiny::uiOutput(ns("about")),
-    .builder_panel(ns, "build", "outcome", "Build your own outcome from diagnoses, medications, labs or readmissions")
+    shiny::conditionalPanel("output.duration != 'yes'", ns = ns,
+      .builder_panel(ns, "build", "outcome", "Build your own outcome from diagnoses, medications, labs or readmissions"))
   )
 }
 
@@ -27,6 +28,8 @@ mod_outcome_server <- function(id, state) {
   shiny::moduleServer(id, function(input, output, session) {
     lib <- lib_load()
     mod_builder_server("build", state, "outcome")
+    output$duration <- shiny::renderText(if (.is_duration(state$study)) "yes" else "no")
+    shiny::outputOptions(output, "duration", suspendWhenHidden = FALSE)
     # Redrawn only when the list changes, not on every edit of the study.
     menu <- shiny::reactiveVal(NULL)
     shiny::observe({

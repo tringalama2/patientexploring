@@ -246,6 +246,16 @@ Added while building Part 2 (labs, readmission, combining):
 20. On screen 2, an admission where a definition can't be worked out is left out whether the definition is required or excluded, at its own flow step.
 21. AKI counts from the day after admission, or after the grace period. A result counts when it is 0.3 mg/dL above one from the previous 48 hours, 1.5 times one from the previous 7 days, or, to day 7 of the stay, 1.5 times the baseline. A result 1.5 times the baseline with nothing measured in the 7 days before it is unknown. Creatinine is LOINC 2160-0 in mg/dL only.
 
+Added while building Part 3 (duration):
+
+22. The outcome of a duration study is death by day 30 or 90 only. Built outcomes with a date are left for later, because the engine doesn't yet keep the day an event happened (section 7 allowed them).
+23. "Home" is recognized from the discharge disposition's wording. Any label the app doesn't recognize, including a blank one, counts as another place, so the course is unknown rather than stopped. The wording is a placeholder until a real export's labels are checked.
+24. An order with no stop date runs until the next order for the treatment starts. With no later order, only its first day is known.
+25. Within the 30 or 90 days, day 1 is the day treatment starts, so follow-up runs through day 31 or 91. A patient who started late in the grace period needs that many more days inside the data.
+26. The confidence intervals are percentiles of 500 resamples, and weights are cut off at the 1st and 99th percentiles in each group. Small covariate categories (under 10 patients) are combined, as in the other target trial analyses.
+27. Table 1 has no group columns, because every patient starts in both groups.
+28. The interface keeps ranges that don't work (overlapping, or blank) and refuses to run them, so the screen and the saved study always agree.
+
 ## 12. Not in this phase
 
 - Dose, until the PEDB team adds frequency and dose unit to the Fresno export.

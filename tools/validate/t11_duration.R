@@ -38,3 +38,58 @@ t11_study <- function(index = "hf_v1") {
   s$describe <- list()
   s
 }
+
+# Counts of a set of patients split into parts: 1 to 10 as "<11", and one more
+# part hidden when the total would give a lone small one away.
+.t11_parts <- function(n) {
+  small <- n >= 1 & n <= PE_SMALL_CELL_MAX
+  out <- ifelse(small, "<11", format(n, big.mark = ",", trim = TRUE))
+  if (sum(small) == 1L) {
+    rest <- which(!small & n > 0)
+    if (length(rest)) out[rest[which.min(n[rest])]] <- "hidden"
+  }
+  out
+}
+.t11_share <- function(x) if (!length(x) || is.na(mean(x))) "none" else sprintf("about %d%%", as.integer(5 * round(20 * mean(x))))
+
+t11_tables <- function(con, study = t11_study()) {
+  lib <- lib_load()
+  b <- build_analytic(con, study, lib)
+  d <- b$data
+  if (nrow(d) <= PE_SMALL_CELL_MAX) return(list(patients = data.frame(Patients = "<11, nothing more is shown")))
+  fallback <- !.rx_usable(d)
+  used <- study
+  if (fallback) {
+    used$strategies$duration$hospital_only <- TRUE
+    b <- build_analytic(con, used, lib)
+    d <- b$data
+  }
+  x <- .duration_data(d, used, lib)
+  counts <- ccw_counts(x$course, .duration_plans(used), timing_horizon(lib[[used$outcome$variable]]), used$strategies$duration$gap)
+  feas <- rbind(b$checks, .duration_feas(x$data, counts, used, .duration_labels(used)))
+  band <- cut(d$known_days, c(0, 1, 3, 4, 7, 14, Inf), c("1 day", "2 to 3 days", "4 days", "5 to 7 days", "8 to 14 days", "15 days or more"))
+  cn <- counts$censored
+  parts <- lapply(1:2, function(i) .t11_parts(c(cn$departed[i], cn$unknown[i], counts$arms$n[i])))
+  list(
+    patients = data.frame(Patients = format(nrow(d), big.mark = ",")),
+    lengths = data.frame(Days = levels(band), Patients = .t11_parts(as.numeric(table(band)))),
+    # deaths on treatment aren't separated: only what is known about length
+    ended = data.frame(Course = c("Length known", "Length not known"), Patients = .t11_parts(c(sum(d$course_reason != "unknown"), sum(d$course_reason == "unknown")))),
+    discharge = data.frame(Question = c("Went home on a prescription for it", "Those prescriptions with a usable end date", "Only hospital days counted"),
+      Answer = c(.t11_share(d$home_on_drug), if (sum(d$n_rx) > PE_SMALL_CELL_MAX) sprintf("about %d%%", as.integer(5 * round(20 * sum(d$n_rx_ok) / sum(d$n_rx)))) else "too few to say",
+        if (fallback) "yes" else "no")),
+    followed = data.frame(Group = unname(.duration_labels(used)), Other_length = c(parts[[1]][1], parts[[2]][1]),
+      Not_known = c(parts[[1]][2], parts[[2]][2]), Followed = c(parts[[1]][3], parts[[2]][3])),
+    checks = as.data.frame(feas[c("check", "status", "message")])
+  )
+}
+
+if (sys.nframe() == 0L) {
+  real <- Sys.getenv("PE_REAL_DATA")
+  if (!nzchar(real)) stop("Set PE_REAL_DATA to the export folder first.", call. = FALSE)
+  r <- t11_tables(pe_build_db(path.expand(real)))
+  for (n in names(r)) {
+    cat("\n==", n, "==\n")
+    print(r[[n]], row.names = FALSE, right = FALSE)
+  }
+}

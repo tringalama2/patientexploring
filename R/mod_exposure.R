@@ -120,10 +120,10 @@ mod_exposure_server <- function(id, state) {
         shiny::conditionalPanel("input.compare == 'duration'", ns = session$ns, .duration_inputs(session$ns, st$duration %||% duration_defaults())),
         shiny::sliderInput(session$ns("grace"), "Grace period (days after admission)", min = 0, max = PE_GRACE_MAX,
           value = st$grace_days %||% PE_GRACE_DAYS, step = 1, width = "100%"),
-        shiny::p(class = "small text-muted", help_text("strategy.grace")),
+        .by_compare(session$ns, "strategy.grace", "duration.grace"),
         shiny::numericInput(session$ns("new_user"), "New users: no treatment in this many days before admission",
           value = st$new_user_days %||% PE_NEW_USER_DAYS, min = 1, max = PE_LOOKBACK_DAYS * 5, step = 1, width = "320px"),
-        shiny::p(class = "small text-muted", help_text("strategy.new_user")),
+        .by_compare(session$ns, "strategy.new_user", "duration.new_user"),
         shiny::uiOutput(session$ns("strategy_msg")))
     })
     shiny::observeEvent(input$exposure, {
@@ -197,6 +197,11 @@ mod_exposure_server <- function(id, state) {
   })
 }
 
+# Help text that depends on what is compared.
+.by_compare <- function(ns, treatment, duration) shiny::tagList(
+  shiny::conditionalPanel("input.compare != 'duration'", ns = ns, shiny::p(class = "small text-muted", help_text(treatment))),
+  shiny::conditionalPanel("input.compare == 'duration'", ns = ns, shiny::p(class = "small text-muted", help_text(duration))))
+
 # The day ranges of a duration comparison, and how a course is counted.
 PE_DURATION_FIELDS <- c("short_min", "short_max", "long_min", "long_max", "gap", "rx_days")
 .duration_inputs <- function(ns, d) {
@@ -219,7 +224,7 @@ course_preview_ui <- function(p, study) {
   shiny::div(class = "alert alert-primary small", id = "course_preview",
     lapply(course_preview_text(p, study), shiny::div),
     if (p$patients) shiny::tags$table(class = "mt-2", shiny::tags$caption(class = "small", "Patients by known days of treatment"),
-      shiny::tags$tbody(lapply(seq_len(nrow(p$days)), function(i) shiny::tags$tr(
+      shiny::tags$tbody(lapply(seq_len(max(which(p$days$patients > 0))), function(i) shiny::tags$tr(
         shiny::tags$td(class = "pe-2 text-end text-nowrap", p$days$days[i]),
         shiny::tags$td(style = "width: 240px", shiny::div(style = sprintf("height: 10px; background: #0d6efd; width: %.0f%%", 100 * p$days$patients[i] / top))),
         shiny::tags$td(class = "ps-2", p$days$patients[i]))))),

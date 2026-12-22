@@ -40,8 +40,8 @@ timeline_plot <- function(study, lib) {
     ggplot2::geom_text(ggplot2::aes(x = .data$start, y = .data$row + 0.45, label = .data$label), hjust = 0, size = 3.5) +
     ggplot2::geom_vline(xintercept = tz_x, linewidth = 1) +
     ggplot2::annotate("text", x = tz_x * dur, y = 0.35, label = if (tz_d) "Admission" else if (dur) "Time zero: treatment starts" else "Time zero: admission date",
-      fontface = if (tz_d) "plain" else "bold", size = if (tz_d) 3.2 else 3.5) +
-    ggplot2::annotate("text", x = stay_end, y = 0.35, label = if (tz_d) "Time zero: discharge date" else "Discharge",
+      fontface = if (tz_d) "plain" else "bold", size = if (tz_d) 3.2 else 3.5, hjust = if (dur) 0.85 else 0.5) +
+    ggplot2::annotate("text", x = stay_end, y = 0.35, hjust = if (dur) 0 else 0.5, label = if (tz_d) "Time zero: discharge date" else "Discharge",
       fontface = if (tz_d) "bold" else "plain", size = if (tz_d) 3.5 else 3.2) +
     ggplot2::scale_fill_identity() +
     ggplot2::scale_y_continuous(limits = c(0.2, 3.8)) +

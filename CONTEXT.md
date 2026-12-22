@@ -172,6 +172,14 @@ _Avoid_: new-user lookback
 **Grace period**:
 The days after time zero (default 0 to 2) in which a treatment strategy must start.
 
+**Course** (proposed, M8; awaits Steve's wording):
+The run of days a patient is on a treatment, counted from orders: day 1 is the day the first hospital order starts, and short gaps don't end it. Used to compare durations.
+_Avoid_: exposure time, days of therapy
+
+**Known days of treatment** (proposed, M8; awaits Steve's wording):
+The part of a course the export shows. After it, a course has stopped, ended in death, or is not known (for example, treatment that may go on at another facility).
+_Avoid_: treatment length, when some of it isn't known
+
 **Follow-up period**:
 From time zero to the outcome's horizon (e.g., 30 or 90 days), or to discharge for in-hospital outcomes.
 
