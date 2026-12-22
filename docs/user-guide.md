@@ -21,7 +21,7 @@ The app can only study patients who are in your download. Think of the download 
 
 | PICO | Where it comes from |
 |---|---|
-| Pool | Your PatientExploreR download: everyone who ever had the code you searched for, with their full history |
+| Pool | Your PatientExploreR download: everyone who had the code you searched for, with their history in the dates you exported |
 | **P** (population) | Screen 2 narrows the pool to the admissions that qualify (diagnosis, age, admission type, exclusions) |
 | **I** (exposure or intervention) | Screen 4: the characteristic or treatment you are interested in |
 | **C** (comparison group) | Everyone else in P. You never pick it; it is what is left |
@@ -29,11 +29,50 @@ The app can only study patients who are in your download. Think of the download 
 
 **The one rule that matters most:** your download must include the comparison patients, not just the exposed ones. If you want myxedema coma compared with other hypothyroidism, download *all* hypothyroidism. If you download only myxedema coma, there is no one left to compare with.
 
-How to download:
+### Choose a cohort the right size
+
+PatientExploreR caps each table's export at about 1 million rows, and a big cohort can run to tens of gigabytes (labs are by far the largest table). So keep the download small and the question narrow:
+
+- **Aim for 100 to 1,000 patients.** A narrow condition works better than a broad one: right heart failure rather than all heart failure, HCM rather than all cardiomyopathy.
+- **Check the low end against what the app needs.** It won't fit a model unless at least 10 patients have the outcome, every group you compare has at least 50 patients, and there are about 10 outcome events for each covariate. Do the arithmetic before you download: with 300 patients and an outcome in 7% of them, you get about 21 events. That is enough for a comparison with 1 or 2 covariates, not 6. With 100 patients, you need both groups near 50 and a common outcome.
+- **Limit encounter dates to 2020 to 2025 or less.** The app only uses admissions from June 1, 2020 to May 31, 2025 as time zero, so older encounters matter only as history (see below).
+
+### Export only the tables the app uses
+
+These are the tables in the PEDB field dictionary, and what each is worth for Fresno exports. Tables the dictionary marks **UCSF only** are empty in Fresno exports: imaging, surgical cases, surgical procedures, the two flowsheet tables, dental findings and dental procedures. Don't export them.
+
+| Table | Export it? | What the app uses it for today |
+|---|---|---|
+| Patients | Yes, always | Age, sex, ethnicity, death date |
+| Patient race | Yes | Race |
+| Encounters | Yes, always | Admissions, LOS, discharge disposition, readmissions |
+| Diagnoses | Yes, always | Qualifying diagnosis, exclusions, comorbidities, Elixhauser, Charlson, HFRS |
+| Coverage | Yes | Insurance |
+| Medication orders | For treatment-decision questions | Treatment strategies and the washout |
+| Labs | Not yet | Nothing yet. Lab-defined eligibility is planned; until then skip labs, or scope them tightly (below) |
+| Billing | Not needed | Nothing. Fresno billing stamps every procedure on the admission day, so procedures can't be timed |
+| Vitals, procedure orders | Not needed | Nothing yet |
+| Allergies, immunizations, providers, departments | Not needed | Nothing; the app skips them |
+| Imaging, surgical, flowsheet, dental | No | UCSF only: empty for Fresno |
+
+### Set the export scope
+
+Each table's export has a **Scope of Export** step. For any table that would be large (labs first, then medication orders or diagnoses if they hit the row cap), choose:
+
+- **Limit the export scope by proximity to an index event**
+- Define an index event as **any** occurrence of **Encounter** (with your date limit, e.g. encounters from 2023 on)
+- **Export data that occurred in the same clinical encounter as the index event**
+- Leave **Include patients with no ... records** switched on, so no patient drops out of the pool.
+
+("Directly belonging to the index event" is greyed out for encounters; "within a specific time range" is the alternative if you need a fixed window.)
+
+**Mind the history you cut.** Covariates look back 365 days before time zero, and the treatment washout looks back 90 to 365 days. Patients, encounters, diagnoses and coverage are small, so export them **in full** when they fit under the cap. If you must date-limit them, start the date limit at least a year before the first admissions you want to study, and treat admissions in that first year with care: their comorbidities will be undercounted, and the app can't yet move the start of its enrollment window to match.
+
+### Put it together
 
 - In PatientExploreR, build the cohort by ICD-10 code (and age if you like). Make the codes **broad enough to cover P, I and C**; you narrow it in the app.
 - Choose the Fresno data source. The app keeps Fresno rows only, and its dates run from June 1, 2020 to May 31, 2025 (the **data end**).
-- Export every table PatientExploreR offers for the cohort. The app reads patients, encounters, diagnoses, billing, coverage, medication orders, labs, vitals, procedure orders and race. It recognises each file by its columns, so file names don't matter, and split files (e.g. `diagnoses1of2.csv`) are fine.
+- Export the tables marked *Yes* above, scoped as above. The app recognises each file by its columns, so file names don't matter, split files (e.g. `diagnoses1of2.csv`) are fine, and a missing table is simply treated as empty.
 - Put all the CSVs in one folder on your laptop, outside any shared drive. That folder is what you choose on screen 0.
 
 ## 2. Pick your question type
