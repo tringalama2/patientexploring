@@ -78,3 +78,14 @@ test_that("the suggested covariates survive app start while screen 6 is hidden (
     expect_false(any(c("age", "sex") %in% unlist(state$study$covariates)))
   })
 })
+
+test_that("ticking a covariate keeps the groups drawn, so open panels stay open (Steve, 2026-12-21)", {
+  pe_test_server(mod_covariates_server, args = list(state = app_state_for(t1_study())), {
+    session$flushReact()
+    before <- output$groups$html
+    session$setInputs(cov_General = c("age", "sex"))
+    session$flushReact()
+    expect_identical(output$groups$html, before)
+    expect_true(all(c("age", "sex") %in% unlist(state$study$covariates)))
+  })
+})

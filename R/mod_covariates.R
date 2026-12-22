@@ -22,20 +22,44 @@ mod_covariates_ui <- function(id) {
 mod_covariates_server <- function(id, state) {
   shiny::moduleServer(id, function(input, output, session) {
     lib <- lib_load()
-    opts <- shiny::reactive(covariate_options(lib, state$study))
+    # Ticking a covariate changes the study, but must not redraw the groups:
+    # a redraw closed every panel after each tick (Steve, 2026-12-21). So the
+    # options follow only the rest of the study, and the "(n chosen)" titles
+    # are updated in place.
+    key <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      s <- state$study
+      s$covariates <- NULL
+      s$describe <- NULL
+      if (!identical(s, shiny::isolate(key()))) key(s)
+    })
+    opts <- shiny::reactive({
+      key()
+      covariate_options(lib, shiny::isolate(state$study))
+    })
     groups <- unique(covariate_options(lib, study_new())$group)
+    .title <- function(g, y, sel) sprintf("%s (%d chosen)", g, sum(y$id %in% sel))
     output$groups <- shiny::renderUI({
       o <- opts()
       sel <- as.character(unlist(shiny::isolate(state$study$covariates)))
       ok <- o[o$allowed, ]
       panels <- lapply(unique(ok$group), function(g) {
         y <- ok[ok$group == g, ]
-        bslib::accordion_panel(sprintf("%s (%d chosen)", g, sum(y$id %in% sel)),
+        bslib::accordion_panel(.title(g, y, sel), value = g,
           shiny::checkboxGroupInput(session$ns(.group_input(g)), NULL, choiceNames = y$label, choiceValues = y$id,
             selected = intersect(sel, y$id), width = "100%"))
       })
-      do.call(bslib::accordion, c(list(open = "General", multiple = TRUE), panels))
+      open <- shiny::isolate(input$cov_groups) %||% "General"
+      do.call(bslib::accordion, c(list(id = session$ns("cov_groups"), open = open, multiple = TRUE), panels))
     })
+    shiny::observeEvent(state$study$covariates, {
+      o <- shiny::isolate(opts())
+      sel <- as.character(unlist(state$study$covariates))
+      ok <- o[o$allowed, ]
+      for (g in unique(ok$group)) {
+        bslib::accordion_panel_update("cov_groups", target = g, title = .title(g, ok[ok$group == g, ], sel), session = session)
+      }
+    }, ignoreNULL = FALSE, ignoreInit = TRUE)
     # A group's checkboxes report NULL both before they exist (screen 6 is a
     # hidden panel at start) and when the resident unticks all of them. Only
     # the second means "remove this group", so NULL counts once the group has
