@@ -72,6 +72,7 @@ study_reconcile <- function(study, lib) {
   keep <- character(0)
   for (cv in as.character(unlist(study$covariates))) {
     why <- if (identical(cv, ex)) "it is now the exposure" else if (identical(cv, oc)) "it is now the outcome" else
+      if (cv %in% .overlapping(lib, ex)) "it measures the same thing as the exposure" else
       if (is.null(lib[[cv]]) || !"covariate" %in% lib[[cv]]$roles) "it can't be a covariate" else NA
     if (is.na(why)) keep <- c(keep, cv) else
       notes <- c(notes, sprintf("%s was removed from the covariates because %s.", lab(cv), why))
@@ -100,5 +101,8 @@ covariate_options <- function(lib, study) {
   out$reason[out$id %in% taken] <- ifelse(out$id[out$id %in% taken] == (study$exposure$variable %||% ""),
     "It is the exposure.", "It is the outcome.")
   out$allowed[out$id %in% taken] <- FALSE
+  same <- out$allowed & out$id %in% .overlapping(lib, study$exposure$variable)
+  out$reason[same] <- "It measures the same thing as the exposure."
+  out$allowed[same] <- FALSE
   out
 }

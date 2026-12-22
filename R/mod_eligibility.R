@@ -12,6 +12,7 @@
 .count_study <- function(study) {
   study$outcome$variable <- study$outcome$variable %||% "inhospital_death"
   study$covariates <- list()
+  study$describe <- list()
   if (identical(study$pathway, "tte")) {
     if (!is.null(study$strategies$treat)) return(study)
     study$pathway <- "association"
@@ -49,6 +50,10 @@ mod_eligibility_ui <- function(id) {
     shiny::radioButtons(ns("icu_admission"), "ICU admission (the unit the stay was admitted to)",
       choiceNames = c("Keep all stays", "Only stays admitted to the ICU", "Leave out stays admitted to the ICU"),
       choiceValues = c("any", "icu_only", "no_icu"), inline = TRUE, width = "100%"),
+    shiny::radioButtons(ns("admission_types"), "Type of admission",
+      choiceNames = c("Keep all admissions", "Leave out elective admissions"),
+      choiceValues = c("all", "nonelective"), inline = TRUE, width = "100%"),
+    shiny::p(class = "small text-muted", help_text("elig.admission_types")),
     shiny::selectizeInput(ns("exclusions"), "Leave out admissions with (present on admission)", choices = NULL,
       multiple = TRUE, width = "100%", options = list(placeholder = "No exclusions")),
     bslib::accordion(open = FALSE,
@@ -110,6 +115,7 @@ mod_eligibility_server <- function(id, state) {
       shiny::updateNumericInput(session, "age_min", value = e$age_min %||% NA)
       shiny::updateNumericInput(session, "age_max", value = e$age_max %||% NA)
       shiny::updateRadioButtons(session, "icu_admission", selected = e$icu_admission %||% "any")
+      shiny::updateRadioButtons(session, "admission_types", selected = e$admission_types %||% "all")
     }, ignoreInit = TRUE)
 
     # inputs -> study
@@ -124,6 +130,7 @@ mod_eligibility_server <- function(id, state) {
     shiny::observeEvent(input$age_min, edit(function(s) { s$eligibility$age_min <- age(input$age_min); s }))
     shiny::observeEvent(input$age_max, edit(function(s) { s$eligibility$age_max <- age(input$age_max); s }))
     shiny::observeEvent(input$icu_admission, edit(function(s) { s$eligibility$icu_admission <- input$icu_admission; s }))
+    shiny::observeEvent(input$admission_types, edit(function(s) { s$eligibility$admission_types <- input$admission_types; s }))
     shiny::observeEvent(input$exclusions, edit(function(s) { s$eligibility$exclusions <- as.list(input$exclusions %||% character(0)); s }),
       ignoreNULL = FALSE)
 
@@ -158,7 +165,8 @@ mod_eligibility_server <- function(id, state) {
       if (is.null(n)) return(NULL)
       shiny::div(class = "alert alert-primary",
         shiny::strong(sprintf("%s admissions (%s patients)", format(n[["units"]], big.mark = ","), format(n[["patients"]], big.mark = ","))),
-        " meet these rules.",
+        " meet these rules. This is your study population (P).",
+        shiny::p(class = "small mb-0 mt-1", help_text("pico.population")),
         if (n[["units"]] == 0) shiny::p(class = "mb-0", help_text("elig.empty")))
     })
   })

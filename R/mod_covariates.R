@@ -92,6 +92,7 @@ mod_covariates_server <- function(id, state) {
       epv <- if (!is.null(f)) f[f$check == "epv", ] else NULL
       shiny::tagList(
         shiny::p(class = "small", sprintf("%d covariate%s chosen.", n, if (n == 1) "" else "s")),
+        lapply(.overlap_warnings(lib, as.character(unlist(state$study$covariates))), function(w) shiny::div(class = "alert alert-warning small", w)),
         if (!is.null(epv) && nrow(epv) && epv$status != "pass") shiny::div(class = "alert alert-warning small", epv$message)
       )
     })

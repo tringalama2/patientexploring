@@ -2,8 +2,9 @@
 # groups and their reference, Unknown as a category, library labels.
 
 # Reference group rules (plan M3, decision 6): binary -> "No"; admission
-# year -> earliest year; other categories -> the largest group (ties by name).
-.an_exposure_groups <- function(x, id, kind) {
+# year -> earliest year; a category with a natural order (library `levels`,
+# plan M6) -> its first level present; others -> the largest group (ties by name).
+.an_exposure_groups <- function(x, id, kind, natural = NULL) {
   if (kind == "continuous") return(list(g = NULL, levels = character(0)))
   if (kind == "binary") {
     g <- ifelse(is.na(x), "Unknown", ifelse(x, "Yes", "No"))
@@ -13,10 +14,17 @@
     lv <- c(as.character(sort(unique(stats::na.omit(x)))), if (anyNA(x)) "Unknown")
   } else {
     g <- ifelse(is.na(x), "Unknown", as.character(x))
-    tab <- table(g[g != "Unknown"])
-    lv <- c(if (length(tab)) names(tab)[order(-tab, names(tab))], if (any(g == "Unknown")) "Unknown")
+    lv <- .level_order(g, natural)
   }
   list(g = factor(g, levels = lv), levels = lv)
+}
+
+# Category levels, comparison level first and "Unknown" last: the natural
+# order when the library gives one, else largest first (ties by name).
+.level_order <- function(g, natural = NULL) {
+  tab <- table(g[g != "Unknown"])
+  lv <- if (length(tab)) names(tab)[order(-tab, names(tab))]
+  c(intersect(as.character(unlist(natural)), lv), setdiff(lv, as.character(unlist(natural))), if (any(g == "Unknown")) "Unknown")
 }
 
 #' Prepare analytic data for tables and models
@@ -27,7 +35,8 @@
 #'   exposure groups unless the exposure is continuous), `exposure`,
 #'   `exposure_kind`, `groups`, `outcome`, `outcome_kind`, `covariates`,
 #'   `describe` (Table 1 only, never in a model),
-#'   `kinds` and `labels` (named by variable id)
+#'   `kinds`, `labels` and `levels` (named by variable id; `levels` is the
+#'   library's natural order, or NULL)
 #' @keywords internal
 an_prepare <- function(df, study, lib) {
   lib <- lib_for_study(study, lib)
@@ -41,12 +50,12 @@ an_prepare <- function(df, study, lib) {
   labels <- vapply(vars, function(v) lib[[v]]$label, "")
   u <- .unknown_as_category(df, vars, c(covariates, describe), kinds, lib)
   df <- u$df; kinds <- u$kinds
-  eg <- .an_exposure_groups(df[[exposure]], exposure, kinds[[exposure]])
+  eg <- .an_exposure_groups(df[[exposure]], exposure, kinds[[exposure]], lib[[exposure]]$levels)
   if (!is.null(eg$g)) df$.group <- eg$g
   list(
     df = df, exposure = exposure, exposure_kind = kinds[[exposure]], groups = eg$levels,
     outcome = outcome, outcome_kind = kinds[[outcome]], covariates = covariates, describe = describe,
-    kinds = kinds, labels = labels
+    kinds = kinds, labels = labels, levels = lapply(lib[vars], `[[`, "levels")
   )
 }
 
@@ -107,7 +116,7 @@ an_prepare <- function(df, study, lib) {
   list(
     df = df, exposure = "treated", exposure_kind = "binary", groups = lv,
     outcome = outcome, outcome_kind = kinds[[outcome]], covariates = covariates, describe = describe,
-    kinds = kinds, labels = labels
+    kinds = kinds, labels = labels, levels = lapply(lib[vars], `[[`, "levels")
   )
 }
 

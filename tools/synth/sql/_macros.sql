@@ -1,6 +1,7 @@
 -- Shared macros for the synthetic PEDB generator.
 -- Placeholders filled by tools/synth/generate.R: {{seed}}, {{sf_fraction}},
--- {{fresno_source}}, {{k_enc}}, {{pe_rate}}, {{sepsis_rate}}, {{as_rate}}, {{cap_rate}} (rates: see
+-- {{fresno_source}}, {{k_enc}}, {{pe_rate}}, {{sepsis_rate}}, {{as_rate}}, {{cap_rate}},
+-- {{hf_rate}}, {{thy_rate}}, {{hcm_rate}} (rates: see
 -- synth_profiles in generate.R).
 --
 -- Determinism: every random value is hash(row id, seed, salt), never random(),
@@ -73,15 +74,6 @@ CREATE OR REPLACE MACRO enc_hf_po(e) AS
 -- planted PE cohort: {{pe_rate}} of admissions (1.5% in the full profile) have a
 -- principal I26.x diagnosis
 CREATE OR REPLACE MACRO enc_pe(e) AS enc_inpt(e) AND NOT enc_hf(e) AND u(e, 'pe') < {{pe_rate}};
--- fractional LOS: 1.7% of admissions under one day (whole-day LOS 0), the
--- rest 1 to 12 days (spike Task 8 second run: LOS = 0 on 1.7%)
-CREATE OR REPLACE MACRO enc_los_fract(e) AS
-  CASE WHEN NOT enc_inpt(e) THEN NULL
-       WHEN enc_hf(e) THEN hf_los(e) + 0.25
-       WHEN u(e, 'los0') < 0.017 THEN round(0.05 + u(e, 'losf') * 0.9, 2)
-       ELSE round(1 + u(e, 'los') * 11, 2) END;
-CREATE OR REPLACE MACRO enc_los(e) AS
-  CASE WHEN enc_inpt(e) THEN floor(enc_los_fract(e))::INTEGER ELSE 0 END;
 -- 0.5% of admissions have no fractional LOS (spike Task 8: present on 99.5%)
 CREATE OR REPLACE MACRO enc_los_fract_na(e) AS u(e, 'losna') < 0.005;
 -- Principal flags (spike Task 8 fourth run): a Hospital Problem row flagged
@@ -131,11 +123,38 @@ CREATE OR REPLACE MACRO steroid_day(e) AS
        WHEN u(e, 'sterd') < 0.75 THEN 1
        WHEN u(e, 'sterd') < 0.95 THEN 2 + floor(u(e, 'sterd1') * 5)::INTEGER
        ELSE -30 END;
+-- NIS-style studies (T7 and T8, plan M6, generator v10). Both rates are 0 in
+-- the shipped profiles, so the committed tiny set is unchanged.
+-- Hypothyroidism (T7): {{thy_rate}} of the remaining admissions; 20% are
+-- myxedema coma (E03.5), the rest E03.9. Myxedema coma: in-hospital death 15%
+-- vs 5%, and three more days in hospital.
+CREATE OR REPLACE MACRO enc_plain(e) AS
+  enc_inpt(e) AND NOT enc_hf(e) AND NOT enc_pe(e) AND NOT enc_pe2(e) AND NOT enc_sepsis(e) AND NOT enc_as(e) AND NOT enc_cap(e);
+CREATE OR REPLACE MACRO enc_thy(e) AS enc_plain(e) AND u(e, 'thy') < {{thy_rate}};
+CREATE OR REPLACE MACRO enc_myx(e) AS enc_thy(e) AND u(e, 'myx') < 0.20;
+-- Hypertrophic cardiomyopathy (T8): {{hcm_rate}} of the rest, I42.1 or I42.2
+-- present on admission. 40% also bill heart failure present on admission and
+-- 10% heart failure that arose in hospital (POA No: not a baseline
+-- condition). In-hospital death 15% with heart failure on admission, 5%
+-- without.
+CREATE OR REPLACE MACRO enc_hcm(e) AS enc_plain(e) AND NOT enc_thy(e) AND u(e, 'hcm') < {{hcm_rate}};
+CREATE OR REPLACE MACRO enc_hcm_hf(e) AS enc_hcm(e) AND u(e, 'hcmhf') < 0.40;
+CREATE OR REPLACE MACRO enc_hcm_hf_hac(e) AS enc_hcm(e) AND u(e, 'hcmhf') >= 0.40 AND u(e, 'hcmhf') < 0.50;
+-- fractional LOS: 1.7% of admissions under one day (whole-day LOS 0), the
+-- rest 1 to 12 days (spike Task 8 second run: LOS = 0 on 1.7%)
+CREATE OR REPLACE MACRO enc_los_fract(e) AS
+  CASE WHEN NOT enc_inpt(e) THEN NULL
+       WHEN enc_hf(e) THEN hf_los(e) + 0.25
+       WHEN u(e, 'los0') < 0.017 THEN round(0.05 + u(e, 'losf') * 0.9, 2)
+       ELSE round(1 + u(e, 'los') * 11, 2) + CASE WHEN enc_myx(e) THEN 3 ELSE 0 END END;
+CREATE OR REPLACE MACRO enc_los(e) AS
+  CASE WHEN enc_inpt(e) THEN floor(enc_los_fract(e))::INTEGER ELSE 0 END;
 -- Repeated principal: 10% of flagged non-PE, non-sepsis, non-AS, non-CAP admissions have a second flagged
 -- Hospital Problem (slot 2) starting a day later; the rule must pick it.
 CREATE OR REPLACE MACRO enc_princ2(e) AS
   enc_princ(e) AND NOT enc_pe(e) AND NOT enc_pe2(e)
-  AND NOT enc_sepsis(e) AND NOT enc_as(e) AND NOT enc_cap(e) AND u(e, 'princ2') < 0.10;
+  AND NOT enc_sepsis(e) AND NOT enc_as(e) AND NOT enc_cap(e)
+  AND NOT enc_thy(e) AND NOT enc_hcm(e) AND u(e, 'princ2') < 0.10;
 CREATE OR REPLACE MACRO enc_died(e) AS
   enc_inpt(e) AND u(e, 'died') < CASE WHEN enc_pe(e) THEN 0.10
                                        WHEN enc_cirrh(e) THEN 0.18182
@@ -143,6 +162,8 @@ CREATE OR REPLACE MACRO enc_died(e) AS
                                        WHEN enc_as(e) THEN CASE WHEN enc_old(e) THEN 0.15 ELSE 0.05 END
                                        WHEN enc_cap(e) THEN 0.02 + 0.20 * enc_agefrac(e)
                                        WHEN enc_hf(e) THEN 0.03
+                                       WHEN enc_myx(e) OR enc_hcm_hf(e) THEN 0.15
+                                       WHEN enc_thy(e) OR enc_hcm(e) THEN 0.05
                                        ELSE 0.04 END;
 -- quirk: 0.1% of encounterdate values are 'N/A'
 CREATE OR REPLACE MACRO enc_bad_date(e) AS u(e, 'baddate') < 0.001;

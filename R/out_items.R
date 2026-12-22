@@ -43,13 +43,18 @@ out_result_items <- function(results, lib, exact_counts = FALSE) {
   if (!tte) {
     expo <- .text_label(lib[[study$exposure$variable]]$label)
     outc <- .text_label(lib[[study$outcome$variable]]$label)
+    trend <- if (isTRUE(results$table1$trend)) paste0("p for trend across admission years, for yes/no rows only: ",
+      if (identical(study$unit, "all_admissions")) "logistic regression on year with standard errors clustered by patient." else "the Cochran-Armitage test.",
+      if (!exact_counts) " Withheld where a count of 1 to 10 lies behind it.")
+    days <- if (!is.null(results$model$mean_difference)) paste("Differences in means are in days, from a linear model of length of stay.",
+      "Length of stay is skewed, so a few long stays can move a mean; the ratio of geometric means is less affected.")
     return(c(list(
       flow,
       item("table1", "Table 1", sprintf("Characteristics of Patients by %s", tc(expo)),
-        c("Values are No. (%) for categories and median [IQR] for numbers.", smd_note, hidden), short = "Table 1: Characteristics"),
+        c("Values are No. (%) for categories and median [IQR] for numbers.", smd_note, trend, hidden), short = "Table 1: Characteristics"),
       item("regression", "Table 2", sprintf("Association of %s With %s", tc(expo), tc(outc)),
         c("Unadjusted and adjusted estimates with 95% CIs; the adjusted model includes the covariates listed in the methods.",
-          "CI, confidence interval."), short = "Table 2: Association"),
+          days, "CI, confidence interval."), short = "Table 2: Association"),
       item("sensitivity", "Table 3", "Sensitivity Analysis Using the Other Diagnosis Rule",
         if (.exposure_follows_rule(study, lib)) help_text("results.no_other_rule") else help_text("results.sensitivity"),
         short = "Table 3: Sensitivity")

@@ -251,3 +251,56 @@
     bisglycinate, carbonyl iron), by mouth or feeding tube. Ferric citrate
     is left out: it is prescribed as a phosphate binder in kidney disease,
     not to replace iron. Names are a draft until check 25. Plan M7 (T6).
+- id: arrhythmia_quan2005_v1
+  title: Cardiac arrhythmia (Quan 2005 Elixhauser list)
+  kind: codes
+  file: arrhythmia_quan2005_v1.csv
+  version: 1
+  source_citation: >-
+    Quan H et al. Med Care 2005;43:1130-9, the ICD-10 coding of the
+    Elixhauser "cardiac arrhythmias" group, which AHRQ's Refined software
+    dropped. Same codes as the CRAN comorbidity package (1.1.0,
+    elixhauser_icd10_quan, carit). Plan M6.
+- id: prior_mi_v1
+  title: Prior myocardial infarction (ICD-10-CM I25.2)
+  kind: codes
+  file: prior_mi_v1.csv
+  version: 1
+  source_citation: >-
+    ICD-10-CM FY2025 I25.2 (Old myocardial infarction). Plan M6.
+- id: hyperlipidemia_v1
+  title: Hyperlipidemia (ICD-10-CM E78.0 to E78.5)
+  kind: codes
+  file: hyperlipidemia_v1.csv
+  version: 1
+  source_citation: >-
+    ICD-10-CM FY2025 E78.0 to E78.5. Leaves out E78.6 (lipoprotein
+    deficiency) and E78.7 to E78.9 (bile acid and other disorders). Plan M6.
+- id: tobacco_use_v1
+  title: Tobacco use, current or past (ICD-10-CM F17, Z72.0, Z87.891)
+  kind: codes
+  file: tobacco_use_v1.csv
+  version: 1
+  source_citation: >-
+    ICD-10-CM FY2025 F17 (nicotine dependence, including in remission),
+    Z72.0 (tobacco use) and Z87.891 (personal history of nicotine
+    dependence). Current and past use are one group. Plan M6.
+- id: med_nonadherence_v1
+  title: Medication nonadherence (ICD-10-CM Z91.12 to Z91.14)
+  kind: codes
+  file: med_nonadherence_v1.csv
+  version: 1
+  source_citation: >-
+    ICD-10-CM FY2025 Z91.12 and Z91.13 (underdosing) and Z91.14 (other
+    noncompliance with medication regimen). Leaves out diet, dialysis and
+    other noncompliance (Z91.11, Z91.15, Z91.19). Plan M6.
+- id: admission_type_v1
+  title: Elective and non-elective admission types
+  kind: mapping
+  file: admission_type_v1.csv
+  version: 1
+  source_citation: >-
+    The UB-04 type of admission labels (emergency, urgent, elective,
+    newborn, trauma). HCUP's NIS ELECTIVE field counts only the elective
+    type as elective. A draft until check 24 shows the Fresno export's
+    spellings. Plan M6.

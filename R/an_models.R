@@ -6,10 +6,13 @@
 
 .an_design <- function(p) {
   d <- p$df
-  # covariates: categorical -> factor, reference = largest group
+  # covariates: categorical -> factor, reference = largest group, or the
+  # first level of a natural order (library `levels`)
   for (v in p$covariates[p$kinds[p$covariates] == "categorical"]) {
     tab <- table(d[[v]])
-    d[[v]] <- factor(d[[v]], levels = if (length(tab)) names(tab)[order(-tab, names(tab))] else character(0))
+    lv <- if (length(tab)) names(tab)[order(-tab, names(tab))] else character(0)
+    nat <- intersect(as.character(unlist(p$levels[[v]])), lv)
+    d[[v]] <- factor(d[[v]], levels = c(nat, setdiff(lv, nat)))
   }
   d
 }
@@ -102,7 +105,30 @@
       d, family, cl)
     res$p_trend <- unname(tr$ct["as.numeric(admission_year)", 4])
   }
+  if (is.null(family) && isTRUE(study$report$mean_difference)) {
+    res$mean_difference <- .an_mean_difference(d, y, ex$term, covs, cl, ex$labels, res$table$min_cell)
+  }
   structure(res, class = "pe_model")
+}
+
+# The difference in average length of stay, in days (plan M6, opt-in): a
+# linear model on the days themselves, in the same stays as the main model.
+# LOS is skewed, so its spread differs between groups: robust (HC1) standard
+# errors, or clustered by patient when a patient can appear more than once.
+.an_mean_difference <- function(d, y, term, covs, cluster, labels, min_cell) {
+  one <- function(rhs, suffix) {
+    fit <- stats::lm(stats::as.formula(paste(sprintf("`%s` ~", y), rhs)), data = d)
+    vc <- if (cluster) sandwich::vcovCL(fit, cluster = d$patient_id) else
+      suppressWarnings(sandwich::vcovHC(fit, type = "HC1")) # warns when a covariate level has a single stay
+    ct <- lmtest::coeftest(fit, vcov. = vc)
+    rows <- if (startsWith(term, "I(")) 2L else grep("^\\.group", rownames(ct))
+    est <- ct[rows, 1]; se <- ct[rows, 2]
+    out <- tibble::tibble(est, est - 1.959964 * se, est + 1.959964 * se, ct[rows, 4])
+    names(out) <- paste0(c("estimate", "conf_low", "conf_high", "p"), "_", suffix)
+    out
+  }
+  .an_cbind(tibble::tibble(label = labels), one(term, "unadj"), one(paste(c(term, covs), collapse = " + "), "adj"),
+    tibble::tibble(min_cell = min_cell))
 }
 
 # Smallest cell behind each exposure estimate (final review, finding 1): for

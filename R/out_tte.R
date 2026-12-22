@@ -9,6 +9,9 @@
 .pct_ci <- function(e, lo, hi) ifelse(is.na(e), "", sprintf("%.1f%% (%.1f%% to %.1f%%)", 100 * e, 100 * lo, 100 * hi))
 .pp_ci <- function(e, lo, hi) ifelse(is.na(e), "", sprintf("%+.1f (%+.1f to %+.1f)", 100 * e, 100 * lo, 100 * hi))
 
+# "admitted", or without elective admissions (plan M6).
+.admitted <- function(e) if (identical(e$admission_types, "nonelective")) "admitted non-electively" else "admitted"
+
 #' Protocol table: the target trial and how these data emulate it
 #' @param study a pathway B `pe_study`
 #' @param lib from [lib_load()]
@@ -33,7 +36,7 @@ out_protocol_table <- function(study, lib) {
     Component = c("Eligibility criteria", "Treatment strategies", "Assignment procedures", "Follow-up period",
       "Outcome", "Causal contrast", "Analysis plan"),
     `Target trial` = c(
-      sprintf("Adults admitted with %s, aged %d%s, with no %s in the previous %d days.", tolower(idx),
+      sprintf("Adults %s with %s, aged %d%s, with no %s in the previous %d days.", .admitted(e), tolower(idx),
         as.integer(e$age_min %||% 0L), if (is.null(e$age_max)) " or older" else sprintf(" to %d", as.integer(e$age_max)), tolower(treat), nu),
       sprintf("1. %s within %s of admission. 2. No %s within %s.", treat, .n_days(g), tolower(treat), .n_days(g)),
       "Random assignment to a strategy at admission; patients and clinicians know the assignment.",
@@ -69,7 +72,7 @@ out_protocol_table <- function(study, lib) {
     Component = c("Eligibility criteria", "Treatment strategies", "Assignment procedures", "Follow-up period",
       "Outcome", "Causal contrast", "Analysis plan"),
     `Target trial` = c(
-      sprintf("Adults admitted with %s%s, aged %d%s, with no %s in the previous %d days%s.", tolower(idx), also_txt,
+      sprintf("Adults %s with %s%s, aged %d%s, with no %s in the previous %d days%s.", .admitted(e), tolower(idx), also_txt,
         as.integer(e$age_min %||% 0L), if (is.null(e$age_max)) " or older" else sprintf(" to %d", as.integer(e$age_max)),
         if (w$active) sprintf("%s or %s", w$treat, w$control) else w$treat, nu,
         if (w$disch) ", alive at discharge and not discharged to hospice" else ""),

@@ -86,3 +86,18 @@ pe_t6_dir <- function() {
   .synth_cache$t6
 }
 pe_t6_con <- function() pe_build_db(pe_t6_dir())
+
+# NIS-style studies (plan M6): hypothyroidism (T7) and hypertrophic
+# cardiomyopathy (T8) admissions.
+pe_nis_dir <- function() {
+  if (is.null(.synth_cache$nis)) {
+    d <- file.path(tempdir(), "pe data nis")
+    unlink(d, recursive = TRUE)
+    dir.create(d)
+    synth_generate(d, n_patients = 40000, seed = 5, profile = "light",
+      overrides = list(thy_rate = 0.5, hcm_rate = 1, cap_rate = 0, pe_rate = 0, sepsis_rate = 0, as_rate = 0))
+    .synth_cache$nis <- d
+  }
+  .synth_cache$nis
+}
+pe_nis_con <- function() pe_build_db(pe_nis_dir())

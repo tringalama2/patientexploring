@@ -62,7 +62,7 @@ test_that("custom sets and variables survive a save and load, stamped with the n
   p <- withr::local_tempfile(fileext = ".json")
   study_write(s, p)
   r <- study_read(p)
-  expect_equal(r$schema_version, 2L)
+  expect_equal(r$schema_version, PE_STUDY_SCHEMA)
   expect_equal(study_custom_codesets(r), study_custom_codesets(s))
   expect_equal(lib_for_study(r)$custom_var_1, lib_for_study(s)$custom_var_1)
   expect_true(study_validate(r, lib_load())$ok)

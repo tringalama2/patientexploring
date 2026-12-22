@@ -3,7 +3,8 @@
 
 # 2: medication code sets and custom variables (plan M8). Version 1 files open
 # unchanged; saving stamps the current version.
-PE_STUDY_SCHEMA <- 2L
+# 3: the admission type filter and the optional reports (plan M6).
+PE_STUDY_SCHEMA <- 3L
 
 #' A new study with defaults filled in
 #' @param pathway `"association"` (pathway A) or `"tte"` (pathway B, target trial emulation)
@@ -20,7 +21,9 @@ study_new <- function(pathway = "association") {
       index_codeset = NULL, dx_position = "poa_any", include_observation = FALSE,
       age_min = 18L, age_max = NULL, exclusions = list(),
       # "any", "icu_only" or "no_icu": the stay's admitting unit (Steve, 2026-12-21)
-      icu_admission = "any"
+      icu_admission = "any",
+      # "all" or "nonelective" (plan M6)
+      admission_types = "all"
     ),
     time_zero = list(anchor = "admission_date"),
     exposure = list(variable = NULL),
@@ -28,6 +31,9 @@ study_new <- function(pathway = "association") {
     covariates = list(),
     describe = list(),
     export = list(suppress_small_cells = TRUE),
+    # Optional extra reports (plan M6): the difference in average length of
+    # stay in days, and a p for trend on Table 1 rows by admission year.
+    report = list(mean_difference = FALSE, trend = FALSE),
     # Pathway B only (dev spec 5.1): treat vs. no treatment within the grace
     # period, new users only, IPTW with stabilized weights for the ATE.
     strategies = if (identical(pathway, "tte")) {
@@ -105,6 +111,10 @@ study_validate <- function(study, lib, extra_codesets = character()) {
   if (!(e$icu_admission %||% "any") %in% c("any", "icu_only", "no_icu")) {
     err <- c(err, "Choose which stays to keep by ICU admission: all, ICU admissions only, or no ICU admissions.")
   }
+
+  if (!(e$admission_types %||% "all") %in% c("all", "nonelective")) {
+    err <- c(err, "Choose which admissions to keep: all, or non-elective only.")
+  } else if (identical(e$admission_types, "nonelective")) used_sets <- c(used_sets, PE_ADMISSION_TYPE_SET)
 
   check_var <- function(id, role, what) {
     if (is.null(id)) return(sprintf("Choose %s.", what))
@@ -187,6 +197,12 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     err <- c(err, sprintf("%s is both the exposure and a covariate; remove it from the covariates.", lab))
   }
 
+  # Two variables that measure the same thing (library `overlaps`, plan M6).
+  for (cv in intersect(covs, .overlapping(lib, study$exposure$variable))) {
+    err <- c(err, sprintf("%s measures the same thing as the exposure; remove it from the covariates.", lib[[cv]]$label))
+  }
+  warn <- c(warn, .overlap_warnings(lib, covs))
+
   # A copy of the exposure under another name is still the exposure.
   .cv_same <- function(a, b) {
     f <- function(id) Filter(function(v) identical(v$id, id), study$custom_variables %||% list())
@@ -203,6 +219,18 @@ study_validate <- function(study, lib, extra_codesets = character()) {
   drafts <- cs$title[cs$id %in% unique(used_sets) & cs$draft]
   warn <- c(warn, if (length(drafts)) paste("Uses an unreviewed code set:", drafts))
   structure(list(ok = length(err) == 0L, errors = err, warnings = warn), class = "pe_validation")
+}
+
+# Variables that measure the same thing as `id`, declared in either direction.
+.overlapping <- function(lib, id) {
+  if (is.null(id)) return(character(0))
+  back <- names(lib)[vapply(lib, function(v) id %in% unlist(v$overlaps), TRUE)]
+  unique(c(as.character(unlist(lib[[id]]$overlaps)), back))
+}
+
+.overlap_warnings <- function(lib, covs) {
+  unlist(lapply(covs, function(cv) vapply(intersect(as.character(unlist(lib[[cv]]$overlaps)), covs), function(o)
+    sprintf("%s and %s measure the same thing; adjust for one of them.", lib[[cv]]$label, lib[[o]]$label), "")), use.names = FALSE)
 }
 
 #' Save a study as JSON
@@ -242,7 +270,7 @@ study_fill_defaults <- function(s) {
   v <- s$schema_version
   if (!is.numeric(v) || length(v) != 1L || is.na(v) || v < 1 || v > PE_STUDY_SCHEMA) return(NULL)
   d <- unclass(study_new(if (.is_id(s$pathway)) s$pathway else "association"))
-  for (k in c("eligibility", "time_zero", "exposure", "outcome", "export")) {
+  for (k in c("eligibility", "time_zero", "exposure", "outcome", "export", "report")) {
     if (!is.null(s[[k]]) && (!is.list(s[[k]]) || (length(s[[k]]) && is.null(names(s[[k]]))))) return(NULL)
     s[[k]] <- utils::modifyList(d[[k]], s[[k]] %||% list(), keep.null = TRUE)
   }
@@ -257,6 +285,8 @@ study_fill_defaults <- function(s) {
     .is_opt_id(e$index_codeset) && .is_id(e$dx_position) && is.logical(e$include_observation) &&
     length(e$include_observation) == 1L && .is_opt_num(e$age_min) && .is_opt_num(e$age_max) &&
     .is_id_list(e$exclusions %||% list()) && .is_id_list(e$also_required %||% list()) && (is.null(e$icu_admission) || .is_id(e$icu_admission)) &&
+    (is.null(e$admission_types) || .is_id(e$admission_types)) &&
+    is.logical(s$report$mean_difference) && is.logical(s$report$trend) &&
     .is_id(s$time_zero$anchor) &&
     .is_opt_id(s$exposure$variable) && .is_opt_id(s$outcome$variable) &&
     .is_id_list(s$covariates %||% list()) && .is_id_list(s$describe %||% list())

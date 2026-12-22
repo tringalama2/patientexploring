@@ -146,6 +146,14 @@ Pathway B always uses the index admission only in v1. Re-entering patients at la
 | 7 | **Estimand and analysis** | 6, 7 | **A:** nothing to pick. **B:** confirms ITT/ATE (fixed in v1) and IPTW with stabilized weights. | Feasibility checks: at least 10 outcome events, at least 50 exposed, EPV of at least 10, SMD under 0.10 after weighting, and extreme-weight and overlap warnings (Fourati p.11). Hard failures block the analysis. Soft failures put a flag in the output. |
 | 8 | **Results** | — | Reviews and exports the outputs. | See §7. |
 
+**Added in M6 (2026-12-22):**
+
+- **Screen 0** says the download is the pool and must hold the comparison patients too.
+- **Screen 2** can leave out elective admissions. An admission with no recorded or unmapped type is kept, and screen 7 warns when more than 5% of admissions have none.
+- **Screen 4** (association questions) shows the live count of the study population, the exposed and the comparison group. It never shows outcome counts.
+- **Screen 7** offers two extra results for association questions, both off by default: the difference in mean LOS in days (linear model, robust errors), and p for trend across admission years. Table 1 has no other p-values (Steve, 2026-12-21).
+- **Library:** age group (18-44, 45-64, 65-79, 80 and over), Charlson group (0, 1, 2, 3 or more), combined race and ethnicity, and flags for arrhythmia, prior MI, high cholesterol, tobacco use and medication nonadherence. Variables that measure the same thing (e.g., age and age group) can't be exposure and covariate in one study, and the app warns when both are covariates.
+
 ### Library of pre-built variables (shipped with the app; reviewed and versioned)
 
 Steve signs off on every code set and algorithm before it ships. Each one is a CSV or YAML file in `codesets/`, with its source citation and version, so new ones can be added without coding.
@@ -206,6 +214,8 @@ Steve signs off on every code set and algorithm before it ships. Each one is a C
 | T4 | Cocci cohort reproduction | A | Admitted subset (Steve, 2026-12-20): first B38-coded, POA admission, adults, 2020-06-01 to 2024-05-31 | — | — | Compared with cocci patients whose index encounter was an admission (`tools/validate/t4_cocci.R`): overlap, age, sex, Charlson, in-hospital death. An outpatient (first-diagnosis) time zero is a v1.1 idea. |
 | T5 | Treatment-decision example (M5b, 2026-12-21): systemic corticosteroids ordered within 1 day vs. none in community-acquired pneumonia admissions, COVID-19 excluded; target trial STEP (Blum, Lancet 2015). Replaces TAVR, which Fresno billing dates can't time. | B | CAP admissions, new users (90-day washout) | Strategy A/B with a 1-day grace period | Death at 30 days | Tests IPTW, the SMD table, the protocol table, and the feasibility blocks. A software test, not a study. |
 | T6 | Active comparator at discharge (M7, 2026-12-21): IV iron during the stay vs oral iron (including discharge prescriptions) in heart failure admissions with iron deficiency (E61.1) and no anemia (D50-D64), time zero at discharge; target trial AFFIRM-AHF (Ponikowski, Lancet 2020), with oral iron as the comparator. | B | HF + E61.1, no anemia, alive at discharge and not to hospice, new users of either iron (90-day washout), received one of the two | IV iron vs oral iron during the stay | Readmission within 30 days of discharge | Tests the active comparator, time zero at discharge, and a second required diagnosis. Ejection fraction is not in the export. A software test, not a study. |
+| T7 | Myxedema coma among hypothyroidism admissions (M6; after Chen, Thyroid 2024) | A | Adults with hypothyroidism as the principal diagnosis (custom code set E03 and E89.0), elective admissions left out | Myxedema coma, E03.5 as the principal diagnosis (custom variable) | In-hospital death; LOS, with the difference in mean days | Tests a built exposure, the admission type filter, age groups and the mean difference. A software test, not a study. |
+| T8 | Heart failure among hypertrophic cardiomyopathy admissions (M6; after Ismail, Curr Probl Cardiol 2024) | A | Adults with I42.1 or I42.2 present on admission, every qualifying admission | Heart failure (custom variable) | In-hospital death | Tests every-admission analysis with patient-clustered errors, combined race and ethnicity, Charlson groups, the new condition flags, and p for trend by admission year. A software test, not a study. |
 
 The tests run against a **synthetic PEDB-shaped dataset** checked into the repo (generated, no PHI). T4 runs locally against real data on Steve's machine only.
 

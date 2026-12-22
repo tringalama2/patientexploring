@@ -42,8 +42,20 @@ out_table1 <- function(t1, exact_counts = FALSE) {
     out$SMD[1] <- if (is.na(smd[1])) "" else sprintf("%.2f", smd[1])
     out
   })
+  # p for trend (plan M6): withheld when a cell of 1 to 10 sits behind it,
+  # since the test can be inverted to recover it.
+  if (isTRUE(t1$trend)) rows <- lapply(seq_along(vars), function(i) {
+    raw <- t1$data[t1$data$variable == vars[i] & t1$data$group != "Overall", ]
+    pt <- raw$p_trend[1]
+    small <- !exact_counts && any(.sup_small(c(raw$n, raw$denom - raw$n), PE_SMALL_CELL_MAX), na.rm = TRUE)
+    out <- rows[[i]]
+    out$`p for trend` <- ""
+    out$`p for trend`[1] <- if (is.na(pt)) "" else if (small) PE_SECONDARY_MARK else .fmt_p(pt)
+    out
+  })
   nrow_n <- data.frame(Characteristic = "N", stats::setNames(as.list(.fmt_n(t1$n_by_group[groups], exact_counts)), groups),
     SMD = "", check.names = FALSE)
+  if (isTRUE(t1$trend)) nrow_n$`p for trend` <- ""
   out <- do.call(rbind, c(list(nrow_n), rows))
   if (!length(t1$groups)) out$SMD <- NULL
   rownames(out) <- NULL
@@ -74,6 +86,16 @@ out_regression <- function(model, exact_counts = FALSE) {
     ifelse(keep, .fmt_est(t$estimate_unadj, t$conf_low_unadj, t$conf_high_unadj), ""), ifelse(keep, .fmt_p(t$p_unadj), ""),
     ifelse(keep, .fmt_est(t$estimate_adj, t$conf_low_adj, t$conf_high_adj), ""), ifelse(keep, .fmt_p(t$p_adj), ""), note)
   names(out) <- c("Comparison", paste("Unadjusted", m, "(95% CI)"), "p", paste("Adjusted", m, "(95% CI)"), "p (adjusted)", "Note")
+  # The mean difference in days (plan M6): its own lines, so both measures
+  # move to the first column.
+  md <- model$mean_difference
+  if (!is.null(md)) {
+    md <- out_regression(list(table = md, measure = m), exact_counts)
+    md$Comparison <- paste("Difference in means, days:", md$Comparison)
+    out$Comparison <- paste0(m, ": ", out$Comparison)
+    out <- rbind(out, md)
+    names(out)[c(2, 4)] <- c("Unadjusted estimate (95% CI)", "Adjusted estimate (95% CI)")
+  }
   out
 }
 

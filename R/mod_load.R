@@ -178,7 +178,8 @@ mod_load_server <- function(id, state) {
           row("Values that couldn't be read", fmt(s$load_issues)),
           row("Load time", sprintf("%.1f s (%s)", s$load_seconds, if (isTRUE(s$rebuilt)) "built" else "reused"))),
         if (isTRUE(s$capped_files > 0)) shiny::div(class = "alert alert-warning mt-2 mb-0", role = "alert",
-          sprintf(help_text("load.capped"), fmt(s$capped_files), fmt(PE_EXPORT_ROW_CAP))))
+          sprintf(help_text("load.capped"), fmt(s$capped_files), fmt(PE_EXPORT_ROW_CAP))),
+        shiny::p(class = "small mt-2 mb-0 px-3 pb-2", help_text("pico.download")))
     })
 
     shiny::observeEvent(input$open_study, {

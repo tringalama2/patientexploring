@@ -75,12 +75,49 @@ build_analytic <- function(con, study, lib = lib_load(), codesets = list()) {
       data$started_early <- is.na(data[[study$outcome$variable]]) & (!is.null(ov$params$days) | !data$unit_id %in% open)
       checks <- rbind(checks, .early_start_check(data, study, lib))
     }
+    if (identical(study$eligibility$admission_types, "nonelective")) checks <- rbind(checks, .admission_type_check(con))
     if (identical(study$pathway, "tte") && nrow(data)) {
       reach <- .washout_reach(con, study$strategies$new_user_days)
       data$washout_covered <- reach$covered[match(data$unit_id, reach$unit_id)]
       checks <- rbind(checks, .washout_check(data$washout_covered))
     }
     list(data = data, flow = flow, sql = sql, checks = checks)
+  })
+}
+
+# Non-elective only keeps admissions with no usable type (plan M6, call 6):
+# say so when they are more than a few.
+.admission_type_check <- function(con) {
+  share <- DBI::dbGetQuery(con, sprintf(paste(
+    "select avg((m.label is null)::integer)::double as s from s_units u join std_encounters e using (encounter_id)",
+    "left join (select distinct upper(trim(label)) as label from %s) m on m.label = upper(trim(e.encounter_admission_type))"),
+    .cs_table(PE_ADMISSION_TYPE_SET)))$s
+  if (is.na(share)) return(NULL)
+  bad <- share > PE_MAX_UNKNOWN_TYPE_SHARE
+  pct <- as.integer(100 * PE_MAX_UNKNOWN_TYPE_SHARE)
+  .feas_row("admission_type", round(100 * share, 1), pct, if (bad) "soft_fail" else "pass",
+    if (bad) sprintf(paste("More than %d%% of admissions have no usable admission type. They were kept, so some elective admissions may be included."), pct) else
+      sprintf("An admission type is recorded for at least %d%% of admissions.", 100L - pct))
+}
+
+#' Count a study's admissions by exposure group (screen 4, plan M6)
+#'
+#' The same compiled SQL as the analysis, so P, I and C can't be defined
+#' twice. Exposure groups only: never the outcome.
+#' @inheritParams build_analytic
+#' @return a tibble: `group`, `n`, comparison group first; `group` is NA when
+#'   the exposure is a number, so there is one row
+#' @keywords internal
+count_groups <- function(con, study, lib = lib_load(), codesets = list()) {
+  study$describe <- list()
+  lib <- lib_for_study(study, lib)
+  ex <- study$exposure$variable
+  steps <- c("cand", "units", "at_risk_pre", "at_risk", PE_COMORB_STEPS, "reach", paste0("var_", ex))
+  .with_study(con, study, lib, codesets, steps = steps, collect = function(sql) {
+    d <- DBI::dbGetQuery(con, sprintf("select value from s_units left join s_var_%s using (unit_id)", ex))
+    g <- .an_exposure_groups(d$value, ex, lib[[ex]]$kind, lib[[ex]]$levels)
+    if (is.null(g$g)) return(tibble::tibble(group = NA_character_, n = as.double(nrow(d))))
+    tibble::tibble(group = g$levels, n = as.double(table(g$g)))
   })
 }
 

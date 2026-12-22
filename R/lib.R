@@ -124,6 +124,8 @@ lib_load <- function() {
     if (!is.null(e$params$codeset) && !e$params$codeset %in% cs$id) {
       probs <- c(probs, sprintf("%s: code set %s not found", id, e$params$codeset))
     }
+    if (length(lost <- setdiff(as.character(unlist(e$overlaps)), ids))) probs <- c(probs, sprintf("%s: overlaps unknown variable %s", id, toString(lost)))
+    if (!is.null(e$levels) && !identical(e$kind, "categorical")) probs <- c(probs, sprintf("%s: levels are for categorical variables", id))
     for (r in e$roles) {
       why <- tryCatch(timing_check(e, r), error = function(err) "unknown role or window")
       if (!is.null(why)) probs <- c(probs, sprintf("%s (%s): %s", id, r, why))

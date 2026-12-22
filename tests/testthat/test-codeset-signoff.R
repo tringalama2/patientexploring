@@ -24,10 +24,11 @@ test_that("sepsis adds organism-specific and postprocedural codes", {
   expect_true(all(x$match[x$code %in% c("A392", "A393", "A394", "T8144", "T8112")] == "prefix"))
 })
 
-test_that("every shipped code set is signed off except M7's drafts (Steve, 2026-12-20; M5b sets 2026-12-21)", {
+test_that("every shipped code set is signed off except the M7 and M6 drafts (Steve, 2026-12-20; M5b sets 2026-12-21)", {
   cs <- lib_codesets()
   m7_drafts <- c("hf_v1", "iron_deficiency_v1", "anemia_v1", "iron_iv_v1", "iron_oral_v1")
-  expect_true(all(cs$id[cs$draft] %in% m7_drafts))
+  m6_drafts <- c("arrhythmia_quan2005_v1", "prior_mi_v1", "hyperlipidemia_v1", "tobacco_use_v1", "med_nonadherence_v1", "admission_type_v1")
+  expect_true(all(cs$id[cs$draft] %in% c(m7_drafts, m6_drafts)))
   expect_equal(cs$version[match(signed, cs$id)], c(2L, 2L, 3L))
 })
 

@@ -95,6 +95,13 @@ PE_SCHEMA_VERSION <- 10L # 10: rows repeated across split files counted once (20
 # cut off, so the load screen and fresno_checks.R warn about it.
 PE_EXPORT_ROW_CAP <- 1e6
 
+# The mapping of admission type labels to elective and non-elective (plan M6).
+PE_ADMISSION_TYPE_SET <- "admission_type_v1"
+# Above this share of admissions with no usable admission type, the
+# non-elective filter draws a warning: those stays are kept. Same cut as the
+# warning for unrecorded outcomes.
+PE_MAX_UNKNOWN_TYPE_SHARE <- 0.05
+
 # Study defaults (dev spec 4.4/4.5). Not used by the spike yet.
 PE_LOOKBACK_DAYS <- 365L
 PE_GRACE_DAYS <- 2L

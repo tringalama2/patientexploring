@@ -25,8 +25,9 @@
     shiny::tags$dt(class = "col-sm-4", "Admissions"), shiny::tags$dd(class = "col-sm-8",
       if (identical(study$unit, "all_admissions")) "Every qualifying admission" else "First qualifying admission per patient"),
     shiny::tags$dt(class = "col-sm-4", "Qualifying diagnosis"), shiny::tags$dd(class = "col-sm-8",
-      sprintf("%s, %s", cs$title[match(e$index_codeset %||% "", cs$id)] %||% "not chosen",
-        if (identical(e$dx_position, "principal")) "principal diagnosis" else "coded and present on admission")),
+      sprintf("%s, %s%s", cs$title[match(e$index_codeset %||% "", cs$id)] %||% "not chosen",
+        if (identical(e$dx_position, "principal")) "principal diagnosis" else "coded and present on admission",
+        if (identical(e$admission_types, "nonelective")) "; elective admissions left out" else "")),
     if (identical(study$pathway, "tte")) {
       st <- study$strategies
       shiny::tagList(
@@ -50,6 +51,7 @@ mod_analysis_ui <- function(id) {
   shiny::tagList(
     shiny::uiOutput(ns("what")),
     shiny::uiOutput(ns("summary")),
+    shiny::uiOutput(ns("extras")),
     shiny::uiOutput(ns("problems")),
     shiny::actionButton(ns("run"), "Run the analysis", class = "btn-primary"),
     shiny::uiOutput(ns("run_msg")),
@@ -64,6 +66,24 @@ mod_analysis_server <- function(id, state) {
     problems <- shiny::reactive(study_validate(state$study, lib)$errors)
     output$summary <- shiny::renderUI(.study_summary(state$study, lib))
     output$what <- shiny::renderUI(shiny::p(help_text(if (identical(state$study$pathway, "tte")) "analysis.tte" else "analysis.what")))
+    # Optional reports (plan M6), each shown only where it applies.
+    offers <- shiny::reactive(c(
+      if (!identical(state$study$pathway, "tte") && identical(state$study$outcome$variable, "los")) "mean_difference",
+      if (!identical(state$study$pathway, "tte") && identical(state$study$exposure$variable, "admission_year")) "trend"))
+    output$extras <- shiny::renderUI({
+      state$study_rev
+      labels <- c(mean_difference = "Also report the difference in average length of stay, in days",
+        trend = "Add a p for trend across admission years to Table 1 (yes/no rows)")
+      rep <- shiny::isolate(state$study$report)
+      lapply(offers(), function(k) shiny::checkboxInput(session$ns(k), labels[[k]], isTRUE(rep[[k]]), width = "100%"))
+    })
+    lapply(c("mean_difference", "trend"), function(k) shiny::observeEvent(input[[k]], {
+      if (identical(isTRUE(state$study$report[[k]]), isTRUE(input[[k]]))) return()
+      s <- state$study
+      s$report[[k]] <- isTRUE(input[[k]])
+      state$study <- s
+      state$results <- NULL
+    }))
     output$problems <- shiny::renderUI({
       p <- problems()
       if (!length(p)) return(NULL)

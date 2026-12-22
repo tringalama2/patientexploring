@@ -1,0 +1,15 @@
+code,code_type,match,description
+I441,icd10,prefix,Atrioventricular block second degree
+I442,icd10,prefix,Atrioventricular block complete
+I443,icd10,prefix,Other and unspecified atrioventricular block
+I456,icd10,prefix,Pre-excitation syndrome
+I459,icd10,prefix,Conduction disorder unspecified
+I47,icd10,prefix,Paroxysmal tachycardia
+I48,icd10,prefix,Atrial fibrillation and flutter
+I49,icd10,prefix,Other cardiac arrhythmias
+R000,icd10,prefix,Tachycardia unspecified
+R001,icd10,prefix,Bradycardia unspecified
+R008,icd10,prefix,Other abnormalities of heart beat
+T821,icd10,prefix,Mechanical complication of cardiac electronic device
+Z450,icd10,prefix,Encounter for adjustment and management of cardiac device
+Z950,icd10,prefix,Presence of cardiac pacemaker

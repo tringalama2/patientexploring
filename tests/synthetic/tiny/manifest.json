@@ -1,5 +1,5 @@
 {
-  "generator_version": 9,
+  "generator_version": 10,
   "seed": 42,
   "n_patients": 2000,
   "profile": "light",
@@ -15,7 +15,9 @@
     "sepsis_rate": 0.15,
     "as_rate": 0.1,
     "cap_rate": 0.1,
-    "hf_rate": 0
+    "hf_rate": 0,
+    "thy_rate": 0,
+    "hcm_rate": 0
   },
   "sf_fraction": 0.05,
   "fresno_source": "FRESNO",

@@ -1,0 +1,4 @@
+code,code_type,match,description
+F17,icd10,prefix,Nicotine dependence (including in remission)
+Z720,icd10,exact,Tobacco use
+Z87891,icd10,exact,Personal history of nicotine dependence

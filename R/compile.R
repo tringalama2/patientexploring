@@ -206,7 +206,8 @@ PE_COMORB_CODESETS <- c(
 .study_codesets <- function(study, lib) {
   vs <- unlist(lapply(.study_vars(study), function(v) lib[[v]]$params$codeset))
   cm <- if (.study_needs_comorb(study, lib)) unname(PE_COMORB_CODESETS)
-  unique(c(study$eligibility$index_codeset, as.character(unlist(study$eligibility$exclusions)),
+  unique(c(study$eligibility$index_codeset,
+    if (identical(study$eligibility$admission_types, "nonelective")) PE_ADMISSION_TYPE_SET, as.character(unlist(study$eligibility$exclusions)),
     as.character(unlist(study$eligibility$also_required)), vs, cm,
     if (identical(study$pathway, "tte")) study$strategies$treat,
     if (identical(study$pathway, "tte") && .active_comparator(study)) study$strategies$control))
@@ -264,6 +265,11 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   ), list(icu_regex = PE_ICU_UNIT_REGEX, admit_type = PE_DEPT_ADMIT_TYPE))
   icu_expr <- switch(icu_rule, any = "true", icu_only = "coalesce(icu.is_icu, false)",
     no_icu = "coalesce(not icu.is_icu, false)")
+  # Non-elective only (plan M6): the admission type's label through a mapping.
+  # A blank or unmapped type stays in, and .admission_type_check() warns when
+  # there are many.
+  nonelective <- identical(e$admission_types %||% "all", "nonelective")
+  atype_and <- if (nonelective) " and atype_ok" else ""
   index_only <- identical(study$unit, "index_admission")
   tte <- identical(study$pathway, "tte")
   disch <- tte && .tz_discharge(study)
@@ -280,6 +286,10 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       t0_min = format(bounds[1]), t0_max = format(bounds[2]), followup = .followup_sql(ovar),
       age_min = as.integer(e$age_min %||% 0L), age_max = as.integer(e$age_max %||% 999L),
       icu_join = icu_join, icu_expr = icu_expr,
+      atype_join = if (nonelective) sprintf(paste0("\nleft join (\n  select e.encounter_id, any_value(m.\"group\") as grp\n",
+        "  from std_encounters e\n  join %s m on upper(trim(m.label)) = upper(trim(e.encounter_admission_type))\n",
+        "  group by 1\n) atype using (encounter_id)"), .cs_table(PE_ADMISSION_TYPE_SET)) else "",
+      atype_col = if (nonelective) ",\n       coalesce(atype.grp, 'unknown') <> 'elective' as atype_ok" else "",
       also_col = if (length(also)) paste0(",\n       ", paste(sprintf(
         "a.encounter_id in (select x.encounter_id from d_admission_dx x join %s c on %s where x.poa_not_no)",
         vapply(also, .cs_table, ""), .cs_match("x.icd10_norm")), collapse = "\n         and "), " as also_ok") else "",
@@ -288,7 +298,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
         PE_HOSPICE_DISPOSITION_REGEX) else ""
     )),
     units = .fill(.pe_sql("units", "study"), list(index_filter = if (index_only) "rn = 1" else "true",
-      disch_filter = paste0(if (length(also)) " and also_ok" else "", if (disch) " and disch_ok" else "")))
+      disch_filter = paste0(atype_and, if (length(also)) " and also_ok" else "", if (disch) " and disch_ok" else "")))
   )
   if (tte) {
     # Pathway B: new users only (dev spec 4.5), counted as flow step 8.
@@ -327,21 +337,24 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
     "union all\nselect 7, 'First qualifying admission per patient', count(*), count(distinct patient_id), '%s'\nfrom ",
     q(rs$first))
   out[["flow"]] <- .fill(.pe_sql("flow", "study"), c(lapply(rs[c("rule_reason", "type_reason", "window_reason", "age_reason", "excl_reason")], q), list(
+    atype_step = if (!nonelective) "" else paste0(
+      "union all\nselect 6.4, 'Non-elective admission', count(*), count(distinct patient_id), 'Elective admission'\n",
+      "from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok and atype_ok\n"),
     icu_step = if (identical(icu_rule, "any")) "" else sprintf(paste0(
       "union all\nselect 6.5, '%s', count(*), count(distinct patient_id), '%s'\n",
-      "from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok"
+      "from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok", atype_and
     ), if (identical(icu_rule, "icu_only")) "Admitted to the ICU" else "Not admitted to the ICU",
       q(if (identical(icu_rule, "icu_only")) "Not admitted to the ICU, or admitting unit not recorded" else
         "Admitted to the ICU, or admitting unit not recorded")),
     disch_step = paste0(
       if (!length(also)) "" else sprintf(paste0(
         "\nunion all\nselect 6.6, '%s', count(*), count(distinct patient_id), '%s'\n",
-        "from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok and also_ok"),
+        "from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok", atype_and, " and also_ok"),
         q(sprintf("Also coded with %s", rs$also_titles)), q(sprintf("No %s present on admission", rs$also_titles))),
       if (!disch) "" else sprintf(paste0(
         "\nunion all\nselect 6.7, 'Alive at discharge, not to hospice', count(*), count(distinct patient_id), '%s'\n",
         "from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok%s and disch_ok"), q(rs$disch),
-        if (length(also)) " and also_ok" else "")),
+        paste0(atype_and, if (length(also)) " and also_ok" else ""))),
     type_label = if (isTRUE(e$include_observation)) "Admission or observation stay" else "Inpatient admission",
     last_step = if (tte) {
       paste0(first_adm, "s_units_all\n", sprintf(

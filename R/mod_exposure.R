@@ -43,6 +43,7 @@ mod_exposure_ui <- function(id) {
   shiny::tagList(
     shiny::uiOutput(ns("body")),
     shiny::uiOutput(ns("about")),
+    shiny::uiOutput(ns("pico")),
     shiny::conditionalPanel("output.pathway == 'association'", ns = ns,
       .builder_panel(ns, "build", "exposure_a", "Build your own exposure from diagnoses or medications")),
     shiny::conditionalPanel("output.pathway == 'tte'", ns = ns,
@@ -140,6 +141,55 @@ mod_exposure_server <- function(id, state) {
       }, lib)
     })
     output$strategy_msg <- shiny::renderUI(if (!is.null(strategy_msg())) shiny::div(class = "alert alert-warning small", strategy_msg()))
+    # P, I and C, counted live by the same SQL as the analysis (plan M6).
+    pico_study <- shiny::debounce(shiny::reactive({
+      s <- state$study
+      if (tte() || is.null(s$exposure$variable) || is.null(s$eligibility$index_codeset)) NULL else .count_study(s)
+    }), 500)
+    output$pico <- shiny::renderUI({
+      s <- pico_study()
+      if (is.null(s) || is.null(state$con) || !study_validate(s, lib)$ok) return(NULL)
+      r <- phi_handle_error(count_groups(state$con, s, lib), "exposure_count", .app_log(state))
+      if (!r$ok) return(shiny::div(class = "alert alert-warning", r$message))
+      pico_ui(r$value, slib()[[s$exposure$variable]])
+    })
     output$about <- shiny::renderUI(if (!tte()) .about_var(slib()[[state$study$exposure$variable %||% ""]]))
   })
+}
+
+#' How the study population splits by the exposure, in words (plan M6)
+#' @param counts from [count_groups()]
+#' @param var the exposure's library entry
+#' @return a list: `lines` (P, I and C), `warnings`
+#' @keywords internal
+pico_text <- function(counts, var) {
+  fmt <- function(n) format(n, big.mark = ",", trim = TRUE, scientific = FALSE)
+  total <- sum(counts$n)
+  lines <- sprintf("Study population (P): %s admissions", fmt(total))
+  if (all(is.na(counts$group))) return(list(lines = c(lines, "The exposure is a number, so admissions are compared across its values."), warnings = character(0)))
+  known <- counts[counts$group != "Unknown", ]
+  unknown <- sum(counts$n[counts$group == "Unknown"])
+  if (identical(var$kind, "binary")) {
+    n_i <- sum(known$n[known$group == "Yes"])
+    n_c <- sum(known$n[known$group == "No"])
+    lines <- c(lines, sprintf("Exposed (I), %s: %s", .text_label(var$label), fmt(n_i)),
+      sprintf("Comparison group (C), everyone else in P: %s", fmt(n_c)))
+    warn <- c(
+      if (total > 0 && n_i == 0) help_text("pico.no_exposed"),
+      if (total > 0 && n_c == 0) help_text("pico.no_comparison"),
+      if ((n_i > 0 && n_i < PE_MIN_EXPOSED)) sprintf(help_text("pico.few_exposed"), PE_MIN_EXPOSED))
+  } else {
+    lines <- c(lines, if (nrow(known)) sprintf("%s: %s%s", known$group, fmt(known$n), c(" (comparison group)", rep("", nrow(known) - 1L))))
+    warn <- c(if (nrow(known) == 1L) help_text("pico.one_group"),
+      if (nrow(known) > 1L && any(known$n[-1] < PE_MIN_EXPOSED)) sprintf(help_text("pico.few_group"), PE_MIN_EXPOSED))
+  }
+  list(lines = c(lines, if (unknown > 0) sprintf("Unknown: %s", fmt(unknown))), warnings = as.character(warn))
+}
+
+pico_ui <- function(counts, var) {
+  x <- pico_text(counts, var)
+  shiny::tagList(
+    shiny::div(class = "alert alert-primary", id = "pico_counts", lapply(x$lines, shiny::div),
+      shiny::p(class = "small mb-0 mt-1", help_text("pico.split"))),
+    lapply(x$warnings, function(w) shiny::div(class = "alert alert-warning", role = "alert", w)))
 }

@@ -31,6 +31,15 @@
   sprintf("Table 1 also describes %s, which were not adjusted for. ", .fmt_list(parts))
 }
 
+# Who the exposed are compared with (plan M6): the rest of the qualifying
+# admissions, never a group the investigator picked.
+.comparison_sentence <- function(study, lib) {
+  v <- lib[[study$exposure$variable]]
+  if (!identical(v$kind, "binary")) return("")
+  paste0(" Admissions with the exposure were compared with all other qualifying admissions",
+    if (isTRUE(v$unknown_ok)) ", except those whose exposure was not known." else ".")
+}
+
 #' Write the methods paragraph (pathway A association wording; pathway B
 #' conditional causal wording)
 #' @param study a `pe_study`
@@ -90,6 +99,8 @@ out_methods <- function(study, lib, results = list()) {
         sprintf(" Admissions with a present-on-admission code from %s were excluded.",
           .fmt_list(cs$title[cs$id %in% unlist(e$exclusions)]))
       } else "",
+      if (identical(e$admission_types, "nonelective"))
+        " Elective admissions were excluded; admissions with no recorded admission type were kept." else "",
       switch(e$icu_admission %||% "any",
         icu_only = " Only admissions whose admitting unit was an intensive care unit (ICU) were included.",
         no_icu = " Admissions whose admitting unit was an intensive care unit (ICU) were excluded.",
@@ -97,6 +108,7 @@ out_methods <- function(study, lib, results = list()) {
       if (!is.null(ov$at_risk$methods)) paste0(" ", ov$at_risk$methods) else ""
     ),
     exposure_text = if (!tte) .text_label(lib[[study$exposure$variable]]$label) else "",
+    comparison_sentence = if (tte) "" else .comparison_sentence(study, lib),
     outcome_text = .text_label(ov$label),
     covariate_sentence = if (length(covs)) sprintf("Adjusted models included %s. ", .fmt_list(cov_labels)) else
       "No covariates were chosen, so adjusted and unadjusted estimates are the same. ",
@@ -112,7 +124,12 @@ out_methods <- function(study, lib, results = list()) {
     se_text = if (identical(study$unit, "all_admissions")) ", with standard errors clustered by patient" else "",
     missing_sentence = if (!identical(ov$kind, "binary")) "Stays with a recorded length of zero or no recorded length were left out of the model. " else
       "Admissions with an unknown outcome were left out of the models. ",
-    trend_sentence = if (identical(study$exposure$variable, "admission_year")) "A test for linear trend entered admission year as a continuous term. " else "",
+    trend_sentence = if (identical(study$exposure$variable, "admission_year")) paste0("A test for linear trend entered admission year as a continuous term. ",
+      if (isTRUE(study$report$trend)) paste("Trends in yes/no characteristics across admission years were tested with",
+        if (identical(study$unit, "all_admissions")) "logistic regression with standard errors clustered by patient. " else "the Cochran-Armitage test. ")) else
+      if (!identical(ov$kind, "binary") && isTRUE(study$report$mean_difference)) sprintf(paste(
+        "We also report the difference in mean length of stay in days, from a linear regression with %s standard errors. "),
+        if (identical(study$unit, "all_admissions")) "patient-clustered" else "robust (HC1)") else "",
     sensitivity_rule = rule_other,
     sensitivity_sentence = if (.exposure_follows_rule(study, lib)) {
       paste("We did not repeat the analysis with the other diagnosis rule, because the exposure is itself defined by the principal diagnosis",

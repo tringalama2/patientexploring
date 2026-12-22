@@ -1,0 +1,7 @@
+label,group
+Emergency,nonelective
+Urgent,nonelective
+Trauma,nonelective
+Trauma Center,nonelective
+Newborn,nonelective
+Elective,elective
