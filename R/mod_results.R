@@ -61,35 +61,35 @@ mod_results_server <- function(id, state) {
     # Tabs per pathway (pathway B: plan M5 task 5).
     output$tabs <- shiny::renderUI({
       ns <- session$ns
-      common_end <- list(
-        bslib::nav_panel("Flow", shiny::plotOutput(ns("flow"), height = "560px")),
-        bslib::nav_panel("Sensitivity", shiny::p(class = "small text-muted", help_text("results.sensitivity")), shiny::uiOutput(ns("sensitivity"))),
-        bslib::nav_panel("Methods", shiny::uiOutput(ns("methods"))))
-      tabs <- if (identical(r()$study$pathway, "tte")) {
-        c(list(
-          bslib::nav_panel("Risks", shiny::p(class = "small text-muted", help_text("results.tte_effect")), shiny::uiOutput(ns("effect"))),
-          bslib::nav_panel("Table 1", gt::gt_output(ns("table1"))),
-          bslib::nav_panel("Table 1, weighted", gt::gt_output(ns("table1w"))),
-          bslib::nav_panel("Balance", shiny::p(class = "small text-muted", help_text("results.tte_balance")),
-            shiny::plotOutput(ns("love"), height = "420px"), shiny::uiOutput(ns("balance"))),
-          bslib::nav_panel("Diagnostics", shiny::plotOutput(ns("overlap"), height = "300px"), shiny::plotOutput(ns("weights"), height = "300px")),
-          bslib::nav_panel("Protocol", shiny::uiOutput(ns("protocol")))), common_end)
-      } else {
-        c(list(
-          bslib::nav_panel("Table 1", gt::gt_output(ns("table1"))),
-          bslib::nav_panel("Regression", shiny::uiOutput(ns("regression")))), common_end)
-      }
+      items <- out_result_items(r(), lib_load(), exact_counts = TRUE)
+      body <- function(key) switch(key,
+        flow = shiny::plotOutput(ns("flow"), height = "560px"),
+        table1 = gt::gt_output(ns("table1")),
+        table1w = gt::gt_output(ns("table1w")),
+        love = shiny::plotOutput(ns("love"), height = "420px"),
+        effect = shiny::uiOutput(ns("effect")),
+        regression = shiny::uiOutput(ns("regression")),
+        sensitivity = shiny::uiOutput(ns("sensitivity")),
+        protocol = shiny::uiOutput(ns("protocol")),
+        balance = shiny::uiOutput(ns("balance")),
+        overlap = shiny::plotOutput(ns("overlap"), height = "300px"),
+        weights = shiny::plotOutput(ns("weights"), height = "300px"))
+      # Title above, footnotes or legend beneath (AMA style).
+      block <- function(it) shiny::div(class = "mb-4",
+        shiny::h5(.item_heading(it)), body(it$key),
+        if (length(it$notes)) shiny::div(class = "small text-muted mt-2", lapply(it$notes, shiny::p, class = "mb-1")))
+      main <- Filter(function(it) !it$supplement, items)
+      supp <- Filter(function(it) it$supplement, items)
+      tabs <- c(
+        lapply(main, function(it) bslib::nav_panel(it$short, block(it))),
+        if (length(supp)) list(bslib::nav_panel("Supplement", lapply(supp, block))),
+        list(bslib::nav_panel("Methods", shiny::uiOutput(ns("methods")))))
       do.call(bslib::navset_tab, unname(tabs))
     })
     output$effect <- shiny::renderUI({
       e <- r()$effect
       if (is.null(e$risks)) return(shiny::div(class = "alert alert-warning", e$reason %||% "Not run: a feasibility check failed."))
-      tx <- out_effect_text(r(), lib_load(), exact_counts = TRUE)
-      shiny::tagList(
-        shiny::h5(tx$title),
-        .html_table(out_effect(e, exact_counts = TRUE)),
-        shiny::h6(class = "mt-3", "How to read this table"),
-        shiny::tags$ul(class = "small", lapply(tx$notes, shiny::tags$li)))
+      .html_table(out_effect(e, exact_counts = TRUE))
     })
     output$table1w <- gt::render_gt({
       shiny::req(r()$table1_weighted$gt)
