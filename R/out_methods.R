@@ -135,6 +135,15 @@ out_methods <- function(study, lib, results = list()) {
     } else {
       "No covariates were chosen, so the propensity score model had no covariates and the weights are 1. "
     }
+    fit_merged <- results$merged %||% list()
+    fit_constant <- results$constant %||% character(0)
+    vals$ps_sentence <- paste0(vals$ps_sentence,
+      if (length(fit_merged)) sprintf(
+        "In the propensity score model, categories with fewer than %d patients in either group were combined (%s). ",
+        PE_MIN_LEVEL_PER_ARM, paste(vapply(names(fit_merged), function(v)
+          sprintf("%s: %s", .text_label(lib[[v]]$label), paste(fit_merged[[v]], collapse = ", ")), ""), collapse = "; ")) else "",
+      if (length(fit_constant)) sprintf("%s had the same value for every patient and was left out of the model. ",
+        .fmt_list(vapply(fit_constant, function(v) lib[[v]]$label, ""))) else "")
     vals$missing_sentence <- "Admissions with an unknown outcome or a missing continuous covariate were left out. "
     vals$weightit_version <- as.character(utils::packageVersion("WeightIt"))
     vals$me_version <- as.character(utils::packageVersion("marginaleffects"))

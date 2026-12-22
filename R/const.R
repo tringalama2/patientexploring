@@ -96,6 +96,15 @@ PE_GRACE_DAYS <- 2L
 PE_NEW_USER_DAYS <- 365L
 PE_MIN_EVENTS <- 10L
 PE_MIN_EXPOSED <- 50L
+# Pathway B treatment model: a category of a covariate with fewer than this
+# many patients in either the intervention or the comparison group is
+# combined into PE_SMALL_GROUP_LABEL before the propensity score is fitted,
+# so one small group can't be all treated or all untreated (Steve chose this
+# default, 2026-12-21, after rare race groups blocked the CAP study). Table 1
+# keeps the original categories. Ordered covariates (library `ordered: true`)
+# are never combined.
+PE_MIN_LEVEL_PER_ARM <- 10L
+PE_SMALL_GROUP_LABEL <- "Other (small groups combined)"
 PE_MIN_EPV <- 10
 PE_MAX_SMD <- 0.10
 PE_MAX_STAB_WEIGHT <- 10

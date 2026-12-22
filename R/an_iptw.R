@@ -20,6 +20,50 @@
   list(data = d, dropped = sum(!ok))
 }
 
+# Combine each unordered categorical covariate's categories that have fewer
+# than PE_MIN_LEVEL_PER_ARM units in either group (Steve, 2026-12-21). Uses
+# group sizes only, never the outcome. Returns the data and what was merged.
+.merge_small_groups <- function(d, p, lib) {
+  merged <- list()
+  for (v in p$covariates[p$kinds[p$covariates] == "categorical"]) {
+    if (isTRUE(lib[[v]]$ordered)) next
+    tab <- table(factor(d[[v]]), d$.treat)
+    small <- rownames(tab)[apply(tab, 1, min) < PE_MIN_LEVEL_PER_ARM]
+    if (!length(small)) next
+    d[[v]][d[[v]] %in% small] <- PE_SMALL_GROUP_LABEL
+    merged[[v]] <- small
+  }
+  list(data = d, merged = merged)
+}
+
+# Covariate categories with no units in one group: the reason a propensity
+# score reaches 0 or 1. Returns one sentence per covariate, or character(0).
+.one_sided <- function(fit, lib) {
+  d <- fit$data
+  p <- fit$prep
+  out <- character(0)
+  for (v in p$covariates[p$kinds[p$covariates] %in% c("categorical", "binary")]) {
+    x <- d[[v]]
+    if (p$kinds[[v]] == "binary") x <- ifelse(x %in% 1L, "Yes", "No")
+    tab <- table(factor(x), d$.treat)
+    if (ncol(tab) < 2L) next
+    none_t <- rownames(tab)[tab[, "1"] == 0]
+    none_c <- rownames(tab)[tab[, "0"] == 0]
+    lab <- lib[[v]]$label %||% v
+    q <- function(l) {
+      one <- vapply(l, function(x) {
+        if (x == PE_SMALL_GROUP_LABEL && !is.null(fit$merged[[v]])) {
+          sprintf("\u201c%s\u201d (%s)", x, paste(fit$merged[[v]], collapse = ", "))
+        } else sprintf("\u201c%s\u201d", x)
+      }, "")
+      paste(one, collapse = ", ")
+    }
+    if (length(none_t)) out <- c(out, sprintf("%s: everyone recorded as %s was in the comparison group.", lab, q(none_t)))
+    if (length(none_c)) out <- c(out, sprintf("%s: everyone recorded as %s was in the intervention group.", lab, q(none_c)))
+  }
+  out
+}
+
 .ps_formula <- function(p) {
   rhs <- if (length(p$covariates)) paste(sprintf("`%s`", p$covariates), collapse = " + ") else "1"
   stats::as.formula(paste(".treat ~", rhs))
@@ -32,11 +76,21 @@
 #' @return a `pe_iptw` list: `w` (a `weightit` object), `data` (the units
 #'   used, with `.group` and `.treat`), `prep` (from [an_prepare()]),
 #'   `dropped` (units left out for missing values), `warnings` (from the
-#'   propensity model, e.g. fitted probabilities of 0 or 1)
+#'   propensity model, e.g. fitted probabilities of 0 or 1), `constant`
+#'   (covariates left out because every unit had the same value), `merged`
+#'   (named list: covariate -> its categories combined into
+#'   PE_SMALL_GROUP_LABEL)
 #' @keywords internal
 an_iptw <- function(df, study, lib) {
   p <- an_prepare(df, study, lib)
   x <- .iptw_data(p)
+  # A covariate with one value for every unit (insurance when the export has
+  # no coverage file) can't enter the model and broke the balance table
+  # (2026-12-21); it is left out and reported.
+  merged <- .merge_small_groups(x$data, p, lib)
+  x$data <- merged$data
+  constant <- p$covariates[vapply(p$covariates, function(v) length(unique(x$data[[v]])) < 2L, TRUE)]
+  p$covariates <- setdiff(p$covariates, constant)
   warns <- character(0)
   w <- withCallingHandlers(
     WeightIt::weightit(.ps_formula(p), data = x$data, method = "glm", estimand = "ATE", stabilize = TRUE),
@@ -45,7 +99,8 @@ an_iptw <- function(df, study, lib) {
       invokeRestart("muffleWarning")
     }
   )
-  structure(list(w = w, data = x$data, prep = p, dropped = x$dropped, warnings = unique(warns)), class = "pe_iptw")
+  structure(list(w = w, data = x$data, prep = p, dropped = x$dropped, warnings = unique(warns),
+    constant = constant, merged = merged$merged), class = "pe_iptw")
 }
 
 #' Covariate balance before and after weighting
@@ -58,7 +113,9 @@ an_iptw <- function(df, study, lib) {
 an_balance <- function(fit, study, lib) {
   p <- fit$prep
   bt <- cobalt::bal.tab(fit$w, un = TRUE, binary = "std", continuous = "std", s.d.denom = "pooled")$Balance
-  bt <- bt[rownames(bt) != "prop.score", , drop = FALSE]
+  # cobalt names the propensity-score row "prop.score", or "prop.score_<value>"
+  # when the score takes only two values (one binary covariate).
+  bt <- bt[!startsWith(rownames(bt), "prop.score"), , drop = FALSE]
   owner <- vapply(rownames(bt), function(r) {
     hit <- p$covariates[r == p$covariates | startsWith(r, paste0(p$covariates, "_"))]
     if (length(hit)) hit[which.max(nchar(hit))] else r
