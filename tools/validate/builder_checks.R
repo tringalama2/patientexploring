@@ -22,6 +22,11 @@
 #   27d  whether labs can be found by LOINC code, are numeric, and have a
 #        baseline before admission (cut-off and change-from-baseline rules)
 #   27e  how many vitals readings a stay has, and weights before and after
+#   27f  how far back each table reaches (a download limited to recent
+#        encounters hides earlier history, so a missing baseline is not a "no")
+#
+# Lab and vitals shares use only admissions the table can cover. Baseline
+# shares use admissions with a full year of that table before them.
 
 #' Run the builder checks
 #' @param con connection from pe_build_db()
@@ -49,6 +54,21 @@ builder_checks <- function(con) {
     from bc_adm a
     join std_medication_orders m on m.medication_orders_encounter_id = a.encounter_id and m.patient_id = a.patient_id")
   on.exit(try(DBI::dbExecute(con, "drop table if exists bc_med"), silent = TRUE), add = TRUE)
+
+  # 27f. Where each table's data starts: the 1st percentile of its dates, so a
+  # few stray early rows don't count as history. No date is printed.
+  src <- c(diagnoses = "diagnosis_start_date", medication_orders = "medication_order_start_date",
+    lab = "lab_collection_date", vitals = "vitals_date")
+  DBI::dbExecute(con, paste("create or replace temp table bc_start as", paste(sprintf(
+    "select '%s' as tbl, quantile_disc(%s, 0.01) as d0 from std_%s", names(src), src, names(src)), collapse = " union all ")))
+  on.exit(try(DBI::dbExecute(con, "drop table if exists bc_start"), silent = TRUE), add = TRUE)
+  cov <- .fc_q(con, "select s.tbl, count(a.encounter_id)::double as n,
+      count(*) filter (where a.t0 >= s.d0)::double as inside,
+      count(*) filter (where a.t0 >= s.d0 + 365)::double as full_year
+    from bc_start s cross join bc_adm a group by 1 order by 1")
+  out$table_reach <- tibble::tibble(table = cov$tbl, admissions = .fc_small(cov$n),
+    after_table_starts = .fc_share(cov$inside, cov$n), with_a_full_year_before = .fc_share(cov$full_year, cov$n))
+  covered <- function(tbl, days = 0L) sprintf("a.t0 >= (select d0 + %d from bc_start where tbl = '%s')", as.integer(days), tbl)
 
   # 27a. Fields a drug can be found by
   fields <- c(
@@ -153,14 +173,15 @@ builder_checks <- function(con) {
                count(*) filter (where v.d between a.t0 and a.discharge_date) as stay,
                count(*) filter (where v.d between a.t0 - 365 and a.t0 - 1) as prior
         from bc_adm a left join v on v.patient_id = a.patient_id and v.d between a.t0 - 365 and a.discharge_date
+        where %s
         group by 1)
       select count(*)::double as n, count(*) filter (where stay >= 1)::double as s1,
              count(*) filter (where stay >= 2)::double as s2, count(*) filter (where prior >= 1)::double as p1,
              count(*) filter (where stay >= 1 and prior >= 1)::double as both,
              (select count(distinct unit) from v)::double as units
-      from per", tests[[t]], nots[[t]]))
+      from per", tests[[t]], nots[[t]], covered("lab", 365L)))
     tibble::tibble(lab = t,
-      measure = c("Admissions", "... measured in the stay", "... measured twice or more in the stay",
+      measure = c("Admissions with a full year of labs before them", "... measured in the stay", "... measured twice or more in the stay",
         "... measured in the year before", "... in the stay and the year before", "Different unit spellings"),
       value = c(.fc_small(q$n), pct(c(q$s1, q$s2, q$p1, q$both), q$n), .fc_small(q$units)))
   }))
@@ -177,13 +198,13 @@ builder_checks <- function(con) {
         (select count(*) from vw where vw.patient_id = a.patient_id and has_w and d between a.t0 - 365 and a.t0 - 1) as w_pre,
         (select count(*) from vw where vw.patient_id = a.patient_id and has_w
            and d between a.discharge_date + 1 and a.discharge_date + 90) as w_post
-      from bc_adm a)
+      from bc_adm a where %s)
     select count(*)::double as n, count(*) filter (where k = 1)::double as k1, count(*) filter (where k > 1)::double as k2,
       count(*) filter (where days > 1)::double as days2, count(*) filter (where w_stay > 0)::double as ws,
       count(*) filter (where w_pre > 0)::double as wpre, count(*) filter (where w_post > 0)::double as wpost
-    from per", w))
+    from per", w, covered("vitals", 365L)))
   out$vitals <- tibble::tibble(
-    measure = c("Admissions", "... with one vitals row", "... with more than one row", "... with rows on more than one date",
+    measure = c("Admissions with a full year of vitals before them", "... with one vitals row", "... with more than one row", "... with rows on more than one date",
       "... with a weight on the stay", "... with a weight in the year before", "... with a weight in the 90 days after discharge"),
     value = c(.fc_small(v$n), pct(unlist(v[1, c("k1", "k2", "days2", "ws", "wpre", "wpost")]), v$n)))
   out

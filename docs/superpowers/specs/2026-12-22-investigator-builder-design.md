@@ -22,7 +22,8 @@ The app can only compare treatments we have shipped as code sets, and only use v
 | Outcomes and covariates | Diagnoses, medications, labs, vitals (including weight), readmission for a cause |
 | Lab and vitals rules | Cut-off, plus change from baseline |
 | Duration | Hospital days plus the discharge prescription. If the real data can't support that, fall back to hospital days only |
-| Real-data testing | The heart failure download, once complete |
+| Real-data testing | A right heart failure download of about 300 patients, with labs limited to 2023-2025 encounters. The full heart failure download was over 20 GB (2026-12-22) |
+| Download size | Investigators are advised to use 100 to 1,000 patients, encounters within 2020-2025 or less, and an export limited around an index event (2026-12-22) |
 
 Everything else in this document is Claude's proposal. The ones worth checking are listed in section 11.
 
@@ -36,9 +37,10 @@ Everything else in this document is Claude's proposal. The ones worth checking a
 | Generic names can carry strength and form | Names must be grouped into drugs | PEDB field dictionary; check 27 shows how often |
 | LOINC code is often blank; lab values can be text | Labs are found by LOINC code or by name; text results need rules | PEDB field dictionary |
 | Vitals are only BP, BMI, height and weight, dated to the encounter | Change between visits works. Change within one stay can't be timed | PEDB field dictionary |
+| Downloads are often limited to some encounters, to keep files small | Earlier labs and orders are missing, which can look like "never had it" (section 6, rule 9) | Steve, 2026-12-22 |
 | Dates are shifted per patient | Only intervals are used (existing rule) | CONTEXT.md |
 
-Check 27 (`tools/validate/builder_checks.R`) measures the unknowns on real data: blank names, usable stop dates, LOINC and unit completeness, baseline values, and vitals per stay. It prints counts and shares only.
+Check 27 (`tools/validate/builder_checks.R`) measures the unknowns on real data: blank names, usable stop dates, LOINC and unit completeness, baseline values, and vitals per stay. It prints counts and shares only. It also reports how far back each table reaches.
 
 ## 4. Approaches considered
 
@@ -119,7 +121,11 @@ The preview shows the size of each group and the drugs that matched. **It never 
 6. **Results like "<5" or ">1500"** are used only when they settle the rule. ">1500" is above 100, but does not settle "above 2000". Those that don't settle it count as not measured.
 7. **Day 0 labs.** The first value on day 0 is used, since later ones may follow treatment. If collection times are filled (check 27), a value taken after the first treatment order is not used as baseline.
 8. **No change without a baseline.** A change rule needs a baseline value. Otherwise the outcome is unknown.
-9. **Built definitions stay the investigator's own.** They carry the existing "not signed off by the Build Team" label (CONTEXT.md, custom code set).
+9. **Missing history is not "no".** The app works out where each table's data starts in this download. If the table doesn't cover the whole lookback before a patient's admission:
+   - a baseline medication or lab that isn't found is "not known" instead of "no";
+   - the new-user rule can't be confirmed for that patient. The flow step counts them, and a sensitivity analysis leaves them out.
+   - If this affects more than 20% of the cohort, the screen says which table is short and suggests a wider export.
+10. **Built definitions stay the investigator's own.** They carry the existing "not signed off by the Build Team" label (CONTEXT.md, custom code set).
 
 ## 7. Duration
 
@@ -173,13 +179,18 @@ Opening a study on a different download re-runs the definitions there. If a drug
 
 **Synthetic data (in the repo, in CI).** Planted answers for each rule, including the awkward cases: blank generic names, combination drugs, mixed units, "<5" results, missing baselines, gaps in a course.
 
-**Real data (Steve's Mac, heart failure download).** Aggregate checks that Steve runs locally. No patient data enters the repo or this project.
+**Real data (Steve's Mac, right heart failure download, about 300 patients).** Aggregate checks that Steve runs locally. No patient data enters the repo or this project.
 
 | Test | Study | What it proves |
 |---|---|---|
-| T9 | Heart failure admissions, IV vs. oral iron, both **built** in the app; iron deficiency by **ferritin and TSAT** | A built study gives the same groups as the signed-off iron sets (T6), and lab eligibility works |
-| T10 | Heart failure admissions; outcomes creatinine 1.5 times baseline, and heart failure readmission within 30 days | Change from baseline and cause-specific readmission |
+| T9 | IV vs. oral iron, both **built** in the app; iron deficiency by **ferritin and TSAT** | A built study gives the same groups as the signed-off iron sets (T6), and lab eligibility works |
+| T10 | Outcomes creatinine 1.5 times baseline, and heart failure readmission within 30 days | Change from baseline and cause-specific readmission |
 | T11 | IV loop diuretic for 3 days or less vs. 5 days or more, death by day 30 | Duration, and how often the fallback is needed |
+
+About 300 patients is enough to check that definitions pick the right patients. It is probably too few to run every study, because the app requires 50 patients per group and 10 events. So each test has two parts:
+
+1. **Definitions (must pass on real data):** the numbers of patients found, missed and not measured are right. This works at any size.
+2. **Full analysis (must pass on synthetic data):** the effect estimate matches a planted answer. On real data it runs only if the limits are met. Being stopped by the limits is a correct result, not a failure.
 
 These are software tests, not studies. T11 is confounded by how sick the patient is, and its result should not be interpreted. The diuretic is used because it should be common in this download and is given in hospital.
 
@@ -196,6 +207,7 @@ These are software tests, not studies. T11 is confounded by how sick the patient
 7. Duration groups can't overlap, but can leave a gap (such as 5 days vs. 7 or more). A patient who falls between them is censored from both.
 8. Drugs ordered for fewer than 11 patients are not listed by name.
 9. AKI ships as a DRAFT ready-made outcome using the creatinine part of the [KDIGO definition](https://pmc.ncbi.nlm.nih.gov/articles/PMC4089595): a rise of 0.3 mg/dL within 48 hours, or 1.5 times baseline within 7 days. The builder can make the second half but not the 48-hour half. Steve signs it off before it loses the DRAFT label.
+10. History that a limited download doesn't cover counts as "not known", never as "no" (section 6, rule 9).
 
 ## 12. Not in this phase
 

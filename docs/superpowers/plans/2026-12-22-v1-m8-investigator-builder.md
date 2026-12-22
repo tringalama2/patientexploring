@@ -18,7 +18,7 @@ Each part is its own branch and PR, and is useful without the next.
 
 | Part | Contents | Needs |
 |---|---|---|
-| 0 | Check 27 on real data | HF download (partial is fine for a first look) |
+| 0 | Check 27 on real data | Right heart failure (RHF) download, about 300 patients |
 | 1 | Custom variables, diagnosis and medication builders, built treatments, T9 (iron sets) | PR 27 merged, Part 0 output |
 | 2 | Labs, vitals, readmission, combining, eligibility, T9 (lab eligibility), T10 | Part 1 |
 | 3 | Duration, T11 | Part 1; Part 0 output for the fallback threshold |
@@ -79,7 +79,8 @@ lab_catalog(con)                     # -> name, loinc, unit, n_patients
 4. "Not measured" must never become FALSE, including through "any of" and "all of".
 5. No screen before the results shows an outcome count by treatment group.
 6. A patient's two copies in a duration study must always be resampled together.
-7. A stray `lib_load()` where a study is in hand makes a custom variable unknown at run time.
+7. History missing because the download was limited must be unknown, never "no" and never "new user confirmed".
+8. A stray `lib_load()` where a study is in hand makes a custom variable unknown at run time.
 
 ---
 
@@ -90,7 +91,8 @@ lab_catalog(con)                     # -> name, loinc, unit, n_patients
 **Files:** `tools/validate/builder_checks.R`, `tests/testthat/test-builder-checks.R` (both written with this plan, tested on synthetic data)
 
 - [x] Aggregate tables: blank medication fields, class labels, stop dates and course length by order type (all drugs, antibiotics), lab completeness, baseline creatinine, hemoglobin and ferritin, vitals per stay.
-- [ ] Steve runs it on the heart failure download.
+- [x] Table reach: where each table's data starts, and the share of admissions with a full year before them. Baseline shares use only those admissions.
+- [ ] Steve runs it on the RHF download.
 - [ ] Record the result in `docs/validation-results.md`, and settle: the 80% threshold, whether collection times are usable, whether LOINC alone can find common labs, whether `drug` grouping needs more rules.
 
 ---
@@ -136,6 +138,15 @@ lab_catalog(con)                     # -> name, loinc, unit, n_patients
 - [ ] Outcome template: first order from `from_day`. Use the library's `at_risk` field to drop patients already on the drug at time zero, with a flow step.
 - [ ] In a treatment-decision study, `from_day` can't be earlier than grace period + 1.
 
+### Task 4b: Table reach
+
+**Files:** `R/reach.R`, `R/feas.R`, `R/out_flow.R`, `inst/sql/study/new_user_med.sql`, `tests/testthat/test-reach.R`
+
+- [ ] Write failing tests: a medication table that starts 100 days before admission gives "not known" for an order that isn't found, and "yes" for one that is; a full-history table changes nothing, so existing results stay the same.
+- [ ] `table_reach(con)`: the start of each table's data (1st percentile of its dates, so stray early rows don't count), stored with the database.
+- [ ] Baseline definitions return unknown when nothing is found and the table doesn't cover the lookback.
+- [ ] Washout: count patients whose washout isn't fully covered at the new-user flow step, and add a sensitivity analysis without them. Above 20%, warn on screen and name the table.
+
 ### Task 5: The builder screens (includes M6 Task 3)
 
 **Files:** `R/mod_builder.R`, `R/mod_medpicker.R`, `R/mod_codepicker.R`, `R/mod_exposure.R`, `R/mod_outcome.R`, `R/mod_covariates.R`, `inst/text/help.yaml`, `tests/testthat/test-app-builder.R`
@@ -165,7 +176,7 @@ lab_catalog(con)                     # -> name, loinc, unit, n_patients
 - [ ] End-to-end test builds T9a through the screens.
 - [ ] `t9_built_iron.R` runs the same comparison on real data and prints group sizes and the number of patients classified differently.
 - [ ] Glossary terms for Steve's approval: custom variable, built treatment, active at admission.
-- [ ] Steve builds T9a in the Mac app from the heart failure download.
+- [ ] Steve builds T9a in the Mac app from the RHF download. Group sizes below the app's limits are expected; the check is that the right patients are found.
 
 ---
 
@@ -207,7 +218,7 @@ lab_catalog(con)                     # -> name, loinc, unit, n_patients
 ### Task 12: Part 2 acceptance
 
 - [ ] T9b: iron deficiency by ferritin and TSAT as eligibility, in CI and on real data. Report the overlap with E61.1.
-- [ ] T10: creatinine 1.5 times baseline and heart failure readmission, in CI with planted answers. The real-data script prints counts only.
+- [ ] T10: creatinine 1.5 times baseline and heart failure readmission, in CI with planted answers. The real-data script prints counts of patients found, missed and not measured. The effect estimate is tested on synthetic data only, unless the RHF cohort meets the app's limits.
 - [ ] User guide and design spec updated.
 
 ---
@@ -250,11 +261,11 @@ lab_catalog(con)                     # -> name, loinc, unit, n_patients
 ### Task 16: Part 3 acceptance
 
 - [ ] T11 in CI on synthetic loop diuretic courses with a known null effect.
-- [ ] T11 on the heart failure download: course lengths, the share unknown at discharge, whether the fallback was used, group sizes. Steve runs it.
+- [ ] T11 on the RHF download: course lengths, the share unknown at discharge, whether the fallback was used, group sizes. Steve runs it.
 - [ ] User guide chapter on duration, including when not to use it.
 
 ## After each part
 
 - Full suite with `NOT_CRAN=true`, and the data guard.
 - A review of the whole branch, one fix pass, then a PR.
-- Steve tries the part on the heart failure download before the next one starts.
+- Steve tries the part on the RHF download before the next one starts.
