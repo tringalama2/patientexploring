@@ -116,12 +116,15 @@ PE_SENS_GAPS <- "Patients without a usable lab result counted as not having the 
 #' @param con a connection from [pe_build_db()]
 #' @param study a valid `pe_study`
 #' @param lib from [lib_load()]
+#' @param reps resamples behind the intervals of a duration comparison
+#' @param progress called with the share done (duration comparisons), or NULL
 #' @return a `pe_results` list: `study`, `flow`, `table1`, `model`,
 #'   `feasibility`, `methods`, `sensitivity`, `codesets` (id, title, version,
 #'   draft), `sql` (the compiled study, no data), `warnings`
 #' @keywords internal
-pe_run_study <- function(con, study, lib = lib_load()) {
+pe_run_study <- function(con, study, lib = lib_load(), reps = PE_CCW_REPS, progress = NULL) {
   lib <- lib_for_study(study, lib)
+  if (.is_duration(study)) return(.run_duration(con, study, lib, reps, progress))
   if (identical(study$pathway, "tte")) return(.run_tte(con, study, lib))
   main <- .analyse(con, study, lib)
   other <- .other_rule(study)

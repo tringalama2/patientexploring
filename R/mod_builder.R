@@ -131,6 +131,7 @@ mod_builder_server <- function(id, state, role) {
       s <- study_with_definition(state$study, d)
       p <- c(.custom_problems(s), .custom_var_problems(s))
       if (length(p)) return(paste(p, collapse = " "))
+      if (identical(role, "outcome") && .is_duration(s)) return(help_text("duration.outcome"))
       if (identical(role, "outcome") && .tz_discharge(s) && !identical(lib_for_study(s, lib)[[attr(s, "new_id")]]$anchor, "discharge")) {
         return(help_text("builder.from_discharge"))
       }

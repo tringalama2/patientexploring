@@ -54,11 +54,14 @@ out_word <- function(results, path, exact_counts = FALSE) {
   fl <- if (exact_counts) results$flow else out_suppress_flow(results$flow, full = full[["Overall"]])
   fg <- if (exact_counts) results$flow_groups else out_suppress_groups(results$flow_groups, utils::tail(fl$n_units, 1), full = full)
   flow_gg <- out_flow(fl, fg)
+  dur <- .is_duration(results$study)
+  results$plots <- .export_plots(results, exact_counts)
   tte <- identical(results$study$pathway, "tte")
   m <- results$model
   extra <- list(
     table1 = if (!exact_counts) PE_SECONDARY_NOTE,
     flow = if (any(.flow_hidden(fg) == "secondary")) PE_SECONDARY_NOTE,
+    followed = if (dur && any(out_followed(results$effect, exact_counts) == PE_SECONDARY_MARK)) PE_SECONDARY_NOTE,
     sensitivity = if (!exact_counts && any(.near_all(results$sensitivity$n, full))) PE_SECONDARY_NOTE,
     effect = if (tte && !exact_counts && any(.near_full(results$effect$arms$n, results$effect$arms$arm, full))) PE_SECONDARY_NOTE,
     regression = c(
@@ -77,7 +80,9 @@ out_word <- function(results, path, exact_counts = FALSE) {
       love = if (!is.null(results$plots$love)) list(gg = results$plots$love, h = 0.6 + 0.3 * max(nrow(results$balance %||% data.frame()), 4)),
       effect = out_effect(results$effect, exact_counts, full),
       regression = out_regression(results$model, exact_counts),
-      sensitivity = if (tte) out_sensitivity_tte(results$sensitivity, exact_counts, full) else out_sensitivity(results$sensitivity, exact_counts, full),
+      risk_curve = if (!is.null(results$plots$risk_curve)) list(gg = results$plots$risk_curve, h = 3.8),
+      followed = out_followed(results$effect, exact_counts),
+      sensitivity = if (tte) out_sensitivity_tte(results$sensitivity, exact_counts, full, dur) else out_sensitivity(results$sensitivity, exact_counts, full),
       protocol = results$protocol,
       definitions = out_definitions(results$definitions, exact_counts),
       balance = out_balance(results$balance),
@@ -112,7 +117,18 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   tte <- identical(results$study$pathway, "tte")
   full <- results$table1$n_by_group
-  tabs <- if (tte) {
+  dur <- .is_duration(results$study)
+  tabs <- if (dur) {
+    list(
+      table1 = out_table1(results$table1, exact_counts),
+      effect = out_effect(results$effect, exact_counts, full),
+      followed = out_followed(results$effect, exact_counts),
+      protocol = results$protocol,
+      flow = out_flow_table(results$flow, exact_counts, results$flow_groups, full),
+      sensitivity = out_sensitivity_tte(results$sensitivity, exact_counts, full, duration = TRUE),
+      feasibility = results$feasibility[c("check", "status", "message")]
+    )
+  } else if (tte) {
     list(
       table1 = out_table1(results$table1, exact_counts),
       table1_weighted = out_table1_weighted(results$table1_weighted, results$table1$groups, exact_counts),
@@ -141,9 +157,10 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
     if (exact_counts) writeLines(c(paste("#", PE_EXACT_WARNING), readLines(f)), f)
     paths <- c(paths, f)
   }
-  for (n in names(results$plots %||% list())) {
+  plots <- .export_plots(results, exact_counts)
+  for (n in names(plots)) {
     f <- file.path(dir, paste0(n, ".png"))
-    ggplot2::ggsave(f, results$plots[[n]], width = 6.5, height = 4.5, dpi = 300, bg = "white")
+    ggplot2::ggsave(f, plots[[n]], width = 6.5, height = 4.5, dpi = 300, bg = "white")
     paths <- c(paths, f)
   }
   paths <- c(paths, out_word(results, file.path(dir, "results.docx"), exact_counts))

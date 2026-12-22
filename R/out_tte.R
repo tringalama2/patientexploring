@@ -45,6 +45,7 @@ out_protocol_table <- function(study, lib) {
     tab$Emulation[1] <- paste(tab$Emulation[1], "Patients for whom these could not be worked out, such as a lab not measured, were not eligible.")
     tab
   }
+  if (.is_duration(study)) return(extra(.protocol_duration(study, idx, ov, covs, rule, nu)))
   if (w$active || w$disch) return(extra(.protocol_m7(study, lib, w, idx, ov, covs, rule, nu)))
   extra(data.frame(
     Component = c("Eligibility criteria", "Treatment strategies", "Assignment procedures", "Follow-up period",
@@ -127,9 +128,10 @@ out_effect <- function(effect, exact_counts = FALSE, full = NULL) {
   if (is.null(effect$risks)) return(data.frame(Note = effect$reason %||% "No effect was estimated."))
   a <- effect$arms
   small <- !exact_counts && any(.sup_small(c(a$events, a$n - a$events), PE_SMALL_CELL_MAX))
-  note <- if (small) "Not shown: fewer than 11 patients with or without the outcome in the intervention or comparison group." else ""
+  dur <- !is.null(effect$censored) # a duration comparison (plan M8 part 3)
+  note <- if (small) .small_effect_note(dur) else ""
   hide <- function(x) if (small) "" else x
-  rbind(
+  out <- rbind(
     data.frame(Measure = paste("Risk,", effect$risks$arm), Patients = ifelse(!exact_counts & !.sup_small(a$n, PE_SMALL_CELL_MAX) & .near_full(a$n, a$arm, full),
       PE_SECONDARY_MARK, .fmt_n(a$n, exact_counts)),
       Events = .fmt_n(a$events, exact_counts),
@@ -139,7 +141,11 @@ out_effect <- function(effect, exact_counts = FALSE, full = NULL) {
       `Weighted estimate (95% CI)` = c(hide(.pp_ci(effect$rd$estimate, effect$rd$lo, effect$rd$hi)),
         hide(.fmt_est(effect$rr$estimate, effect$rr$lo, effect$rr$hi))), Note = note, check.names = FALSE)
   )
+  if (dur) out$Patients[1:2] <- out_followed(effect, exact_counts)[["Followed this duration"]]
+  out
 }
+.small_effect_note <- function(dur) sprintf("Not shown: fewer than 11 patients with or without the outcome in %s.",
+  if (dur) "one of the groups" else "the intervention or comparison group")
 
 #' Title and plain-language reading of the pathway B risk table
 #'
@@ -247,8 +253,10 @@ out_balance <- function(balance) {
 #' Pathway B sensitivity table for export
 #' @param sens `pe_results$sensitivity` (pathway B)
 #' @param exact_counts TRUE to skip suppression
+#' @param duration TRUE for a duration comparison: its groups are the shorter
+#'   and the longer course
 #' @keywords internal
-out_sensitivity_tte <- function(sens, exact_counts = FALSE, full = NULL) {
+out_sensitivity_tte <- function(sens, exact_counts = FALSE, full = NULL, duration = FALSE) {
   n <- .fmt_n(sens$n, exact_counts)
   ev <- .fmt_n(sens$events, exact_counts)
   if (!exact_counts) {
@@ -259,11 +267,13 @@ out_sensitivity_tte <- function(sens, exact_counts = FALSE, full = NULL) {
     ev[(d_n | d_e) & ev != "<11"] <- PE_SECONDARY_MARK
   }
   hide <- !exact_counts & .sup_small(sens$min_cell, PE_SMALL_CELL_MAX)
-  data.frame(Analysis = sens$analysis, Cohort = sens$description, Patients = n, Events = ev,
+  out <- data.frame(Analysis = sens$analysis, Cohort = sens$description, Patients = n, Events = ev,
     `Risk, comparison group` = ifelse(hide, "", .pct(sens$risk_control)),
     `Risk, intervention group` = ifelse(hide, "", .pct(sens$risk_treated)),
     `Risk difference, points (95% CI)` = ifelse(hide, "", .pp_ci(sens$rd, sens$rd_lo, sens$rd_hi)),
     `Risk ratio (95% CI)` = ifelse(hide, "", .fmt_est(sens$rr, sens$rr_lo, sens$rr_hi)),
-    Note = ifelse(hide, "Not shown: fewer than 11 patients with or without the outcome in the intervention or comparison group.", sens$note),
+    Note = ifelse(hide, .small_effect_note(duration), sens$note),
     check.names = FALSE)
+  if (duration) names(out)[5:6] <- c("Risk, shorter course", "Risk, longer course")
+  out
 }

@@ -29,9 +29,6 @@ t10_con <- function(d, env = parent.frame()) {
     lab(k, 0, "2160-0", "Creatinine", "mg/dL", 1), lab(k, 2, "2160-0", "Creatinine", "mg/dL", ifelse(d$aki[k], 1.6, 1.1))))
   con
 }
-hf_stay <- function(id, pid, date) list(enc = adm(id, pid = pid, date = as.character(date), encounterdischargedate = date + 6),
-  dx = rbind(dxrow("I50.9", "Hospital Problem", TRUE, start = date, enc = id, pid = pid), dxrow("I50.9", start = date, poa = "Y", enc = id, pid = pid)))
-
 t10_data <- local({
   g <- expand.grid(ferritin = c(50, 200, 400, NA), tsat = c(10, 30, NA))
   d <- g[rep(seq_len(nrow(g)), length.out = 480), ]

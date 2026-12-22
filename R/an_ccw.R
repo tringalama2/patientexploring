@@ -166,6 +166,26 @@ ccw_risk <- function(x, w, tail = attr(x, "tail"), freq = NULL) {
   list(risk = risk, curve = do.call(rbind, unname(curve)))
 }
 
+#' How many patients follow each plan, and why the others leave
+#' @inheritParams ccw_expand
+#' @return a list: `arms` (arm, n [copies that never leave], events among
+#'   them), `censored` (arm, copies, departed [left the plan], unknown [course
+#'   not known]), `events` (deaths among patients who follow either plan)
+#' @keywords internal
+ccw_counts <- function(course, plans, horizon, gap = PE_COURSE_GAP) {
+  cens <- ccw_censor_day(course, plans, gap)
+  death <- ifelse(is.na(course$death_day) | course$death_day > horizon + 1, Inf, course$death_day)
+  lost <- lapply(cens, function(cd) !is.na(cd) & cd <= pmin(death, horizon + 1))
+  unknown <- lapply(names(plans), function(a) lost[[a]] & course$reason == "unknown" & course$known_days <= plans[[a]][2])
+  s <- function(l) unname(vapply(l, sum, 0))
+  arm <- names(plans)
+  list(
+    arms = data.frame(arm = arm, n = s(lapply(lost, `!`)), events = s(lapply(lost, function(x) !x & is.finite(death)))),
+    censored = data.frame(arm = arm, copies = nrow(course), departed = s(Map(function(l, u) l & !u, lost, unknown)), unknown = s(unknown)),
+    events = sum(!Reduce(`&`, lost) & is.finite(death))
+  )
+}
+
 #' Compare two durations
 #'
 #' Confidence intervals are percentiles over resampled patients, so a
@@ -175,9 +195,8 @@ ccw_risk <- function(x, w, tail = attr(x, "tail"), freq = NULL) {
 #' @param reps number of resamples
 #' @param progress called with the share done, or NULL
 #' @return a list: `risks` (arm, risk, lo, hi), `rd` and `rr` (estimate, lo,
-#'   hi; the longer group minus, or over, the shorter), `curve`, `censored`
-#'   (counts by group and reason), `arms` (copies, uncensored copies at the end
-#'   of the decision period, events), `weights`, `failed` (resamples that gave
+#'   hi; the longer group minus, or over, the shorter), `curve`, `censored` and
+#'   `arms` (from [ccw_counts()]), `weights`, `failed` (resamples that gave
 #'   no estimate)
 #' @keywords internal
 ccw_effect <- function(course, covs, plans, horizon, gap = PE_COURSE_GAP, reps = PE_CCW_REPS, progress = NULL) {
@@ -199,22 +218,15 @@ ccw_effect <- function(course, covs, plans, horizon, gap = PE_COURSE_GAP, reps =
   est <- function(e, v) { q <- ci(v); list(estimate = e, lo = q[1], hi = q[2]) }
   r <- main$risk[arms]
   bands <- apply(boot, 1, ci)
-  cens <- ccw_censor_day(course, plans, gap)
   last <- attr(x, "last_day")
-  death <- ifelse(is.na(course$death_day), Inf, course$death_day)
-  lost <- lapply(arms, function(a) !is.na(cens[[a]]) & cens[[a]] <= pmin(death, horizon + 1))
-  names(lost) <- arms
-  unknown <- lapply(arms, function(a) lost[[a]] & course$reason == "unknown" & course$known_days <= plans[[a]][2])
-  names(unknown) <- arms
-  events <- vapply(arms, function(a) sum(!lost[[a]] & death <= horizon + 1), 0)
+  counts <- ccw_counts(course, plans, horizon, gap)
   list(
     risks = data.frame(arm = arms, risk = unname(r), lo = bands[1, ], hi = bands[2, ]),
     rd = est(r[[2]] - r[[1]], boot[2, ] - boot[1, ]),
     rr = est(r[[2]] / r[[1]], boot[2, ] / boot[1, ]),
     curve = main$curve,
-    censored = data.frame(arm = arms, copies = n, departed = vapply(arms, function(a) sum(lost[[a]] & !unknown[[a]]), 0),
-      unknown = vapply(arms, function(a) sum(unknown[[a]]), 0), row.names = NULL),
-    arms = data.frame(arm = arms, n = n, kept = vapply(arms, function(a) sum(!lost[[a]]), 0), events = events, row.names = NULL),
+    censored = counts$censored,
+    arms = counts$arms,
     weights = list(max = w$raw_max, warned = w$warned, values = w$weights[x$censored == 0L & x$day == last], arm = x$arm[x$censored == 0L & x$day == last]),
     last_day = last, failed = sum(!is.finite(boot[1, ]))
   )

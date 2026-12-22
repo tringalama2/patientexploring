@@ -30,7 +30,15 @@
         if (identical(e$admission_types, "nonelective")) "; elective admissions left out" else "")),
     if (length(.elig_vars(study))) shiny::tagList(
       shiny::tags$dt(class = "col-sm-4", "Also"), shiny::tags$dd(class = "col-sm-8", .uc_first(.elig_words(study, lib)))),
-    if (identical(study$pathway, "tte")) {
+    if (.is_duration(study)) {
+      l <- .duration_labels(study)
+      shiny::tagList(
+        shiny::tags$dt(class = "col-sm-4", "Durations"), shiny::tags$dd(class = "col-sm-8", if (is.null(study$strategies$treat)) "treatment not chosen" else
+          sprintf("%s for %s vs. %s, started within %s of admission (new users: none in the %d days before)", .strategy_label(study), l[["short"]], l[["long"]],
+            .n_days(study$strategies$grace_days), as.integer(study$strategies$new_user_days))),
+        shiny::tags$dt(class = "col-sm-4", "Estimand"), shiny::tags$dd(class = "col-sm-8",
+          "Effect of following each duration (per protocol), by cloning, censoring and weighting"))
+    } else if (identical(study$pathway, "tte")) {
       st <- study$strategies
       shiny::tagList(
         shiny::tags$dt(class = "col-sm-4", "Strategies"), shiny::tags$dd(class = "col-sm-8",
@@ -67,7 +75,7 @@ mod_analysis_server <- function(id, state) {
     run_msg <- shiny::reactiveVal(NULL)
     problems <- shiny::reactive(study_validate(state$study, lib)$errors)
     output$summary <- shiny::renderUI(.study_summary(state$study, lib))
-    output$what <- shiny::renderUI(shiny::p(help_text(if (identical(state$study$pathway, "tte")) "analysis.tte" else "analysis.what")))
+    output$what <- shiny::renderUI(shiny::p(help_text(if (.is_duration(state$study)) "analysis.duration" else if (identical(state$study$pathway, "tte")) "analysis.tte" else "analysis.what")))
     # Optional reports (plan M6), each shown only where it applies.
     offers <- shiny::reactive(c(
       if (!identical(state$study$pathway, "tte") && identical(state$study$outcome$variable, "los")) "mean_difference",
@@ -94,8 +102,10 @@ mod_analysis_server <- function(id, state) {
     shiny::observeEvent(input$run, {
       if (length(problems())) return()
       if (is.null(state$con)) return(run_msg("Load the data on the first screen, then run the analysis."))
-      r <- shiny::withProgress(message = "Running the analysis", value = 0.3,
-        phi_handle_error(pe_run_study(state$con, state$study, lib), "analysis", .app_log(state)))
+      dur <- .is_duration(state$study)
+      r <- shiny::withProgress(message = "Running the analysis", value = if (dur) 0 else 0.3,
+        detail = if (dur) "Resampling patients for the confidence intervals; this can take a few minutes.",
+        phi_handle_error(pe_run_study(state$con, state$study, lib, progress = if (dur) shiny::setProgress), "analysis", .app_log(state)))
       if (r$ok) {
         state$results <- r$value
         run_msg(NULL)

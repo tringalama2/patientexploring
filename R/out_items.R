@@ -66,6 +66,7 @@ out_result_items <- function(results, lib, exact_counts = FALSE) {
         short = "Table 3: Sensitivity")
     ), defs(1L)))
   }
+  if (.is_duration(study)) return(.duration_items(results, lib, exact_counts, item, flow, smd_note, hidden, defs))
   tx <- out_effect_text(results, lib, exact_counts)
   outc <- .text_label(lib[[study$outcome$variable]]$label)
   known <- any(startsWith(results$sensitivity$description %||% "", "Only patients with medication history"))

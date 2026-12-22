@@ -231,6 +231,8 @@ PE_MAX_DISCHARGE_RX_DAYS <- 30L
 # real export's labels are checked (check 13, check 25).
 PE_HOME_DISPOSITION_REGEX <- "HOME|SELF[- ]?CARE|AGAINST MEDICAL"
 PE_NOT_HOME_DISPOSITION_REGEX <- "HOSPICE|NURSING|FACILITY|HOSPITAL|REHAB"
+# The course-length preview groups anything this long or longer.
+PE_COURSE_PREVIEW_DAYS <- 15L
 # Weights are cut off at these percentiles (Cole and Hernan, Am J Epidemiol
 # 2008;168:656-64), and intervals come from this many resamples with this seed.
 PE_CCW_TRUNCATE <- c(0.01, 0.99)

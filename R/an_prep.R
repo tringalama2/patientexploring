@@ -126,8 +126,10 @@ an_prepare <- function(df, study, lib) {
   labels <- vapply(vars, function(v) lib[[v]]$label, "")
   u <- .unknown_as_category(df, vars, c(covariates, describe), kinds, lib)
   df <- u$df; kinds <- u$kinds
-  lv <- c(.control_label(study), .strategy_label(study))
-  df$.group <- factor(ifelse(df$treated %in% TRUE, lv[2], lv[1]), levels = lv)
+  # every patient is in both groups of a duration comparison (plan M8 part 3)
+  dur <- .is_duration(study)
+  lv <- if (dur) character(0) else c(.control_label(study), .strategy_label(study))
+  if (!dur) df$.group <- factor(ifelse(df$treated %in% TRUE, lv[2], lv[1]), levels = lv)
   list(
     df = df, exposure = "treated", exposure_kind = "binary", groups = lv,
     outcome = outcome, outcome_kind = kinds[[outcome]], covariates = covariates, describe = describe,

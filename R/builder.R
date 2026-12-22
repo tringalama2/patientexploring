@@ -229,7 +229,7 @@ builder_preview <- function(con, study, def, lib = lib_load()) {
   s$describe <- list()
   # count everyone the definition could keep or leave out
   for (k in c("require_vars", "exclude_vars")) if (length(s$eligibility[[k]])) s$eligibility[[k]] <- Filter(function(x) !identical(x, id), s$eligibility[[k]])
-  if (!identical(def$role, "outcome")) s$outcome$variable <- if (tr && .tz_discharge(s)) "readmit_30d" else "inhospital_death"
+  if (!identical(def$role, "outcome")) s$outcome$variable <- if (tr && .tz_discharge(s)) "readmit_30d" else if (tr && .is_duration(s)) "death_30d" else "inhospital_death"
   if (!tr) {
     # count the definition in the cohort before any treatment rule
     s["strategies"] <- list(NULL)

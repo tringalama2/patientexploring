@@ -69,6 +69,8 @@ mod_results_server <- function(id, state) {
         table1w = gt::gt_output(ns("table1w")),
         love = shiny::plotOutput(ns("love"), height = "420px"),
         effect = shiny::uiOutput(ns("effect")),
+        risk_curve = shiny::plotOutput(ns("risk_curve"), height = "360px"),
+        followed = shiny::uiOutput(ns("followed")),
         regression = shiny::uiOutput(ns("regression")),
         sensitivity = shiny::uiOutput(ns("sensitivity")),
         protocol = shiny::uiOutput(ns("protocol")),
@@ -93,6 +95,8 @@ mod_results_server <- function(id, state) {
       if (is.null(e$risks)) return(shiny::div(class = "alert alert-warning", e$reason %||% "Not run: a feasibility check failed."))
       .html_table(out_effect(e, exact_counts = TRUE))
     })
+    output$risk_curve <- shiny::renderPlot({ shiny::req(r()$plots$risk_curve); r()$plots$risk_curve })
+    output$followed <- shiny::renderUI(if (!is.null(r()$effect$censored)) .html_table(out_followed(r()$effect, exact_counts = TRUE)))
     output$table1w <- gt::render_gt({
       shiny::req(r()$table1_weighted$gt)
       gtsummary::as_gt(r()$table1_weighted$gt)
@@ -121,7 +125,7 @@ mod_results_server <- function(id, state) {
       width = function() PE_FLOW_WIDTH_IN * 96, height = function() attr(flow_plot(), "height_in") * 96)
     output$sensitivity <- shiny::renderUI({
       shiny::req(r()$sensitivity)
-      .html_table(if (identical(r()$study$pathway, "tte")) out_sensitivity_tte(r()$sensitivity, exact_counts = TRUE) else
+      .html_table(if (identical(r()$study$pathway, "tte")) out_sensitivity_tte(r()$sensitivity, exact_counts = TRUE, duration = .is_duration(r()$study)) else
         out_sensitivity(r()$sensitivity, exact_counts = TRUE))
     })
     output$methods <- shiny::renderUI({

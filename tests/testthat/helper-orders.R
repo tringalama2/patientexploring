@@ -21,3 +21,6 @@ put_orders <- function(con, orders) {
 hx <- function(pids) do.call(rbind, lapply(pids, function(p) rx(p, "2019-01-01", "lisinopril 10 mg tablet",
   medication_pharmaceutical_class = "ACE INHIBITORS", medication_therapeutic_class = "ANTIHYPERTENSIVES",
   medication_order_end_date = "2019-02-01")))
+# A heart failure admission of six days (T10, T11).
+hf_stay <- function(id, pid, date) list(enc = adm(id, pid = pid, date = as.character(date), encounterdischargedate = date + 6),
+  dx = rbind(dxrow("I50.9", "Hospital Problem", TRUE, start = date, enc = id, pid = pid), dxrow("I50.9", start = date, poa = "Y", enc = id, pid = pid)))

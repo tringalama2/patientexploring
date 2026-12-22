@@ -100,7 +100,7 @@ out_methods <- function(study, lib, results = list()) {
   e <- study$eligibility
   ov <- lib[[study$outcome$variable]]
   disch <- identical(ov$anchor %||% "t0", "discharge")
-  bounds <- timing_t0_bounds(if (disch) 0L else timing_horizon(ov))
+  bounds <- timing_t0_bounds(if (disch) 0L else .study_horizon(study, ov))
   h <- timing_horizon(ov)
   idx <- cs[cs$id == e$index_codeset, ]
   rule_main <- if (identical(e$dx_position, "principal")) "as the principal diagnosis" else "coded and present on admission"
@@ -139,7 +139,7 @@ out_methods <- function(study, lib, results = list()) {
       if (is.null(e$age_max)) " years or older" else sprintf(" to %d years", as.integer(e$age_max))),
     t0_min = .fmt_date(bounds[1]), t0_max = .fmt_date(bounds[2]),
     followup_text = if (h == 0) "follow-up through the end of the hospital stay" else
-      sprintf("at least %d days of follow-up after %s", h, if (disch) "discharge" else "admission"),
+      sprintf("at least %d days of follow-up after %s", h, if (disch) "discharge" else if (.is_duration(study)) "treatment started" else "admission"),
     exclusion_sentence = paste0(
       if (length(unlist(e$exclusions))) {
         sprintf(" Admissions with a present-on-admission code from %s were excluded.",
@@ -259,7 +259,13 @@ out_methods <- function(study, lib, results = list()) {
     vals$weightit_version <- as.character(utils::packageVersion("WeightIt"))
     vals$me_version <- as.character(utils::packageVersion("marginaleffects"))
   }
-  txt <- paste(readLines(.lib_file("text", "methods", if (tte) "tte.md" else "association.md"), warn = FALSE), collapse = "\n")
+  if (.is_duration(study)) {
+    vals <- utils::modifyList(vals, .duration_methods(study, results, vals$treat_set))
+    vals$ps_sentence <- sub("propensity score model", "weight models", sub("so the propensity score model had no covariates and the weights are 1",
+      "so the weights depend only on the day", sub("The propensity score model (logistic regression of treatment)", "The weight models", vals$ps_sentence, fixed = TRUE), fixed = TRUE), fixed = TRUE)
+    vals$ps_sentence <- sub("patients in either group", "patients", vals$ps_sentence, fixed = TRUE)
+  }
+  txt <- paste(readLines(.lib_file("text", "methods", if (.is_duration(study)) "tte_duration.md" else if (tte) "tte.md" else "association.md"), warn = FALSE), collapse = "\n")
   .fill(txt, vals)
 }
 

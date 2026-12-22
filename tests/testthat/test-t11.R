@@ -66,7 +66,7 @@ test_that("T11: durations that make no difference are reported as making none", 
   # other gaps, the other diagnosis rule; nothing about hospital days, which
   # only matters when discharge prescriptions were used
   expect_equal(r$sensitivity$analysis[1], "Main")
-  expect_true(all(c("Up to 0 days without an order don't end a course", "Up to 2 days without an order don't end a course") %in% r$sensitivity$description))
+  expect_true(all(c("No gap allowed within a course", "A gap of up to 2 days allowed within a course") %in% r$sensitivity$description))
   expect_false(any(grepl("ospital days only", r$sensitivity$description)))
   expect_false(any(grepl("grace", r$sensitivity$description)))
   cn <- r$effect$censored
@@ -98,11 +98,11 @@ test_that("T11: a comparison the orders can't support isn't run, and says why", 
   r <- pe_run_study(t11_con(d, no_stop = 1:80), t11_study(), reps = 5L)
   f <- r$feasibility[r$feasibility$check == "known_course", ]
   expect_equal(f$status, "hard_fail")
-  expect_match(f$message, "furosemide injection")
+  expect_match(f$message, "no stop date: furosemide")
   expect_null(r$effect$risks)
   expect_match(r$effect$reason, "check failed")
   # a drug behind fewer than 11 of them is not named
-  r <- pe_run_study(t11_con(d[1:40, ], no_stop = 1:9), t11_study(), reps = 5L)
+  r <- pe_run_study(t11_con(d[1:36, ], no_stop = 1:9), t11_study(), reps = 5L)
   f <- r$feasibility[r$feasibility$check == "known_course", ]
   expect_equal(f$status, "hard_fail")
   expect_no_match(f$message, "furosemide")
@@ -118,4 +118,69 @@ test_that("T11: a comparison the orders can't support isn't run, and says why", 
   d <- t11_data[1:300, ]; d$death <- NA; d$death[1:5] <- 8
   r <- pe_run_study(t11_con(d), t11_study(), reps = 5L)
   expect_equal(r$feasibility$status[r$feasibility$check == "events"], "hard_fail")
+})
+
+test_that("T11: outputs name the method, the groups and the limit, and hide small counts", {
+  source_t11()
+  con <- t11_con()
+  s <- t11_study()
+  r <- pe_run_study(con, s, reps = 20L)
+  lib <- lib_load()
+  items <- out_result_items(r, lib)
+  expect_equal(vapply(items, `[[`, "", "label")[1:8], c("Figure 1", "Table 1", "Figure 2", "Table 2", "Table 3", "Table 4", "eTable 1", "eFigure 1"))
+  notes <- unlist(lapply(items, `[[`, "notes"))
+  expect_true(any(grepl("improve quickly often get shorter courses", notes)))
+  p <- r$protocol
+  expect_match(p$Emulation[7], "bmj.k182"); expect_match(p$Emulation[7], "dyaa057")
+  expect_match(p[["Target trial"]][2], "for 3 days or less. 2. IV loop diuretic for 5 days or more", fixed = TRUE)
+  m <- r$methods
+  expect_no_match(m, "\\{\\{|propensity|in hospital\\b.*only days in hospital")
+  expect_match(m, "cloning, censoring and weighting"); expect_match(m, "improve quickly often get shorter courses")
+  expect_match(m, "3 days or less and 5 days or more")
+  e <- out_effect(r$effect)
+  expect_equal(e$Measure[1:2], c("Risk, 3 days or less", "Risk, 5 days or more"))
+  dir <- withr::local_tempdir()
+  out_bundle(r, dir)
+  expect_true(all(c("effect.csv", "followed.csv", "risk_curve.png", "results.docx", "study.json") %in% list.files(dir)))
+  expect_false(any(grepl("table1_weighted|balance|love", list.files(dir))))
+  # one small count: it and one other are hidden, and so are the risks when
+  # few died
+  x <- r$effect
+  x$censored$departed <- c(4, 200); x$arms$n <- x$censored$copies - x$censored$departed - x$censored$unknown
+  f <- out_followed(x)
+  expect_equal(f[["Had a different length of treatment"]], c("<11", "200"))
+  expect_equal(f[["Followed this duration"]][1], PE_SECONDARY_MARK)
+  expect_equal(out_effect(x)$Patients[1], PE_SECONDARY_MARK)
+  r$effect$arms$events[1] <- 5
+  expect_null(.export_plots(r, FALSE)$risk_curve)
+  expect_false(is.null(.export_plots(r, TRUE)$risk_curve))
+  expect_match(out_effect(r$effect)$Note[1], "one of the groups")
+})
+
+test_that("T11: under hospital days only, every title and text says so", {
+  source_t11()
+  d <- t11_data; d$want[d$id %% 4 == 0] <- 6
+  r <- pe_run_study(t11_con(d, rx = ifelse(d$id %% 4 == 0, 90, NA)), t11_study(), reps = 5L)
+  items <- out_result_items(r, lib_load())
+  title <- function(k) Filter(function(i) i$key == k, items)[[1]]$title
+  for (k in c("effect", "risk_curve", "followed")) expect_match(title(k), "in Hospital")
+  expect_match(r$methods, "5 days or more in hospital"); expect_match(r$methods, "Only days in hospital were counted")
+  expect_match(r$protocol$Emulation[2], "Only days in hospital were counted")
+})
+
+test_that("the preview shows course lengths and what isn't known, never the outcome", {
+  source_t11()
+  d <- t11_data[1:120, ]
+  con <- t11_con(d, no_stop = 1:12)
+  p <- course_preview(con, t11_study())
+  expect_equal(p$patients, 120)
+  expect_equal(sum(p$days$patients), 120)
+  expect_named(p, c("patients", "days", "unknown", "home_unusable", "fits"))
+  expect_equal(p$unknown, sum(is.na(d$death[1:12]) | d$death[1:12] > 2))
+  x <- course_preview_text(p, t11_study())
+  expect_match(x[1], "120 patients start"); expect_match(paste(x, collapse = " "), "isn't known")
+  expect_no_match(paste(x, collapse = " "), "died|death|outcome")
+  # nobody qualifies
+  s <- t11_study(); s$eligibility$age_min <- 90L
+  expect_match(course_preview_text(course_preview(con, s), s), "No patients")
 })

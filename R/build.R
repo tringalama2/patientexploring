@@ -75,6 +75,10 @@ build_analytic <- function(con, study, lib = lib_load(), codesets = list()) {
       }, 0)
     }
     checks <- .set_drug_checks(con, study, lib)
+    if (.is_duration(study)) {
+      data <- .duration_outcome(data, study, lib)
+      checks <- rbind(checks, .known_course_check(con, study, data))
+    }
     ov <- lib[[study$outcome$variable]]
     if (identical(ov$template, "med_start_after") && nrow(data)) {
       open <- DBI::dbGetQuery(con, "select unit_id from s_units where discharge_date is null")$unit_id

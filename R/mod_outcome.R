@@ -8,6 +8,7 @@ outcome_choices <- function(lib, study) {
   if (identical(study$pathway, "tte")) {
     sets <- c(study$strategies$treat, study$strategies$control)
     ch <- ch[vapply(ch$id, function(v) identical(lib[[v]]$kind, "binary") && !isTRUE(lib[[v]]$params$codeset %in% sets), TRUE), ]
+    if (.is_duration(study)) ch <- ch[vapply(ch$id, function(v) .has_event_date(lib[[v]]), TRUE), ]
   }
   ch
 }
@@ -30,14 +31,15 @@ mod_outcome_server <- function(id, state) {
     menu <- shiny::reactiveVal(NULL)
     shiny::observe({
       s <- state$study
-      ch <- outcome_choices(lib_for_study(s[c("custom_variables", "custom_codesets")], lib), list(pathway = s$pathway))
+      ch <- outcome_choices(lib_for_study(s[c("custom_variables", "custom_codesets")], lib), list(pathway = s$pathway, strategies = if (.is_duration(s)) list(duration = TRUE)))
       if (!identical(ch, shiny::isolate(menu()))) menu(ch)
     })
     output$choices <- shiny::renderUI({
       shiny::req(menu())
       ch <- menu()
-      shiny::radioButtons(session$ns("outcome"), "Outcome", choiceNames = ch$label, choiceValues = ch$id,
-        selected = shiny::isolate(state$study$outcome$variable) %||% character(0), width = "100%")
+      note <- if (shiny::isolate(.is_duration(state$study))) shiny::p(class = "small text-muted", help_text("duration.outcome"))
+      shiny::tagList(note, shiny::radioButtons(session$ns("outcome"), "Outcome", choiceNames = ch$label, choiceValues = ch$id,
+        selected = shiny::isolate(state$study$outcome$variable) %||% character(0), width = "100%"))
     })
     shiny::observeEvent(state$study_rev, shiny::updateRadioButtons(session, "outcome", selected = state$study$outcome$variable %||% character(0)), ignoreInit = TRUE)
     shiny::observeEvent(input$outcome, {

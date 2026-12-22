@@ -26,7 +26,7 @@ t11_study <- function(index = "hf_v1") {
   s$title <- "T11"
   s$eligibility$index_codeset <- index
   s <- study_add_custom_medset(s, "IV loop diuretic", data.frame(
-    field = c(rep("generic", length(T11_DRUGS)), rep("route", 3)),
+    field = c(rep("drug", length(T11_DRUGS)), rep("route", 3)),
     value = c(T11_DRUGS, "INTRAVENOUS", "INJECTION", "IV"),
     match = c(rep("prefix", length(T11_DRUGS)), rep("exact", 3))))
   s$strategies$treat <- attr(s, "new_id")

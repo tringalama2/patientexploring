@@ -10,7 +10,8 @@
 # Pathway B has no exposure; before a treatment is chosen it counts the
 # eligible index admissions, after that the new users among them.
 .count_study <- function(study) {
-  study$outcome$variable <- study$outcome$variable %||% "inhospital_death"
+  # a duration study needs an outcome with a date (plan M8 part 3)
+  study$outcome$variable <- study$outcome$variable %||% if (.is_duration(study)) "death_30d" else "inhospital_death"
   study$covariates <- list()
   study$describe <- list()
   if (identical(study$pathway, "tte")) {

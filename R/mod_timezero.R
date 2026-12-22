@@ -16,8 +16,11 @@ mod_timezero_ui <- function(id) {
 mod_timezero_server <- function(id, state) {
   shiny::moduleServer(id, function(input, output, session) {
     lib <- lib_load()
+    duration <- shiny::reactive(.is_duration(state$study))
     output$choice <- shiny::renderUI({
       state$study_rev
+      if (duration()) return(shiny::tagList(shiny::p(help_text("timezero.duration")),
+        shiny::p(class = "small text-muted fst-italic", help_text("limits.washout"))))
       s <- shiny::isolate(state$study)
       if (!identical(s$pathway, "tte")) return(shiny::p(help_text("timezero.fixed")))
       shiny::tagList(
@@ -30,7 +33,7 @@ mod_timezero_server <- function(id, state) {
     })
     shiny::observeEvent(input$anchor, {
       a <- input$anchor
-      if (identical(a, state$study$time_zero$anchor %||% "admission_date")) return()
+      if (duration() || identical(a, state$study$time_zero$anchor %||% "admission_date")) return()
       .app_edit(state, function(s) { s$time_zero$anchor <- a; s }, lib)
     })
     output$timeline <- shiny::renderPlot(timeline_plot(state$study, lib))
