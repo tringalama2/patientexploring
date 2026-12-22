@@ -8,7 +8,7 @@ test_that("the shipped library loads with the core and comorbidity variables", {
   )
   expect_true(all(core %in% names(lib)))
   expect_setequal(setdiff(names(lib), core)[!startsWith(setdiff(names(lib), core), "elix_")],
-    c("charlson_score", "charlson_score_quan2011", "hfrs_score", "hfrs_group", "cirrhosis", "icu_admit", "icu_transfer", "death_30d_discharge"))
+    c("charlson_score", "charlson_score_quan2011", "hfrs_score", "hfrs_group", "cirrhosis", "anemia", "icu_admit", "icu_transfer", "death_30d_discharge"))
   expect_equal(lib$readmit_30d$anchor, "discharge")
   expect_equal(lib$death_30d$params$days, 30L)
 })

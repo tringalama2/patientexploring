@@ -685,13 +685,13 @@ fresno_checks <- function(con, data_dir = NULL) {
       FROM std_medication_orders o
       WHERE regexp_matches(upper(concat_ws(' ', o.medication_generic_name, o.medication_name, o.medication_pharmaceutical_class,
               o.medication_pharmaceutical_subclass, o.medication_therapeutic_class)),
-            'IRON|FERR|FERUMOXYTOL|FERROUS|FERRIC')),
+            '(^|[^A-Z])IRON|FERR|FERUMOXYTOL')),
     fea AS (
       SELECT h.encounter_id, h.t0, h.discharge_date, f.*,
              date_diff('day', h.t0, f.medication_order_start_date) AS d_adm,
              date_diff('day', h.discharge_date, f.medication_order_start_date) AS d_dis,
              f.medication_orders_encounter_id = h.encounter_id AS same_enc
-      FROM hfna h JOIN fe f ON f.patient_id = h.patient_id
+      FROM (SELECT * FROM hf WHERE alive) h JOIN fe f ON f.patient_id = h.patient_id
       WHERE f.medication_orders_encounter_id = h.encounter_id
          OR f.medication_order_start_date BETWEEN h.t0 - 365 AND h.discharge_date + 30
          OR f.medication_order_ordered_date BETWEEN h.t0 AND h.discharge_date)",
@@ -738,7 +738,7 @@ fresno_checks <- function(con, data_dir = NULL) {
      FROM named GROUP BY 1 ORDER BY 1", hf_cte))
   out$hf_iron_name_match <- tibble::tibble(
     route = rep(ns$rtype, 3),
-    measure = rep(c("iron orders (admissions in the fallback cohort)", "... with a blank generic name",
+    measure = rep(c("iron orders (heart failure admissions alive at discharge)", "... with a blank generic name",
       "... found by the app's iron set for that route"), each = nrow(ns)),
     value = c(.fc_small(ns$n), .fc_share(ns$blank, ns$n), .fc_share(ns$matched, ns$n))
   )
@@ -769,7 +769,7 @@ fresno_checks <- function(con, data_dir = NULL) {
   out$hf_iron_timing <- do.call(rbind, lapply(seq_len(nrow(tm)), function(i) {
     r <- tm[i, ]
     tibble::tibble(
-      measure = paste0(r$rtype, c(" iron: admissions with an order (alive, no anemia)", ": started before admission (365 days)",
+      measure = paste0(r$rtype, c(" iron: admissions with an order (alive at discharge)", ": started before admission (365 days)",
         ": started during the stay", ": started on the discharge day", ": started 1-30 days after discharge", ": no start date",
         ": outpatient-mode order on the admission encounter", ": ordered on the discharge day")),
       value = c(.fc_small(r$n), .fc_share(c(r$before, r$stay, r$dday, r$after, r$undated, r$out_mode, r$ord_dday), rep(r$n, 7))))
@@ -786,7 +786,8 @@ fresno_checks <- function(con, data_dir = NULL) {
        GROUP BY 1),
      g AS (SELECT c.cohort, coalesce(h.iv, false) AS iv, coalesce(h.po, false) AS po
            FROM (SELECT 'T6 cohort' AS cohort, encounter_id FROM t6
-                 UNION ALL SELECT 'Fallback (alive, no anemia)', encounter_id FROM hfna) c
+                 UNION ALL SELECT 'Fallback (alive, no anemia)', encounter_id FROM hfna
+                 UNION ALL SELECT 'All alive at discharge (anemia included, Steve 2026-12-22)', encounter_id FROM hf WHERE alive) c
            LEFT JOIN hit h USING (encounter_id))
      SELECT cohort, count(*)::DOUBLE AS n,
             count(*) FILTER (WHERE iv AND po)::DOUBLE AS both, count(*) FILTER (WHERE iv AND NOT po)::DOUBLE AS iv_only,
@@ -982,19 +983,21 @@ fc_readiness <- function(con, data_dir) {
 
   # The T6 study itself, and a fallback without the E61.1 requirement, run
   # through the app's own engine: flow counts and feasibility checks.
+  # T6 as Steve chose on 2026-12-22 (anemia included and adjusted for, no
+  # iron deficiency code required), and the original plan for comparison.
   t6 <- study_new("tte")
   t6$eligibility$index_codeset <- "hf_v1"
-  t6$eligibility$also_required <- list("iron_deficiency_v1")
-  t6$eligibility$exclusions <- list("anemia_v1")
   t6$time_zero$anchor <- "discharge_date"
   t6$strategies$treat <- "iron_iv_v1"
   t6$strategies$control <- "iron_oral_v1"
   t6$strategies$new_user_days <- 90L
   t6$outcome$variable <- "readmit_30d"
-  t6$covariates <- list("age", "sex", "elix_count")
+  t6$covariates <- list("age", "sex", "elix_count", "anemia")
   fb <- t6
-  fb$eligibility$also_required <- list()
-  runs <- list(`T6 (E61.1, no anemia)` = t6, `Fallback (no anemia, E61.1 not required)` = fb)
+  fb$eligibility$also_required <- list("iron_deficiency_v1")
+  fb$eligibility$exclusions <- list("anemia_v1")
+  fb$covariates <- list("age", "sex", "elix_count")
+  runs <- list(`T6 (anemia included and adjusted for)` = t6, `Original plan (E61.1, no anemia)` = fb)
   reg(FALSE) # the engine registers its own code sets
   res <- lapply(runs, function(st) tryCatch(pe_run_study(con, st, lib_load()),
     error = function(e) structure(list(), error_class = class(e)[1])))
@@ -1026,12 +1029,15 @@ fc_readiness <- function(con, data_dir) {
              upper(trim(coalesce(nullif(trim(o.medication_generic_name), ''), o.medication_name))) AS nm, o.medication_route
            FROM ix JOIN std_medication_orders o ON o.patient_id = ix.patient_id
             AND o.medication_order_start_date BETWEEN ix.t0 AND ix.discharge_date + 1
-           WHERE regexp_matches(upper(concat_ws(' ', o.medication_generic_name, o.medication_name)), 'IRON|FERR|FERUMOXYTOL'))
+           WHERE regexp_matches(upper(concat_ws(' ', o.medication_generic_name, o.medication_name)), '(^|[^A-Z])IRON|FERR|FERUMOXYTOL'))
      SELECT (SELECT count(*) FROM ix)::DOUBLE AS adm,
        (SELECT count(DISTINCT encounter_id) FROM m WHERE regexp_matches(upper(coalesce(medication_route, '')), 'INTRAVEN|^IV|INJECT|INFUS'))::DOUBLE AS iv,
        (SELECT count(DISTINCT encounter_id) FROM m WHERE regexp_matches(upper(coalesce(medication_route, '')), 'ORAL|^PO|MOUTH|TUBE'))::DOUBLE AS po,
        (SELECT count(DISTINCT encounter_id) FROM m WHERE same_enc AND mode LIKE 'OUTPATIENT%%')::DOUBLE AS disch_rx,
-       (SELECT count(*) FROM ix WHERE regexp_matches(upper(coalesce(discharge_disposition, '')), 'HOSPICE'))::DOUBLE AS hospice",
+       (SELECT count(*) FROM ix WHERE regexp_matches(upper(coalesce(discharge_disposition, '')), 'HOSPICE'))::DOUBLE AS hospice,
+       (SELECT count(DISTINCT encounter_id) FROM m)::DOUBLE AS treated,
+       (SELECT count(DISTINCT m.encounter_id) FROM m JOIN d_admission_dx x ON x.encounter_id = m.encounter_id
+         WHERE x.poa_not_no AND (x.icd10_norm = 'E611' OR starts_with(x.icd10_norm, 'D50')))::DOUBLE AS coded",
     format(PE_ENROLL_START), format(PE_DATA_END), .cs_table("hf_v1"), .cs_match("x.icd10_norm")))
   enough <- function(n) ifelse(n >= 11, "enough", "too few")
   t6f <- res[[1]]$feasibility
@@ -1043,10 +1049,11 @@ fc_readiness <- function(con, data_dir) {
       "Confirm oral iron names and routes (admissions with an oral iron order)",
       "Confirm discharge prescriptions sit on the admission encounter (outpatient-mode iron order on it)",
       "Confirm the hospice spelling (heart failure admissions discharged to hospice)",
-      "Run the T6 study (all feasibility checks pass)",
-      "Run the fallback study without E61.1 (all feasibility checks pass)"),
-    count = c(.fc_small(c(nm$iv, nm$po, nm$disch_rx, nm$hospice)), "", ""),
-    answer = c(enough(c(nm$iv, nm$po, nm$disch_rx, nm$hospice)), run_ok(t6f), run_ok(fbf))
+      "Run the T6 study, anemia included (all feasibility checks pass)",
+      "Run the original plan, E61.1 without anemia (all feasibility checks pass)",
+      "Iron-treated heart failure admissions with iron deficiency coded (E61.1 or D50, present on admission)"),
+    count = c(.fc_small(c(nm$iv, nm$po, nm$disch_rx, nm$hospice)), "", "", .fc_small(nm$coded)),
+    answer = c(enough(c(nm$iv, nm$po, nm$disch_rx, nm$hospice)), run_ok(t6f), run_ok(fbf), .fc_share(nm$coded, nm$treated))
   )
   out
 }
