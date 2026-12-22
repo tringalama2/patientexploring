@@ -10,7 +10,7 @@
 # review). The encounter kind comes from the order's own flag, or the
 # encounters table when the flag is blank; when neither knows, it isn't counted
 # as a clinic order.
-.reach_sql <- function(days) {
+.reach_sql <- function(days, units = "s_units") {
   sprintf(paste0(
     "create or replace temp table s_reach as\n",
     "with enc as (\n",
@@ -23,7 +23,7 @@
     "    and (m.medication_orders_encounter_is_inpatient is not null or e.encounter_id is not null)\n),\n",
     "hist as (\n",
     "  select avg((f.first_order < u.t0 - %d)::integer) as share\n",
-    "  from s_units u join (select patient_id, min(medication_order_start_date) as first_order\n",
+    "  from ", units, " u join (select patient_id, min(medication_order_start_date) as first_order\n",
     "    from std_medication_orders group by 1) f using (patient_id)\n),\n",
     "pts as (select count(distinct patient_id)::double as n from std_medication_orders)\n",
     "select (select quantile_disc(medication_order_start_date, %s) from std_medication_orders) as med_start,\n",
@@ -74,7 +74,7 @@
   if (!length(study$custom_codesets)) return(NULL)
   tte <- identical(study$pathway, "tte")
   is_med <- function(v) isTRUE(lib[[v]]$custom) && startsWith(lib[[v]]$template, "med_")
-  others <- Filter(is_med, unique(c(study$outcome$variable, as.character(unlist(study$covariates)))))
+  others <- Filter(is_med, .with_parts(study, unique(c(study$outcome$variable, as.character(unlist(study$covariates))))))
   out <- list()
   if (!tte) {
     ex <- study$exposure$variable

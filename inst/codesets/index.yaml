@@ -304,3 +304,12 @@
     newborn, trauma). HCUP's NIS ELECTIVE field counts only the elective
     type as elective. A draft until check 24 shows the Fresno export's
     spellings. Plan M6.
+- id: creatinine_v1
+  title: Creatinine in serum or plasma (LOINC 2160-0)
+  kind: lab
+  file: creatinine_v1.csv
+  version: 1
+  source_citation: >-
+    LOINC 2160-0 (Creatinine [Mass/volume] in Serum or Plasma), in mg/dL.
+    Used by the KDIGO 2012 creatinine criteria for acute kidney injury.
+    Plan M8 part 2.

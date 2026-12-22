@@ -88,7 +88,7 @@ an_table1 <- function(df, study, lib) {
     tibble::add_column(out, variable = v, label = p$labels[[v]], .before = 1) |>
       tibble::add_column(smd = smd, p_trend = if (trend && kind == "binary") .t1_trend(x, d, study) else NA_real_)
   })
-  data <- do.call(rbind, rows)
+  data <- .name_unknown_rows(do.call(rbind, rows), p$unknown)
   structure(list(
     data = data, gt = .t1_gt(p, vars, data, trend), trend = trend, groups = p$groups,
     n_by_group = vapply(idx, sum, 0),
@@ -100,6 +100,7 @@ an_table1 <- function(df, study, lib) {
   d <- p$df[c(vars, if (length(p$groups)) ".group")]
   if (!nrow(d)) return(NULL) # empty cohort: the flow explains why
   for (v in vars[lengths(p$levels[vars]) > 0]) d[[v]] <- factor(d[[v]], .level_order(d[[v]], p$levels[[v]]))
+  for (v in vars[vars %in% names(p$unknown)]) if (p$kinds[[v]] == "categorical") d[[v]] <- .name_unknown(d[[v]], p$unknown[[v]])
   type <- lapply(vars, function(v) {
     stats::as.formula(sprintf("`%s` ~ '%s'", v, c(continuous = "continuous", binary = "dichotomous",
       categorical = "categorical")[[p$kinds[[v]]]]))

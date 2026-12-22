@@ -9,7 +9,7 @@ test_that("the shipped library loads with the core and comorbidity variables", {
   expect_true(all(core %in% names(lib)))
   expect_setequal(setdiff(names(lib), core)[!startsWith(setdiff(names(lib), core), "elix_")],
     c("charlson_score", "charlson_score_quan2011", "hfrs_score", "hfrs_group", "cirrhosis", "anemia", "icu_admit", "icu_transfer", "death_30d_discharge",
-      "age_group", "race_ethnicity", "charlson_group", "arrhythmia", "prior_mi", "hyperlipidemia", "tobacco_use", "med_nonadherence"))
+      "age_group", "race_ethnicity", "charlson_group", "arrhythmia", "prior_mi", "hyperlipidemia", "tobacco_use", "med_nonadherence", "aki_kdigo"))
   expect_equal(lib$readmit_30d$anchor, "discharge")
   expect_equal(lib$death_30d$params$days, 30L)
 })
@@ -43,7 +43,7 @@ test_that("missing templates and unknown code sets are refused", {
 test_that("choices per role say what is allowed and why not", {
   lib <- lib_load()
   out <- lib_choices(lib, "outcome")
-  expect_setequal(out$id, c("inhospital_death", "icu_transfer", "los", "death_30d", "death_90d", "death_30d_discharge", "readmit_30d"))
+  expect_setequal(out$id, c("inhospital_death", "icu_transfer", "los", "death_30d", "death_90d", "death_30d_discharge", "readmit_30d", "aki_kdigo"))
   expect_true(all(out$allowed))
   local_draft_codesets()
   cov <- lib_choices(lib, "covariate")

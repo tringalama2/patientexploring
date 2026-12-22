@@ -5,6 +5,9 @@
   if (all(c("label", "group") %in% names(df))) {
     return(data.frame(label = trimws(df$label), group = trimws(df$group), stringsAsFactors = FALSE))
   }
+  if (.is_labset(df)) {
+    return(data.frame(field = tolower(trimws(df$field)), value = toupper(trimws(df$value)), stringsAsFactors = FALSE))
+  }
   if (all(c("field", "value") %in% names(df))) { # a medication set (plan M5b)
     out <- data.frame(field = tolower(trimws(df$field)), value = toupper(trimws(df$value)),
       match = tolower(trimws(df$match)), stringsAsFactors = FALSE)
@@ -31,7 +34,8 @@
   ids <- .study_codesets(study, lib)
   registered <- character(0)
   on.exit({
-    for (t in c("s_analytic", paste0("s_var_", .study_vars(study)), "s_hfrs", "s_charlson", "s_elix",
+    for (t in c("s_analytic", paste0("s_var_", .with_parts(study, .study_vars(study))),
+                paste0("s_elig_", .with_parts(study, .elig_vars(study))), "s_elig_units", "s_hfrs", "s_charlson", "s_elix",
                 "s_dx_base", "s_flow", "s_reach", "s_units", "s_units_all", "s_units_pre_risk", "s_units_nu", "s_var_strategy", "s_cand")) {
       try(DBI::dbExecute(con, sprintf("drop table if exists %s", t)), silent = TRUE)
     }
@@ -42,6 +46,8 @@
     duckdb::duckdb_register(con, .cs_table(id), .normalize_codeset(df))
     registered <- c(registered, .cs_table(id))
   }
+  # `cand` brings its eligibility definitions with it (plan M8 part 2)
+  if ("cand" %in% steps) steps <- append(steps, grep("^elig_", names(sql), value = TRUE), match("cand", steps))
   for (s in sql[intersect(steps, names(sql))]) DBI::dbExecute(con, s)
   collect(sql)
 }
@@ -112,7 +118,7 @@ count_groups <- function(con, study, lib = lib_load(), codesets = list()) {
   study$describe <- list()
   lib <- lib_for_study(study, lib)
   ex <- study$exposure$variable
-  steps <- c("cand", "units", "at_risk_pre", "at_risk", PE_COMORB_STEPS, "reach", paste0("var_", ex))
+  steps <- c("cand", "units", "at_risk_pre", "at_risk", PE_COMORB_STEPS, "reach", paste0("var_", .with_parts(study, ex)))
   .with_study(con, study, lib, codesets, steps = steps, collect = function(sql) {
     d <- DBI::dbGetQuery(con, sprintf("select value from s_units left join s_var_%s using (unit_id)", ex))
     g <- .an_exposure_groups(d$value, ex, lib[[ex]]$kind, lib[[ex]]$levels)

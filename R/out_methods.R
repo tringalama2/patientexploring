@@ -40,6 +40,26 @@
     if (isTRUE(v$unknown_ok)) ", except those whose exposure was not known." else ".")
 }
 
+# Definitions that decided who was in the study (plan M8 part 2).
+.eligibility_sentence <- function(study, lib) {
+  one <- function(ids, words) {
+    if (!length(ids)) return("")
+    v <- lib[ids]
+    unk <- vapply(v, function(e) isTRUE(e$unknown_ok), TRUE)
+    paste0(sprintf(" Admissions %s %s were %s", words[1], .fmt_list(sprintf("\u201c%s\u201d", vapply(v, `[[`, "", "label"))), words[2]),
+      if (any(unk)) "; admissions where this could not be worked out (for example, not measured) were left out and counted separately" else "", ".")
+  }
+  e <- study$eligibility
+  paste0(one(as.character(unlist(e$require_vars)), c("without", "excluded")), one(as.character(unlist(e$exclude_vars)), c("with", "excluded")))
+}
+
+# What happened to patients whose lab outcome was never measured, and the
+# other way a readmission's diagnosis was counted.
+.gaps_sentence <- function(study, ov) paste0(
+  if (isTRUE(ov$may_be_unmeasured)) paste("Patients without a usable laboratory result for the outcome were left out of the main analysis,",
+    "and a second analysis counted them as not having the outcome. ") else "",
+  if (!is.null(.any_position(study))) "Another analysis counted readmissions with the diagnosis in any position, present on admission. " else "")
+
 #' Write the methods paragraph (pathway A association wording; pathway B
 #' conditional causal wording)
 #' @param study a `pe_study`
@@ -105,6 +125,7 @@ out_methods <- function(study, lib, results = list()) {
         icu_only = " Only admissions whose admitting unit was an intensive care unit (ICU) were included.",
         no_icu = " Admissions whose admitting unit was an intensive care unit (ICU) were excluded.",
         ""),
+      .eligibility_sentence(study, lib),
       if (!is.null(ov$at_risk$methods)) paste0(" ", ov$at_risk$methods) else ""
     ),
     exposure_text = if (!tte) .text_label(lib[[study$exposure$variable]]$label) else "",
@@ -124,6 +145,7 @@ out_methods <- function(study, lib, results = list()) {
     se_text = if (identical(study$unit, "all_admissions")) ", with standard errors clustered by patient" else "",
     missing_sentence = if (!identical(ov$kind, "binary")) "Stays with a recorded length of zero or no recorded length were left out of the model. " else
       "Admissions with an unknown outcome were left out of the models. ",
+    gaps_sentence = .gaps_sentence(study, ov),
     trend_sentence = paste0(
       if (identical(study$exposure$variable, "admission_year")) paste0(
         "A test for linear trend entered admission year as a continuous term. ",

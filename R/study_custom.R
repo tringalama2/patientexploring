@@ -46,6 +46,18 @@ study_add_custom_medset <- function(study, title, rows) {
       match = rows$match[i], include = rows$include[i]))))
 }
 
+#' Add a custom lab set to a study (plan M8 part 2)
+#' @param rows a data.frame: `field` ("loinc", "name" or "unit"), `value`, and
+#'   `label` (the lab's name, for the methods text)
+#' @inheritParams study_add_custom_codeset
+#' @return the study, with the new set's id as `attr(, "new_id")`
+#' @keywords internal
+study_add_custom_labset <- function(study, title, rows) {
+  lab <- if (is.null(rows$label)) rep("", nrow(rows)) else as.character(rows$label)
+  .add_custom_set(study, list(title = trimws(title), kind = "lab",
+    rows = lapply(seq_len(nrow(rows)), function(i) list(field = rows$field[i], value = trimws(rows$value[i]), label = trimws(lab[i])))))
+}
+
 .add_custom_set <- function(study, set) {
   ids <- vapply(study$custom_codesets %||% list(), `[[`, "", "id")
   n <- 1L
@@ -70,6 +82,11 @@ study_custom_codesets <- function(study) {
         include = vapply(rows, function(x) !identical(x$include, FALSE), TRUE), stringsAsFactors = FALSE)
       next
     }
+    if (identical(.set_kind(cs), "lab")) {
+      rows <- cs$rows %||% list()
+      out[[cs$id]] <- data.frame(field = chr(rows, "field"), value = trimws(chr(rows, "value")), label = chr(rows, "label"), stringsAsFactors = FALSE)
+      next
+    }
     codes <- cs$codes %||% list()
     out[[cs$id]] <- data.frame(
       code = toupper(gsub(".", "", vapply(codes, function(x) as.character(x$code %||% ""), ""), fixed = TRUE)),
@@ -85,11 +102,11 @@ study_custom_codesets <- function(study) {
   cs <- lib_codesets()
   cc <- study$custom_codesets %||% list()
   if (!length(cc)) return(cs)
-  med <- vapply(cc, function(x) identical(.set_kind(x), "medication"), TRUE)
+  k <- vapply(cc, .set_kind, "")
   rbind(cs, tibble::tibble(
     id = vapply(cc, `[[`, "", "id"), title = vapply(cc, function(x) as.character(x$title %||% ""), ""),
-    kind = ifelse(med, "medication", "codes"), file = "", version = 1L, source_citation = "Custom list made in the app",
-    draft = TRUE, methods_note = "", role = ifelse(med, "custom_medication", "custom")
+    kind = unname(ifelse(k == "icd10", "codes", k)), file = "", version = 1L, source_citation = "Custom list made in the app",
+    draft = TRUE, methods_note = "", role = unname(ifelse(k == "icd10", "custom", paste0("custom_", k)))
   ))
 }
 
@@ -106,7 +123,7 @@ study_custom_codesets <- function(study) {
     if (!grepl("^custom_[0-9]+$", names(sets)[i])) err <- c(err, sprintf("%s has an id the app didn't make.", name))
     df <- sets[[i]]
     if ("field" %in% names(df)) {
-      err <- c(err, .custom_med_problems(df, name))
+      err <- c(err, if (.is_labset(df)) .custom_lab_problems(df, name) else .custom_med_problems(df, name))
       next
     }
     if (!nrow(df)) {
@@ -130,10 +147,29 @@ study_custom_codesets <- function(study) {
   )
 }
 
+# A lab set's rows have no `match`; a medication set's do.
+.is_labset <- function(df) "field" %in% names(df) && is.null(df$include) && is.null(df$match)
+.custom_lab_problems <- function(df, name) {
+  c(
+    if (!any(df$field %in% c("loinc", "name"))) sprintf("%s has no labs.", name),
+    if (sum(df$field == "unit") != 1L) sprintf("%s needs exactly one unit.", name),
+    if (!all(df$field %in% PE_CUSTOM_LAB_FIELDS)) sprintf("%s has a row that isn't a lab or a unit.", name),
+    if (!all(nzchar(df$value))) sprintf("%s has an empty row.", name)
+  )
+}
+# Any custom set in words.
+.set_words <- function(df) {
+  if (.is_labset(df)) labset_words(df) else if ("field" %in% names(df)) medset_words(df) else codeset_words(df)
+}
+
 # Shape checks for a study read from disk.
 .set_shape_ok <- function(x) {
   if (!is.list(x) || !.is_id(x$id) || !is.character(x$title) || length(x$title) != 1L) return(FALSE)
-  if (!is.null(x$kind) && !(.is_id(x$kind) && x$kind %in% c("icd10", "medication"))) return(FALSE)
+  if (!is.null(x$kind) && !(.is_id(x$kind) && x$kind %in% c("icd10", "medication", "lab"))) return(FALSE)
+  if (identical(.set_kind(x), "lab")) {
+    return(is.list(x$rows) && all(vapply(x$rows, function(r) is.list(r) && .is_id(r$field) && .is_id(r$value) &&
+      (is.null(r$label) || (is.character(r$label) && length(r$label) == 1L && !is.na(r$label))), TRUE)))
+  }
   if (identical(.set_kind(x), "medication")) {
     return(is.list(x$rows) && all(vapply(x$rows, function(r) is.list(r) && .is_id(r$field) && .is_id(r$value) && .is_id(r$match) &&
       is.logical(r$include) && length(r$include) == 1L && !is.na(r$include), TRUE)))
@@ -167,18 +203,17 @@ medset_words <- function(df) {
 # used only through a definition is described there, once.
 .custom_sentence <- function(study, ids) {
   sets <- study_custom_codesets(study)
-  vars <- Filter(function(v) v$id %in% .study_vars(study), study$custom_variables %||% list())
+  vars <- lapply(Filter(function(id) !is.null(.cv_get(study, id)), .with_parts(study, .study_and_eligibility_vars(study))), .cv_get, study = study)
   e <- study$eligibility
   direct <- c(e$index_codeset, unlist(e$exclusions), unlist(e$also_required), study$strategies$treat, study$strategies$control)
-  only_var <- setdiff(vapply(vars, `[[`, "", "set"), direct)
+  only_var <- setdiff(unlist(lapply(vars, `[[`, "set")), direct)
   sets <- sets[setdiff(intersect(names(sets), ids), only_var)]
   parts <- character(0)
   if (length(sets)) {
     titles <- stats::setNames(vapply(study$custom_codesets, function(x) as.character(x$title), ""), vapply(study$custom_codesets, `[[`, "", "id"))
     parts <- vapply(names(sets), function(id) {
-      med <- "field" %in% names(sets[[id]])
       sprintf("\u201c%s\u201d is a custom %s set made in the app and not signed off by the PatientExploring Build Team: %s.",
-        titles[[id]], if (med) "medication" else "code", if (med) medset_words(sets[[id]]) else codeset_words(sets[[id]]))
+        titles[[id]], if (.is_labset(sets[[id]])) "lab" else if ("field" %in% names(sets[[id]])) "medication" else "code", .set_words(sets[[id]]))
     }, "")
   }
   if (length(vars)) {
@@ -198,7 +233,9 @@ medset_words <- function(df) {
     if (identical(study$exposure$variable, id)) "exposure", if (identical(study$outcome$variable, id)) "outcome",
     if (id %in% unlist(study$covariates)) "covariate", if (id %in% unlist(study$describe)) "described in Table 1",
     if (identical(e$index_codeset, id)) "qualifying diagnosis", if (id %in% unlist(e$exclusions)) "exclusion",
-    if (id %in% unlist(e$also_required)) "required diagnosis")))
+    if (id %in% unlist(e$also_required)) "required diagnosis",
+    if (id %in% unlist(e$require_vars)) "required to be in the study", if (id %in% unlist(e$exclude_vars)) "left out of the study",
+    vapply(Filter(function(v) id %in% .cv_parts(v), study$custom_variables %||% list()), function(v) sprintf("part of \u201c%s\u201d", v$title), ""))))
 }
 
 #' The supplement's table of definitions built in the app
@@ -213,7 +250,12 @@ study_definitions_table <- function(con, study) {
   one <- function(id, title, words, set) {
     use <- .definition_use(study, id)
     if (!nzchar(use)) return(NULL)
-    p <- if (!is.null(con) && "field" %in% names(sets[[set]])) med_preview(con, sets[[set]])
+    df <- if (!is.null(set)) sets[[set]]
+    if (!is.null(con) && !is.null(df) && .is_labset(df)) {
+      p <- lab_preview(con, df)
+      return(tibble::tibble(name = title, use = use, definition = words, drugs = paste(p$labs, collapse = "; "), patients = p$patients))
+    }
+    p <- if (!is.null(con) && "field" %in% names(df)) med_preview(con, df)
     d <- p$drugs$drug
     tibble::tibble(name = title, use = use, definition = words,
       drugs = if (is.null(p)) NA_character_ else paste(c(tolower(d[!is.na(d)]), if (anyNA(d)) sprintf("drugs ordered for fewer than %d patients", PE_SMALL_CELL_MAX + 1L)), collapse = "; "),
@@ -223,7 +265,7 @@ study_definitions_table <- function(con, study) {
   rows <- c(
     lapply(study$custom_codesets %||% list(), function(x) {
       df <- sets[[x$id]]
-      one(x$id, x$title, .uc_first(if ("field" %in% names(df)) medset_words(df) else codeset_words(df)), x$id)
+      one(x$id, x$title, .uc_first(.set_words(df)), x$id)
     }),
     lapply(vars, function(v) one(v$id, v$title, cv_sentence(v, study), v$set)))
   do.call(rbind, rows)

@@ -4,7 +4,9 @@
 # 2: medication code sets and custom variables (plan M8). Version 1 files open
 # unchanged; saving stamps the current version.
 # 3: the admission type filter and the optional reports (plan M6).
-PE_STUDY_SCHEMA <- 3L
+# 4: lab sets, lab, readmission and combined definitions, and definitions
+# that decide who is in the study (plan M8 part 2).
+PE_STUDY_SCHEMA <- 4L
 
 #' A new study with defaults filled in
 #' @param pathway `"association"` (pathway A) or `"tte"` (pathway B, target trial emulation)
@@ -83,7 +85,8 @@ study_validate <- function(study, lib, extra_codesets = character()) {
   }
   check_set <- function(id, what) {
     if (!id %in% cs$id) return(sprintf("%s uses an unknown code set (%s).", what, id))
-    if (identical(cs$kind[match(id, cs$id)], "medication")) return(sprintf("%s must be a diagnosis code set, not a medication.", what))
+    k <- cs$kind[match(id, cs$id)]
+    if (k %in% c("medication", "lab")) return(sprintf("%s must be a diagnosis code set, not a %s.", what, if (k == "lab") "lab" else "medication"))
     used_sets <<- c(used_sets, id)
     NULL
   }
@@ -116,6 +119,25 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     err <- c(err, "Choose which admissions to keep: all, or non-elective only.")
   } else if (identical(e$admission_types, "nonelective")) used_sets <- c(used_sets, PE_ADMISSION_TYPE_SET)
 
+  # the code sets behind a variable, its parts included
+  sets_of <- function(id) as.character(unlist(lapply(.with_parts(study, id), function(x) lib[[x]]$params$codeset)))
+  # Definitions that decide who is in the study (plan M8 task 11)
+  elig <- list(require_vars = as.character(unlist(e$require_vars)), exclude_vars = as.character(unlist(e$exclude_vars)))
+  for (x in unique(unlist(elig))) {
+    v <- lib[[x]]
+    if (is.null(v) || !isTRUE(v$custom)) {
+      err <- c(err, "A definition that decides who is in the study isn't one you built.")
+    } else if (!"covariate" %in% v$roles) {
+      err <- c(err, sprintf("%s isn't known at admission, so it can't decide who is in the study.", v$label))
+    } else {
+      used_sets <- c(used_sets, sets_of(x))
+      if (x %in% c(study$exposure$variable, unlist(study$covariates))) {
+        err <- c(err, sprintf("%s decides who is in the study, so it is the same for every patient; it can't also be the exposure or a covariate.", v$label))
+      }
+    }
+  }
+  if (length(intersect(elig$require_vars, elig$exclude_vars))) err <- c(err, "A definition can't be both required and excluded.")
+
   check_var <- function(id, role, what) {
     if (is.null(id)) return(sprintf("Choose %s.", what))
     v <- lib[[id]]
@@ -126,7 +148,7 @@ study_validate <- function(study, lib, extra_codesets = character()) {
       why <- if (role == "covariate" && !is.null(v$why_not_covariate)) paste(sprintf("%s can't be a covariate.", v$label), v$why_not_covariate)
       return(why %||% timing_check(v, role) %||% sprintf("%s can't be used as %s.", v$label, what))
     }
-    if (!is.null(v$params$codeset)) used_sets <<- c(used_sets, v$params$codeset)
+    used_sets <<- c(used_sets, sets_of(id))
     timing_check(v, role)
   }
   if (tte) {
@@ -163,11 +185,11 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     if (.tz_discharge(study) && !is.null(ov) && !identical(ov$anchor %||% "t0", "discharge")) {
       err <- c(err, sprintf("%s is counted from admission; with time zero at discharge, choose an outcome counted from discharge, such as readmission.", ov$label))
     }
-    if (!is.null(ov) && !is.null(ov$params$codeset) && ov$params$codeset %in% c(st$treat, ctl)) {
+    if (!is.null(ov) && any(sets_of(study$outcome$variable) %in% c(st$treat, ctl))) {
       err <- c(err, sprintf("%s is the treatment itself, so it can't be the outcome; choose another outcome.", ov$label))
     }
     for (cv in as.character(unlist(study$covariates))) {
-      if (!is.null(lib[[cv]]$params$codeset) && lib[[cv]]$params$codeset %in% c(st$treat, ctl)) {
+      if (any(sets_of(cv) %in% c(st$treat, ctl))) {
         err <- c(err, sprintf("%s is the treatment itself, so it can't be a covariate.", lib[[cv]]$label))
       }
     }
@@ -209,11 +231,19 @@ study_validate <- function(study, lib, extra_codesets = character()) {
     a <- f(a); b <- f(b)
     if (!length(a) || !length(b) || is.null(lib[[a[[1]]$id]]) || is.null(lib[[b[[1]]$id]])) return(FALSE)
     sets <- study_custom_codesets(study)
-    key <- function(v) list(v$what, v$when, sort(do.call(paste, unname(as.list(sets[[v$set]])))))
+    key <- function(v) list(v$what, v$when, if (identical(v$what, "combine")) sort(unique(.cv_parts(v))) else
+      sort(do.call(paste, unname(as.list(sets[[v$set]])))), if (identical(v$what, "lab")) lapply(v$rule[order(names(v$rule))], as.character))
     identical(key(a[[1]]), key(b[[1]]))
   }
   for (cv in setdiff(covs, study$exposure$variable)) if (.cv_same(cv, study$exposure$variable %||% "")) {
     err <- c(err, sprintf("%s has the same definition as the exposure; remove it from the covariates.", lib[[cv]]$label))
+  }
+
+  # A covariate that is one part of a combined exposure (or built on it)
+  # explains away some of what the exposure means.
+  ex <- study$exposure$variable %||% ""
+  for (cv in covs) if (!identical(cv, ex) && !is.null(lib[[cv]]) && (cv %in% .with_parts(study, ex) || ex %in% .with_parts(study, cv))) {
+    warn <- c(warn, sprintf("%s and the exposure share a definition, so adjusting for it can distort the result.", lib[[cv]]$label))
   }
 
   drafts <- cs$title[cs$id %in% unique(used_sets) & cs$draft]
@@ -284,7 +314,8 @@ study_fill_defaults <- function(s) {
   ok <- .is_id(s$pathway) && .is_id(s$unit) && (is.null(s$title) || (is.character(s$title) && length(s$title) == 1L)) &&
     .is_opt_id(e$index_codeset) && .is_id(e$dx_position) && is.logical(e$include_observation) &&
     length(e$include_observation) == 1L && .is_opt_num(e$age_min) && .is_opt_num(e$age_max) &&
-    .is_id_list(e$exclusions %||% list()) && .is_id_list(e$also_required %||% list()) && (is.null(e$icu_admission) || .is_id(e$icu_admission)) &&
+    .is_id_list(e$exclusions %||% list()) && .is_id_list(e$also_required %||% list()) &&
+    .is_id_list(e$require_vars %||% list()) && .is_id_list(e$exclude_vars %||% list()) && (is.null(e$icu_admission) || .is_id(e$icu_admission)) &&
     (is.null(e$admission_types) || .is_id(e$admission_types)) &&
     is.logical(s$report$mean_difference) && is.logical(s$report$trend) &&
     .is_id(s$time_zero$anchor) &&

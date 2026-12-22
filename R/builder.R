@@ -2,9 +2,12 @@
 # definition into a study, describe it in words, and preview what it matches.
 #
 # A definition ("def") is a list: `role` (exposure_a, outcome, covariate,
-# treat or control), `title`, `what` (dx or med), `rows` (codes: code, match;
-# medications: field, value, match, include), `when`, `from_day`, `days`, and
-# `edit` (the id of the saved definition it replaces, or NULL).
+# eligibility, treat or control), `title`, `what` (dx, med, lab, readmit or
+# combine), `rows` (codes: code, match; medications: field, value, match,
+# include; labs: field, value, label), `rule` (labs), `parts` (combine: ids of
+# saved definitions), `when`, `from_day`, `days`, `keep_only` (save it without
+# using it yet), and `edit` (the id of the saved definition it replaces, or
+# NULL).
 
 .is_treatment_role <- function(role) role %in% c("treat", "control")
 
@@ -22,10 +25,17 @@ study_with_definition <- function(study, def) {
   if (!is.null(def$edit) && !def$edit %in% ids) def$edit <- NULL
   old <- if (is.null(def$edit)) NULL else if (tr) def$edit else
     Filter(function(v) identical(v$id, def$edit), vs)[[1]]$set
-  add_set <- function(s) if (identical(def$what, "med")) study_add_custom_medset(s, def$title, def$rows) else
-    study_add_custom_codeset(s, def$title, def$rows)
-  s <- add_set(study)
-  set <- attr(s, "new_id")
+  combine <- identical(def$what, "combine")
+  add_set <- function(s) switch(def$what, med = study_add_custom_medset(s, def$title, def$rows),
+    lab = study_add_custom_labset(s, def$title, def$rows), study_add_custom_codeset(s, def$title, def$rows))
+  s <- if (combine) study else add_set(study)
+  set <- if (!combine) attr(s, "new_id")
+  # A definition edited from or to a combined one leaves its old set behind.
+  if (combine && !is.null(old)) {
+    s$custom_codesets <- Filter(function(x) !identical(x$id, old), s$custom_codesets)
+    if (!length(s$custom_codesets)) s$custom_codesets <- NULL
+    old <- NULL
+  }
   if (!is.null(old)) { # keep the old id, so every use of it follows the edit
     n <- length(s$custom_codesets)
     new <- s$custom_codesets[[n]]
@@ -39,7 +49,7 @@ study_with_definition <- function(study, def) {
     attr(s, "new_id") <- set
     return(s)
   }
-  s <- study_add_custom_variable(s, c(def[c("title", "what", "when")], list(set = set, from_day = def$from_day, days = def$days)))
+  s <- study_add_custom_variable(s, c(def[c("title", "what", "when")], list(set = set, from_day = def$from_day, days = def$days, rule = def$rule, parts = def$parts)))
   id <- attr(s, "new_id")
   if (!is.null(def$edit)) {
     n <- length(s$custom_variables)
@@ -47,8 +57,12 @@ study_with_definition <- function(study, def) {
     new$id <- id <- def$edit
     s$custom_variables <- s$custom_variables[-n]
     s$custom_variables[[match(id, vapply(s$custom_variables, `[[`, "", "id"))]] <- new
+  } else if (isTRUE(def$keep_only)) {
+    # saved to build another definition from; used by nothing yet
   } else if (def$role == "covariate") {
     s$covariates <- c(s$covariates %||% list(), list(id))
+  } else if (def$role == "eligibility") {
+    s$eligibility$require_vars <- c(s$eligibility$require_vars %||% list(), list(id))
   } else {
     s[[if (def$role == "outcome") "outcome" else "exposure"]]$variable <- id
   }
@@ -64,7 +78,9 @@ study_definitions <- function(study, role) {
     x <- Filter(function(cs) identical(.set_kind(cs), "medication") && !any(vapply(study$custom_variables %||% list(),
       function(v) identical(v$set, cs$id), TRUE)), study$custom_codesets %||% list())
   } else {
-    x <- Filter(function(v) role %in% .cv_rule(v)$roles, study$custom_variables %||% list())
+    # what is known at admission can also decide who is in the study
+    want <- if (identical(role, "eligibility")) "covariate" else role
+    x <- Filter(function(v) want %in% .cv_roles(v, study), study$custom_variables %||% list())
   }
   stats::setNames(vapply(x, `[[`, "", "id"), vapply(x, `[[`, "", "title"))
 }
@@ -75,8 +91,8 @@ study_definition <- function(study, id, role) {
   tr <- .is_treatment_role(role)
   v <- if (tr) list(title = names(which(study_definitions(study, role) == id)), what = "med", set = id) else
     Filter(function(v) identical(v$id, id), study$custom_variables)[[1]]
-  c(v[intersect(names(v), c("title", "what", "when", "from_day", "days"))],
-    list(role = role, rows = study_custom_codesets(study)[[v$set]], edit = id))
+  c(v[intersect(names(v), c("title", "what", "when", "from_day", "days", "rule", "parts"))],
+    list(role = role, rows = if (!is.null(v$set)) study_custom_codesets(study)[[v$set]], edit = id))
 }
 
 #' Delete a saved definition, its uses, and its code set if nothing else uses it
@@ -90,7 +106,7 @@ study_drop_definition <- function(study, id, role) {
     set <- Filter(function(v) identical(v$id, id), study$custom_variables)[[1]]$set
     study <- study_drop_custom_variable(study, id)
   }
-  if (!length(.set_uses(study, set))) study <- study_drop_custom_codeset(study, set)
+  if (!is.null(set) && !length(.set_uses(study, set))) study <- study_drop_custom_codeset(study, set)
   study
 }
 
@@ -98,7 +114,16 @@ study_drop_definition <- function(study, id, role) {
 # when nothing is.
 .def_missing <- function(def) {
   d <- def$rows
-  if (is.null(d) || !nrow(d)) return(if (identical(def$what, "med")) "Include at least one class or drug first." else "Add at least one code first.")
+  if (identical(def$what, "combine")) {
+    if (length(unique(unlist(def$parts))) < 2L) return("Tick at least two saved definitions to combine.")
+  } else if (is.null(d) || !nrow(d)) {
+    return(switch(def$what, med = "Include at least one class or drug first.", lab = "Add at least one lab first.", "Add at least one code first."))
+  } else if (identical(def$what, "lab")) {
+    if (sum(d$field == "unit") != 1L) return("Choose the unit to use.")
+    if (!isTRUE(is.finite(def$rule$value %||% NA)) || (identical(def$rule$op, "between") && !isTRUE(is.finite(def$rule$value2 %||% NA)))) {
+      return("Enter the number to compare the result with.")
+    }
+  }
   if (!nzchar(trimws(def$title %||% ""))) return("Give it a name; it appears in the tables and the methods.")
   if (!.is_treatment_role(def$role) && is.null(def$when)) return("Choose when it counts.")
   NULL
@@ -110,13 +135,21 @@ study_drop_definition <- function(study, id, role) {
 #' @param set_words FALSE to leave out the list of codes or drugs
 #' @keywords internal
 cv_sentence <- function(v, study, set_words = TRUE) {
-  df <- study_custom_codesets(study)[[v$set]]
-  what <- if (!set_words) "in this list" else if (identical(v$what, "med")) medset_words(df) else codeset_words(df)
+  df <- if (!is.null(v$set)) study_custom_codesets(study)[[v$set]]
+  what <- if (!set_words) "in this list" else if (!is.null(df)) .set_words(df)
   t <- sprintf("\u201c%s\u201d", v$title)
+  if (identical(v$what, "combine")) {
+    parts <- vapply(.cv_parts(v), function(id) sprintf("\u201c%s\u201d", .cv_get(study, id)$title), "")
+    return(sprintf("%s means %s of these: %s.", t, if (identical(v$when, "all")) "all" else "at least one", .fmt_list(parts)))
+  }
+  if (identical(v$what, "lab")) return(.lab_sentence(v, df, t, what))
   switch(paste0(v$what, ".", v$when),
     dx.baseline = sprintf("%s means a diagnosis present on admission, or recorded in the %d days before admission: %s.", t, PE_LOOKBACK_DAYS, what),
     dx.principal = sprintf("%s means the principal diagnosis of the study admission was one of: %s. Admissions with no principal diagnosis recorded count as no.", t, what),
     dx.complication = sprintf("%s means a diagnosis marked as not present on admission during the study admission: %s. Codes with a blank or unknown mark don't count.", t, what),
+    readmit.after_discharge = sprintf(paste("%s means another inpatient admission to a CHS hospital within %d days of discharge",
+      if (identical(v$rule$position, "poa_any")) "with a diagnosis, in any position and present on admission, from: %s." else
+        "whose principal diagnosis was one of: %s. Admissions with no principal diagnosis recorded don't count."), t, as.integer(v$days), what),
     med.active_t0 = sprintf(paste("%s means an outpatient prescription that started before admission and was still running at admission",
       "(one with no stop date counts for %d days): %s."), t, PE_LOOKBACK_DAYS, what),
     med.baseline = sprintf("%s means any order, inpatient or outpatient, that started in the %d days before admission: %s.", t, PE_LOOKBACK_DAYS, what),
@@ -124,6 +157,19 @@ cv_sentence <- function(v, study, set_words = TRUE) {
       "Patients whose first order came before that day were left out."), t, as.integer(v$from_day), what),
     med.within = sprintf(paste("%s means a first order, inpatient or outpatient, that started from day %d to day %d after admission: %s.",
       "Patients whose first order came before day %d were left out."), t, as.integer(v$from_day), as.integer(v$days), what, as.integer(v$from_day)))
+}
+
+.lab_sentence <- function(v, df, t, what) {
+  change <- identical(v$rule$type, "change")
+  which_one <- sprintf("the %s result", v$rule$stat %||% "latest")
+  if (identical(v$when, "baseline")) {
+    return(sprintf(paste("%s means the latest result from %d days before admission through the admission day %s (the first result of the admission day,",
+      "when there were several): %s."), t, PE_LOOKBACK_DAYS, .lab_rule_words(v$rule, df), what))
+  }
+  when <- if (identical(v$when, "stay_after")) sprintf("from day %d after admission to discharge", as.integer(v$from_day)) else
+    sprintf("from day %d to day %d after admission", as.integer(v$from_day), as.integer(v$days))
+  paste0(sprintf("%s means %s %s %s: %s.", t, which_one, when, .lab_rule_words(v$rule, df), what),
+    if (change) sprintf(" The baseline was the latest result from %d days before admission through the admission day.", PE_LOOKBACK_DAYS) else "")
 }
 
 #' A code list in words
@@ -140,8 +186,8 @@ codeset_words <- function(df) {
     return(list(sentence = sprintf("\u201c%s\u201d means an order for: %s.", def$title, medset_words(study_custom_codesets(s)[[id]])),
       limit = help_text("builder.limit_treatment")))
   }
-  v <- Filter(function(v) identical(v$id, id), s$custom_variables)[[1]]
-  list(sentence = cv_sentence(v, s), limit = .cv_entry(v)$caveat)
+  v <- .cv_get(s, id)
+  list(sentence = cv_sentence(v, s), limit = .cv_entry(v, s)$caveat)
 }
 
 #' Preview a definition: matched drugs and overall counts

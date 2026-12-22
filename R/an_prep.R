@@ -36,7 +36,8 @@
 #'   `exposure_kind`, `groups`, `outcome`, `outcome_kind`, `covariates`,
 #'   `describe` (Table 1 only, never in a model),
 #'   `kinds`, `labels` and `levels` (named by variable id; `levels` is the
-#'   library's natural order, or NULL)
+#'   library's natural order, or NULL), `unknown` (what Table 1 calls a
+#'   missing value, or NULL for "Unknown")
 #' @keywords internal
 an_prepare <- function(df, study, lib) {
   lib <- lib_for_study(study, lib)
@@ -55,7 +56,8 @@ an_prepare <- function(df, study, lib) {
   list(
     df = df, exposure = exposure, exposure_kind = kinds[[exposure]], groups = eg$levels,
     outcome = outcome, outcome_kind = kinds[[outcome]], covariates = covariates, describe = describe,
-    kinds = kinds, labels = labels, levels = lapply(lib[vars], `[[`, "levels")
+    kinds = kinds, labels = labels, levels = lapply(lib[vars], `[[`, "levels"),
+    unknown = lapply(lib[vars], `[[`, "unknown_label")
   )
 }
 
@@ -70,6 +72,19 @@ an_prepare <- function(df, study, lib) {
   }
   for (v in vars[kinds == "categorical"]) df[[v]] <- ifelse(is.na(df[[v]]), "Unknown", as.character(df[[v]]))
   list(df = df, kinds = kinds)
+}
+
+# Table 1 says "Not measured" for a lab with no result (plan M8 part 2). The
+# models and the treatment weights keep the plain "Unknown" level.
+.name_unknown <- function(x, label) {
+  if (is.null(label)) return(x)
+  f <- as.character(x)
+  lv <- if (is.factor(x)) levels(x) else c(sort(setdiff(unique(f), "Unknown")), intersect("Unknown", f))
+  factor(ifelse(f == "Unknown", label, f), levels = ifelse(lv == "Unknown", label, lv))
+}
+.name_unknown_rows <- function(data, unknown) {
+  for (v in names(unknown)) if (!is.null(unknown[[v]])) data$level[data$variable == v & data$level == "Unknown"] <- unknown[[v]]
+  data
 }
 
 # The treatment's short name: its code set title without the bracketed codes.
@@ -116,7 +131,8 @@ an_prepare <- function(df, study, lib) {
   list(
     df = df, exposure = "treated", exposure_kind = "binary", groups = lv,
     outcome = outcome, outcome_kind = kinds[[outcome]], covariates = covariates, describe = describe,
-    kinds = kinds, labels = labels, levels = lapply(lib[vars], `[[`, "levels")
+    kinds = kinds, labels = labels, levels = lapply(lib[vars], `[[`, "levels"),
+    unknown = lapply(lib[vars], `[[`, "unknown_label")
   )
 }
 

@@ -190,6 +190,12 @@
     as.character(unlist(study$describe))))
 }
 
+# Definitions that decide who is in the study (plan M8 part 2, screen 2).
+.elig_vars <- function(study) {
+  unique(as.character(unlist(c(study$eligibility$require_vars, study$eligibility$exclude_vars))))
+}
+.study_and_eligibility_vars <- function(study) unique(c(.study_vars(study), .elig_vars(study)))
+
 # Shared comorbidity steps (plan M3 task 2): run once when any chosen
 # variable has `needs: comorb`, in this order, with these code sets.
 PE_COMORB_STEPS <- c("comorb_base", "comorb_elix", "comorb_charlson", "comorb_hfrs")
@@ -204,13 +210,49 @@ PE_COMORB_CODESETS <- c(
 
 # Code sets a study needs: index, exclusions, and those of its variables.
 .study_codesets <- function(study, lib) {
-  vs <- unlist(lapply(.study_vars(study), function(v) lib[[v]]$params$codeset))
+  vs <- unlist(lapply(.with_parts(study, .study_and_eligibility_vars(study)), function(v) lib[[v]]$params$codeset))
   cm <- if (.study_needs_comorb(study, lib)) unname(PE_COMORB_CODESETS)
   unique(c(study$eligibility$index_codeset,
     if (identical(study$eligibility$admission_types, "nonelective")) PE_ADMISSION_TYPE_SET, as.character(unlist(study$eligibility$exclusions)),
     as.character(unlist(study$eligibility$also_required)), vs, cm,
     if (identical(study$pathway, "tte")) study$strategies$treat,
     if (identical(study$pathway, "tte") && .active_comparator(study)) study$strategies$control))
+}
+
+# Requiring or excluding a definition (plan M8 task 11). Each one is worked out
+# for the admissions that pass every other rule, then added to s_cand as two
+# flags: known, and met. "Not measured" is its own flow step, so a reader sees
+# how many were lost for want of a result and how many didn't qualify.
+.eligibility_sql <- function(study, lib, ids, before, var_sql) {
+  build <- .with_parts(study, ids)
+  q <- function(x) gsub("'", "''", x)
+  sql <- c(elig_units = paste0("create or replace temp table s_elig_units as\n",
+    "select encounter_id as unit_id, patient_id, encounter_id, t0, discharge_date\nfrom s_cand where ", before))
+  if (any(vapply(build, function(v) identical(lib[[v]]$needs, "reach"), TRUE))) sql[["elig_reach"]] <- .reach_sql(PE_LOOKBACK_DAYS, "s_elig_units")
+  for (id in build) sql[[paste0("elig_", id)]] <- sprintf("create or replace temp table s_elig_%s as\n%s", id, var_sql(id, "s_elig_units", "s_elig_"))
+  excluded <- ids %in% as.character(unlist(study$eligibility$exclude_vars))
+  met <- sprintf(ifelse(excluded, "coalesce(not e_%s.value, false)", "coalesce(e_%s.value, false)"), ids)
+  sql[["elig_cand"]] <- paste0("create or replace temp table s_cand as\nselect c.*,\n       ",
+    paste(sprintf("e_%1$s.value is not null as %1$s_known, %2$s as %1$s_ok", ids, met), collapse = ",\n       "),
+    ",\n       ", paste(met, collapse = " and "), " as elig_ok\nfrom s_cand c\n",
+    paste(sprintf("left join s_elig_%1$s e_%1$s on e_%1$s.unit_id = c.encounter_id", ids), collapse = "\n"))
+  flow <- ""
+  passed <- before
+  n <- 0L
+  add <- function(step, reason, flag) {
+    passed <<- paste0(passed, " and ", flag)
+    n <<- n + 1L
+    flow <<- paste0(flow, sprintf("\nunion all\nselect %.3f, '%s', count(*), count(distinct patient_id), '%s'\nfrom s_cand where %s",
+      6.8 + n / 1000, q(step), q(reason), passed))
+  }
+  for (i in seq_along(ids)) {
+    v <- lib[[ids[i]]]
+    t <- sprintf("\u201c%s\u201d", v$label)
+    if (isTRUE(v$unknown_ok)) add(sprintf("%s could be worked out", t), sprintf("%s: %s", v$unknown_label %||% "Not known", t), paste0(ids[i], "_known"))
+    if (excluded[i]) add(sprintf("Did not have %s", t), sprintf("Had %s", t), paste0(ids[i], "_ok")) else
+      add(sprintf("Had %s", t), sprintf("Did not have %s", t), paste0(ids[i], "_ok"))
+  }
+  list(sql = sql, flow = flow)
 }
 
 # Follow-up rule for the outcome (plan M3, decision 9): outcomes anchored at
@@ -270,11 +312,52 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   # there are many.
   nonelective <- identical(e$admission_types %||% "all", "nonelective")
   atype_and <- if (nonelective) " and atype_ok" else ""
+  elig <- .elig_vars(study)
   index_only <- identical(study$unit, "index_admission")
   tte <- identical(study$pathway, "tte")
   disch <- tte && .tz_discharge(study)
   active <- tte && .active_comparator(study)
   strat <- study$strategies
+
+  dept_slots <- list(icu_regex = PE_ICU_UNIT_REGEX, admit_type = PE_DEPT_ADMIT_TYPE)
+  # Slots of the medication templates (plan M8); empty for other variables.
+  med_slots <- function(var) {
+    med <- startsWith(var$template, "med_")
+    p <- var$params
+    list(
+      med_match = if (med) .med_match_for(study, p$codeset) else "",
+      active_at_t0 = .fill(.pe_sql("med_active_rule", "study"), list(lookback = PE_LOOKBACK_DAYS)),
+      reach_ok = .reach_ok_sql(PE_LOOKBACK_DAYS), from_day = as.integer(p$from_day %||% 0L),
+      # "within N days" counts any order; "during the stay" counts inpatient
+      # orders, since a prescription written to go home with isn't in-hospital use
+      window_end = if (is.null(p$days)) "u.discharge_date" else sprintf("u.t0 + %d", as.integer(p$days)),
+      mode_rule = if (is.null(p$days)) "upper(trim(m.medication_order_mode)) = 'INPATIENT'" else "true")
+  }
+  # A variable's SQL over `units`. `prefix` names the tables of the parts a
+  # combined definition is built from.
+  var_sql <- function(id, units = "s_units", prefix = "s_var_") {
+    var <- lib[[id]]
+    p <- var$params
+    lab <- startsWith(var$template, "lab_") || identical(var$template, "aki_kdigo")
+    # A kidney injury counts from the day after admission; in a treatment
+    # question, from the day after the grace period, like every lab outcome.
+    if (identical(var$template, "aki_kdigo")) p$from_day <- if (tte) as.integer(strat$grace_days) + 1L else 1L
+    combine <- identical(var$template, "combine")
+    .fill(.pe_sql(var$template, "var"), utils::modifyList(med_slots(var), c(if (lab) .lab_slots(study, p, units), list(
+      units = units, lookback = PE_LOOKBACK_DAYS, age_cap = PE_AGE_CAP,
+      days = as.integer(p$days %||% 0L),
+      codeset = if (!is.null(p$codeset)) .cs_table(p$codeset) else "",
+      measure = .param_ok(p$measure, "^[A-Z_]+$"), weight = .param_ok(p$weight, "^[a-z][a-z0-9_]*$"),
+      elix_measures = .cs_table(PE_COMORB_CODESETS[["elix_measures"]]),
+      charlson_weights = .cs_table(PE_COMORB_CODESETS[["charlson_weights"]]),
+      match_x = .cs_match("x.icd10_norm"), match_d = .cs_match("d.icd10_norm"),
+      icu_regex = dept_slots$icu_regex, admit_type = dept_slots$admit_type,
+      readmit_rule = if (identical(p$rule$position, "poa_any")) "x.poa_not_no" else "x.is_principal",
+      combine_expr = if (combine) paste(sprintf("p_%s.value", p$parts), collapse = sprintf(" %s ", p$op)) else "",
+      combine_joins = if (combine) paste(sprintf("left join %1$s%2$s p_%2$s using (unit_id)", prefix, p$parts), collapse = "\n") else "",
+      aki_rise = .num_sql(PE_AKI_RISE), aki_ratio = .num_sql(PE_AKI_RATIO), aki_days = PE_AKI_DAYS
+    ))))
+  }
 
   out <- c(
     cand = .fill(.pe_sql("cand", "study"), list(
@@ -298,8 +381,16 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
         PE_HOSPICE_DISPOSITION_REGEX) else ""
     )),
     units = .fill(.pe_sql("units", "study"), list(index_filter = if (index_only) "rn = 1" else "true",
-      disch_filter = paste0(atype_and, if (length(also)) " and also_ok" else "", if (disch) " and disch_ok" else "")))
+      disch_filter = paste0(atype_and, if (length(also)) " and also_ok" else "", if (disch) " and disch_ok" else "",
+        if (length(elig)) " and elig_ok" else "")))
   )
+  if (length(elig)) {
+    before <- paste0("rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok", atype_and,
+      if (length(also)) " and also_ok" else "", if (disch) " and disch_ok" else "")
+    es <- .eligibility_sql(study, lib, elig, before, var_sql)
+    i <- match("cand", names(out))
+    out <- c(out[seq_len(i)], es$sql, out[-seq_len(i)])
+  }
   if (tte) {
     # Pathway B: new users only (dev spec 4.5), counted as flow step 8.
     out[["units_all"]] <- "create or replace temp table s_units_all as select * from s_units"
@@ -307,23 +398,7 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
     out[["new_user"]] <- strat_sql[["new_user"]]
     if (active) out[["received"]] <- strat_sql[["received"]]
   }
-  # Outcomes some units can't have (icu_transfer: admitted straight to the
-  # ICU) drop those units as the last flow step (Steve, 2026-12-21).
   at_risk <- ovar$at_risk
-  dept_slots <- list(icu_regex = PE_ICU_UNIT_REGEX, admit_type = PE_DEPT_ADMIT_TYPE)
-  # Slots of the medication templates (plan M8); empty for other variables.
-  med_slots <- function(var) {
-    med <- startsWith(var$template, "med_")
-    p <- var$params
-    list(
-      med_match = if (med) .med_match_for(study, p$codeset) else "",
-      active_at_t0 = .fill(.pe_sql("med_active_rule", "study"), list(lookback = PE_LOOKBACK_DAYS)),
-      reach_ok = .reach_ok_sql(PE_LOOKBACK_DAYS), from_day = as.integer(p$from_day %||% 0L),
-      # "within N days" counts any order; "during the stay" counts inpatient
-      # orders, since a prescription written to go home with isn't in-hospital use
-      window_end = if (is.null(p$days)) "u.discharge_date" else sprintf("u.t0 + %d", as.integer(p$days)),
-      mode_rule = if (is.null(p$days)) "upper(trim(m.medication_order_mode)) = 'INPATIENT'" else "true")
-  }
   if (!is.null(at_risk)) {
     out[["at_risk_pre"]] <- "create or replace temp table s_units_pre_risk as select * from s_units"
     out[["at_risk"]] <- paste0(
@@ -354,7 +429,8 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
       if (!disch) "" else sprintf(paste0(
         "\nunion all\nselect 6.7, 'Alive at discharge, not to hospice', count(*), count(distinct patient_id), '%s'\n",
         "from s_cand where rule_ok and type_ok and t0_ok and age_ok and excl_ok and icu_ok%s and disch_ok"), q(rs$disch),
-        paste0(atype_and, if (length(also)) " and also_ok" else ""))),
+        paste0(atype_and, if (length(also)) " and also_ok" else "")),
+      if (length(elig)) es$flow else ""),
     type_label = if (isTRUE(e$include_observation)) "Admission or observation stay" else "Inpatient admission",
     last_step = if (tte) {
       paste0(first_adm, "s_units_all\n", sprintf(
@@ -391,21 +467,10 @@ compile_study <- function(study, lib = lib_load(), extra_codesets = character())
   }
 
   ids <- .study_vars(study)
-  if (any(vapply(ids, function(v) identical(lib[[v]]$needs, "reach"), TRUE))) out[["reach"]] <- .reach_sql(PE_LOOKBACK_DAYS)
-  for (id in ids) {
-    var <- lib[[id]]
-    p <- var$params
-    body <- .fill(.pe_sql(var$template, "var"), c(med_slots(var), list(
-      units = "s_units", lookback = PE_LOOKBACK_DAYS, age_cap = PE_AGE_CAP,
-      days = as.integer(p$days %||% 0L),
-      codeset = if (!is.null(p$codeset)) .cs_table(p$codeset) else "",
-      measure = .param_ok(p$measure, "^[A-Z_]+$"), weight = .param_ok(p$weight, "^[a-z][a-z0-9_]*$"),
-      elix_measures = .cs_table(PE_COMORB_CODESETS[["elix_measures"]]),
-      charlson_weights = .cs_table(PE_COMORB_CODESETS[["charlson_weights"]]),
-      match_x = .cs_match("x.icd10_norm"), match_d = .cs_match("d.icd10_norm"),
-      icu_regex = dept_slots$icu_regex, admit_type = dept_slots$admit_type
-    )))
-    out[[paste0("var_", id)]] <- sprintf("create or replace temp table s_var_%s as\n%s", id, body)
+  build <- .with_parts(study, ids) # each part before what is built from it
+  if (any(vapply(build, function(v) identical(lib[[v]]$needs, "reach"), TRUE))) out[["reach"]] <- .reach_sql(PE_LOOKBACK_DAYS)
+  for (id in build) {
+    out[[paste0("var_", id)]] <- sprintf("create or replace temp table s_var_%s as\n%s", id, var_sql(id))
   }
 
   if (tte) {

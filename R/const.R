@@ -197,3 +197,16 @@ PE_MAX_EARLY_GAP <- 5
 # Routes that act where they are put on: unticked at first in the medication
 # picker (M8 design 5.2), since a steroid cream isn't systemic treatment.
 PE_LOCAL_ROUTE_REGEX <- "TOPICAL|OPHTH|EYE|OTIC|EAR|NASAL|NOSTRIL|INHAL|NEBULI|VAGINAL|MOUTH.THROAT|SWISH|SKIN|DENTAL|IRRIGATION"
+# What a covariate's missing lab result is called in Table 1 (M8 design,
+# section 6, rule 4: "not measured" is its own category).
+PE_NOT_MEASURED <- "Not measured"
+# Warn when more than this share of a group has no lab outcome, or when the
+# groups differ by more than this many percentage points (plan M8 task 11).
+PE_MAX_UNMEASURED <- 0.20
+PE_MAX_UNMEASURED_GAP <- 10
+# Acute kidney injury, the creatinine part of KDIGO 2012: a rise of 0.3 mg/dL
+# within 48 hours, or 1.5 times baseline within 7 days (Kidney Int Suppl
+# 2012;2:1-138; PMC4089595).
+PE_AKI_RISE <- 0.3
+PE_AKI_RATIO <- 1.5
+PE_AKI_DAYS <- 7L

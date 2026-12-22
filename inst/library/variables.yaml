@@ -158,6 +158,25 @@
   anchor: discharge
   caveat: "Only readmissions to CHS hospitals are counted."
   version: 1
+- id: aki_kdigo
+  label: Acute kidney injury (creatinine criteria)
+  kind: binary
+  roles: [outcome]
+  window: index_stay
+  template: aki_kdigo
+  params: {codeset: creatinine_v1}
+  may_be_unmeasured: true
+  caveat: >-
+    KDIGO 2012 by creatinine only (urine output isn't in the data): a rise of
+    0.3 mg/dL within 48 hours during the stay, or 1.5 times the baseline
+    within 7 days of admission. When a collection time is missing, 48 hours
+    is 2 calendar days. Counted from the day after admission, or after the
+    grace period. The baseline is the latest creatinine from the year before
+    through the admission day, so an injury already present at admission is
+    missed. Unknown for patients whose creatinine wasn't measured. Creatinine
+    is found by its LOINC code, so results without a code are missed. Doesn't
+    leave out patients on dialysis; exclude them on screen 2.
+  version: 1
 - id: cirrhosis
   label: Cirrhosis
   group: Conditions

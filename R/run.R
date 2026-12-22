@@ -22,8 +22,35 @@
   s
 }
 
-.analyse <- function(con, study, lib) {
-  b <- build_analytic(con, study, lib)
+# The same study with cause-specific readmissions counted in any diagnosis
+# position (present on admission), not only the principal one; NULL when the
+# outcome holds none (plan M8 task 10).
+.any_position <- function(study) {
+  hit <- FALSE
+  parts <- .with_parts(study, study$outcome$variable)
+  study$custom_variables <- lapply(study$custom_variables, function(v) {
+    if (v$id %in% parts && identical(v$what, "readmit")) {
+      hit <<- TRUE
+      v$rule <- list(type = "any", position = "poa_any")
+    }
+    v
+  })
+  if (hit) study
+}
+PE_SENS_POSITION <- "Readmission diagnosis in any position, present on admission"
+
+# Outcomes nobody measured are left out of the main analysis; the second
+# analysis counts them as "no" (Steve, 2026-12-22; design section 6, rule 4).
+.gaps_as_no <- function(b, study, lib) {
+  y <- b$data[[study$outcome$variable]]
+  if (!isTRUE(lib[[study$outcome$variable]]$may_be_unmeasured) || !anyNA(y)) return(NULL)
+  b$data[[study$outcome$variable]] <- y %in% TRUE
+  b
+}
+PE_SENS_GAPS <- "Patients without a usable lab result counted as not having the outcome"
+
+.analyse <- function(con, study, lib, b = build_analytic(con, study, lib)) {
+  raw <- b
   feas <- rbind(feas_check(b$data, study, lib), b$checks)
   model <- if (pe_feasible(feas)) an_model(b$data, study, lib) else NULL
   if (!is.null(model$table)) feas <- rbind(feas_check(b$data, study, lib, model), b$checks)
@@ -51,7 +78,7 @@
         n = vapply(p$groups, function(g) as.double(sum(p$df$.group == g)), 0))
     }
   }
-  list(build = b, feasibility = feas, model = model, groups = groups,
+  list(build = b, raw = raw, feasibility = feas, model = model, groups = groups,
     n = sum(ok), events = if (is.logical(y)) sum(y[ok]) else NA_real_)
 }
 
@@ -94,6 +121,10 @@ pe_run_study <- function(con, study, lib = lib_load()) {
   # other rule when it is part of the qualifying condition: patients whose
   # stay was for something else would join the comparison group (plan M8).
   sens <- if (!.exposure_follows_rule(study, lib)) .analyse(con, other, lib)
+  gaps <- .gaps_as_no(main$raw, study, lib)
+  sens_gaps <- if (!is.null(gaps)) .analyse(con, study, lib, gaps)
+  any_pos <- .any_position(study)
+  sens_pos <- if (!is.null(any_pos)) .analyse(con, any_pos, lib)
   rule_text <- function(s) if (identical(s$eligibility$dx_position, "principal")) "Principal diagnosis" else "Coded and present on admission"
   cs <- .codesets_for(study)
   used <- .study_codesets(study, lib)
@@ -105,7 +136,9 @@ pe_run_study <- function(con, study, lib = lib_load()) {
     model = main$model %||% list(table = NULL, reason = "Not run: a feasibility check failed."),
     feasibility = main$feasibility,
     methods = out_methods(study, lib, list(model = main$model)),
-    sensitivity = rbind(.sens_rows(main, "Main", rule_text(study)), if (!is.null(sens)) .sens_rows(sens, "Sensitivity", rule_text(other))),
+    sensitivity = rbind(.sens_rows(main, "Main", rule_text(study)), if (!is.null(sens)) .sens_rows(sens, "Sensitivity", rule_text(other)),
+      if (!is.null(sens_gaps)) .sens_rows(sens_gaps, "Sensitivity", PE_SENS_GAPS),
+      if (!is.null(sens_pos)) .sens_rows(sens_pos, "Sensitivity", PE_SENS_POSITION)),
     codesets = cs[cs$id %in% used, c("id", "title", "version", "draft")],
     sql = main$build$sql,
     definitions = study_definitions_table(con, study),
@@ -180,6 +213,10 @@ pe_run_study <- function(con, study, lib = lib_load()) {
   sens_grace <- if (!.tz_discharge(study)) .analyse_tte(b, study, lib, drop_grace_deaths = TRUE)
   # Patients whose washout the download can't confirm (plan M8 task 4b)
   sens_known <- if (nrow(b$data) && any(!(b$data$washout_covered %in% TRUE))) .analyse_tte(b, study, lib, known_washout = TRUE)
+  gaps <- .gaps_as_no(b, study, lib)
+  sens_gaps <- if (!is.null(gaps)) .analyse_tte(gaps, study, lib)
+  any_pos <- .any_position(study)
+  sens_pos <- if (!is.null(any_pos)) .analyse_tte(build_analytic(con, any_pos, lib), any_pos, lib)
   rule_text <- function(s) if (identical(s$eligibility$dx_position, "principal")) "Principal diagnosis" else "Coded and present on admission"
   step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L,
     step = "Outcome and covariates recorded (analysed)",
@@ -210,7 +247,9 @@ pe_run_study <- function(con, study, lib = lib_load()) {
       .sens_tte_row(sens_rule, "Sensitivity", paste(rule_text(other), "cohort")),
       if (!is.null(sens_grace)) .sens_tte_row(sens_grace, "Sensitivity", sprintf("Excluding deaths in the %d-day grace period", as.integer(study$strategies$grace_days))),
       if (!is.null(sens_known)) .sens_tte_row(sens_known, "Sensitivity",
-        sprintf("Only patients with medication history covering the %d-day washout", as.integer(study$strategies$new_user_days)))
+        sprintf("Only patients with medication history covering the %d-day washout", as.integer(study$strategies$new_user_days))),
+      if (!is.null(sens_gaps)) .sens_tte_row(sens_gaps, "Sensitivity", PE_SENS_GAPS),
+      if (!is.null(sens_pos)) .sens_tte_row(sens_pos, "Sensitivity", PE_SENS_POSITION)
     ),
     protocol = out_protocol_table(study, lib),
     codesets = cs[cs$id %in% used, c("id", "title", "version", "draft")],
