@@ -177,11 +177,12 @@ pico_text <- function(counts, var) {
     warn <- c(
       if (total > 0 && n_i == 0) help_text("pico.no_exposed"),
       if (total > 0 && n_c == 0) help_text("pico.no_comparison"),
-      if ((n_i > 0 && n_i < PE_MIN_EXPOSED)) sprintf(help_text("pico.few_exposed"), PE_MIN_EXPOSED))
+      if ((n_i > 0 && n_i < PE_MIN_EXPOSED)) sprintf(help_text("pico.few_exposed"), PE_MIN_EXPOSED),
+      if (n_c > 0 && n_c < PE_MIN_EXPOSED) sprintf(help_text("pico.few_comparison"), PE_MIN_EXPOSED))
   } else {
     lines <- c(lines, if (nrow(known)) sprintf("%s: %s%s", known$group, fmt(known$n), c(" (comparison group)", rep("", nrow(known) - 1L))))
     warn <- c(if (nrow(known) == 1L) help_text("pico.one_group"),
-      if (nrow(known) > 1L && any(known$n[-1] < PE_MIN_EXPOSED)) sprintf(help_text("pico.few_group"), PE_MIN_EXPOSED))
+      if (nrow(known) > 1L && any(known$n < PE_MIN_EXPOSED)) sprintf(help_text("pico.few_group"), PE_MIN_EXPOSED))
   }
   list(lines = c(lines, if (unknown > 0) sprintf("Unknown: %s", fmt(unknown))), warnings = as.character(warn))
 }

@@ -100,7 +100,7 @@ out_methods <- function(study, lib, results = list()) {
           .fmt_list(cs$title[cs$id %in% unlist(e$exclusions)]))
       } else "",
       if (identical(e$admission_types, "nonelective"))
-        " Elective admissions were excluded; admissions with no recorded admission type were kept." else "",
+        " Elective admissions were excluded; admissions with no recorded or recognized admission type were kept." else "",
       switch(e$icu_admission %||% "any",
         icu_only = " Only admissions whose admitting unit was an intensive care unit (ICU) were included.",
         no_icu = " Admissions whose admitting unit was an intensive care unit (ICU) were excluded.",
@@ -124,12 +124,14 @@ out_methods <- function(study, lib, results = list()) {
     se_text = if (identical(study$unit, "all_admissions")) ", with standard errors clustered by patient" else "",
     missing_sentence = if (!identical(ov$kind, "binary")) "Stays with a recorded length of zero or no recorded length were left out of the model. " else
       "Admissions with an unknown outcome were left out of the models. ",
-    trend_sentence = if (identical(study$exposure$variable, "admission_year")) paste0("A test for linear trend entered admission year as a continuous term. ",
-      if (isTRUE(study$report$trend)) paste("Trends in yes/no characteristics across admission years were tested with",
-        if (identical(study$unit, "all_admissions")) "logistic regression with standard errors clustered by patient. " else "the Cochran-Armitage test. ")) else
-      if (!identical(ov$kind, "binary") && isTRUE(study$report$mean_difference)) sprintf(paste(
-        "We also report the difference in mean length of stay in days, from a linear regression with %s standard errors. "),
-        if (identical(study$unit, "all_admissions")) "patient-clustered" else "robust (HC1)") else "",
+    trend_sentence = paste0(
+      if (identical(study$exposure$variable, "admission_year")) paste0(
+        "A test for linear trend entered admission year as a continuous term. ",
+        if (isTRUE(study$report$trend)) paste("Trends in yes/no characteristics across admission years were tested with",
+          if (identical(study$unit, "all_admissions")) "logistic regression with standard errors clustered by patient. " else "the Cochran-Armitage test. ")),
+      if (!identical(ov$kind, "binary") && isTRUE(study$report$mean_difference)) sprintf(
+        "We also report the difference in mean length of stay in days, from a linear regression with %s standard errors. ",
+        if (identical(study$unit, "all_admissions")) "patient-clustered" else "robust (HC1)") else ""),
     sensitivity_rule = rule_other,
     sensitivity_sentence = if (.exposure_follows_rule(study, lib)) {
       paste("We did not repeat the analysis with the other diagnosis rule, because the exposure is itself defined by the principal diagnosis",

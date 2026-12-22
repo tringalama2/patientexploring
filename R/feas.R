@@ -44,8 +44,9 @@ feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
   if (p$exposure_kind != "continuous") {
     tab <- table(d$.group)
     tab <- tab[names(tab) != "Unknown"]
-    # Pathway B needs both arms; pathway A the non-reference groups.
-    small <- min(if (identical(study$pathway, "tte")) tab else tab[-1], Inf)
+    # Every group, the comparison group too: its size limits every estimate,
+    # and with a natural order it need not be the largest.
+    small <- if (length(tab) > 1L) min(tab) else Inf
     out$exposed <- .feas_row("exposed", if (is.finite(small)) small else 0, PE_MIN_EXPOSED,
       if (!is.finite(small) || small < PE_MIN_EXPOSED) "hard_fail" else "pass",
       if (!is.finite(small) || small < PE_MIN_EXPOSED) {

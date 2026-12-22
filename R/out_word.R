@@ -37,6 +37,14 @@ out_word <- function(results, path, exact_counts = FALSE) {
   invisible(path)
 }
 
+# The year trend's p value, withheld like Table 1's: with a cell of 1 to 10
+# behind it, the test can be inverted.
+.trend_note <- function(model, exact_counts) {
+  if (is.null(model$p_trend) || is.na(model$p_trend)) return(NULL)
+  if (!exact_counts && any(.sup_small(model$table$min_cell, PE_SMALL_CELL_MAX), na.rm = TRUE)) return(NULL)
+  sprintf("p for linear trend across admission years: %s", .fmt_p(model$p_trend))
+}
+
 # Every numbered table and figure, in the order of out_result_items(), title
 # above and footnotes beneath; the supplement (eTables, eFigures) last.
 .word_items <- function(doc, results, exact_counts) {
@@ -51,7 +59,7 @@ out_word <- function(results, path, exact_counts = FALSE) {
     table1 = if (!exact_counts) PE_SECONDARY_NOTE,
     flow = if (any(.flow_hidden(fg) == "secondary")) PE_SECONDARY_NOTE,
     regression = c(
-      if (!is.null(m$p_trend) && !is.na(m$p_trend)) sprintf("p for linear trend across admission years: %s", .fmt_p(m$p_trend)),
+      .trend_note(m, exact_counts),
       if (identical(m$se_type, "cluster (patient)")) "Standard errors are clustered by patient."))
   supp_started <- FALSE
   for (it in items) {

@@ -3,7 +3,8 @@
 #
 # Prints AGGREGATES ONLY: counts, shares and category labels. No IDs, dates or
 # free text. Counts of 1 to 10 show as "<11", and rare or long labels are
-# folded into one row (.fc_labels).
+# folded into one row (.fc_labels). "hidden" marks a larger count that would
+# give a small one away by subtraction.
 #
 # Usage (from the repo root):
 #   R_ENVIRON_USER=/dev/null PE_REAL_DATA=~/Downloads/<export> Rscript tools/validate/nis_checks.R
@@ -16,6 +17,40 @@
 #   24c  principal hypothyroidism admissions, how many are myxedema coma
 #        (E03.5), deaths in each group, and how many have no principal
 #        diagnosis flag (Chen 2024)
+
+# Counts as shown. A count of 1 to 10 is "<11". A count is "hidden" when it
+# would give one away by subtraction: from a larger row it sits inside
+# (`within`: for each row, the rows that contain it), or as the survivors
+# behind a death count.
+.nc_counts <- function(n, within) {
+  small <- function(x) x >= 1 & x <= 10
+  alive <- n$adm - n$deaths
+  cell <- function(x, extra = NULL) {
+    out <- .fc_small(x)
+    for (i in seq_along(x)) {
+      rest <- unlist(lapply(c(list(x), extra), function(v) v[within[[i]]] - v[i]))
+      if (out[i] != "<11" && any(small(rest))) out[i] <- "hidden"
+    }
+    out
+  }
+  deaths <- cell(n$deaths, list(alive))
+  deaths[deaths != "<11" & small(alive)] <- "hidden"
+  tibble::tibble(admissions = cell(n$adm), patients = cell(n$pts), in_hospital_deaths = deaths)
+}
+
+# Labels with counts and shares of a known total. When the only small row
+# could be worked out from the total, the next smallest is hidden too.
+.nc_labels <- function(raw, total) {
+  x <- .fc_labels(raw)
+  n <- raw$n[match(x$label, ifelse(is.na(raw$label), "(empty)", raw$label))]
+  x$share <- ifelse(is.na(n), "", .fc_share(n, rep(total, length(n))))
+  if (any(x$admissions == "<11")) {
+    x$share[x$admissions == "<11"] <- "hidden"
+    i <- which.min(ifelse(x$admissions == "<11", NA, n))
+    x$admissions[i] <- x$share[i] <- "hidden"
+  }
+  x
+}
 
 #' Run check 24
 #' @param con connection from pe_build_db()
@@ -30,13 +65,8 @@ nis_checks <- function(con) {
   on.exit(try(DBI::dbExecute(con, "drop table if exists nc_adm"), silent = TRUE), add = TRUE)
 
   total <- .fc_q(con, "select count(*)::double as n from nc_adm")$n
-  labels <- function(col) {
-    raw <- .fc_q(con, sprintf("select nullif(trim(%s), '') as label, count(*)::double as n from nc_adm group by 1", col))
-    x <- .fc_labels(raw)
-    x$share <- .fc_share(raw$n[match(x$label, ifelse(is.na(raw$label), "(empty)", raw$label))], total)
-    x$share[is.na(x$share)] <- ""
-    x
-  }
+  labels <- function(col) .nc_labels(.fc_q(con, sprintf(
+    "select nullif(trim(%s), '') as label, count(*)::double as n from nc_adm group by 1", col)), total)
   ty <- labels("atype")
   map <- lib_codeset(PE_ADMISSION_TYPE_SET)
   ty$read_as <- map$group[match(toupper(ty$label), toupper(map$label))]
@@ -47,13 +77,12 @@ nis_checks <- function(con) {
   count <- function(where) {
     r <- .fc_q(con, sprintf("select count(*)::double as adm, count(distinct patient_id)::double as pts,
       (count(*) filter (where inhospital_death))::double as deaths from nc_adm a where %s", where))
-    list(.fc_small(r$adm), .fc_small(r$pts), .fc_small(r$deaths))
+    r
   }
-  rows <- function(q) {
-    r <- lapply(q, count)
-    r <- unname(r)
-    tibble::tibble(group = names(q), admissions = vapply(r, `[[`, "", 1), patients = vapply(r, `[[`, "", 2),
-      in_hospital_deaths = vapply(r, `[[`, "", 3))
+  rows <- function(q, within) {
+    tibble::tibble(group = names(q)) |>
+      cbind(.nc_counts(do.call(rbind, lapply(unname(q), count)), within)) |>
+      tibble::as_tibble()
   }
   poa <- function(m) sprintf("exists (select 1 from d_admission_dx x where x.encounter_id = a.encounter_id and x.poa_not_no and %s)", m)
   hcm <- "(starts_with(%1$s, 'I421') or starts_with(%1$s, 'I422'))"
@@ -62,14 +91,15 @@ nis_checks <- function(con) {
   out$nis_hcm <- rows(c(
     `HCM (I42.1, I42.2) present on admission` = poa(sprintf(hcm, "x.icd10_norm")),
     `  of these, heart failure present on admission` = poa(paste(sprintf(hcm, "x.icd10_norm"), "and", hf)),
-    `HCM as the principal diagnosis` = sprintf(hcm, "coalesce(a.principal_dx, '')")))
+    `HCM as the principal diagnosis` = sprintf(hcm, "coalesce(a.principal_dx, '')")),
+    within = list(NULL, 1, 1))
   p <- sprintf(thy, "coalesce(a.principal_dx, '')")
   out$nis_hypothyroid <- rows(c(
     `Hypothyroidism as the principal diagnosis` = p,
     `  of these, myxedema coma (E03.5)` = "starts_with(coalesce(a.principal_dx, ''), 'E035')",
-    `  of these, any other hypothyroidism` = paste(p, "and not starts_with(a.principal_dx, 'E035')"),
     `Myxedema coma present on admission, any position` = poa("starts_with(x.icd10_norm, 'E035')"),
-    `Hypothyroidism coded, admission has no principal flag` = paste(poa(sprintf(thy, "x.icd10_norm")), "and a.principal_dx is null")))
+    `Hypothyroidism coded, admission has no principal flag` = paste(poa(sprintf(thy, "x.icd10_norm")), "and a.principal_dx is null")),
+    within = list(NULL, c(1, 3), NULL, NULL))
   out
 }
 

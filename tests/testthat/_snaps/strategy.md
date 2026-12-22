@@ -7,7 +7,8 @@
       -- eligibility step (design spec 4.1 and 6, screen 2).
       -- Needs: d_admissions, d_admission_dx, the registered code set table
       -- codeset_cap_v1, and the exclusion code sets (the excl CTE below);
-      -- std_departments when the study limits on ICU admission (icu_ok).
+      -- std_departments when the study limits on ICU admission (icu_ok);
+      -- std_encounters and the admission type mapping for non-elective only (atype_ok).
       -- Produces: TEMP TABLE s_cand.
       create or replace temp table s_cand as
       with coded as (

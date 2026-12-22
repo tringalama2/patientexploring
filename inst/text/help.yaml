@@ -67,5 +67,6 @@ pico.split: "You choose the exposure. The comparison group is always the rest of
 pico.no_exposed: "No admission in the study has this exposure. Check its codes and when they count, or whether your download includes these patients."
 pico.no_comparison: "Every admission in the study has this exposure, so there is no one to compare with. Widen the qualifying diagnosis, or download the comparison patients too."
 pico.few_exposed: "Fewer than %d admissions have this exposure, too few for the regression to run."
+pico.few_comparison: "The comparison group has fewer than %d admissions, too few for the regression to run."
 pico.few_group: "At least one group has fewer than %d admissions, too few for the regression to run."
 pico.one_group: "Every admission falls in one group, so there is no one to compare with."

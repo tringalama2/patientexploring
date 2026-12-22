@@ -6,8 +6,9 @@
 with eth as (
   select patient_id,
          bool_or(regexp_matches(upper(patient_ethnicity), 'HISPANIC|LATIN')
-           and not regexp_matches(upper(patient_ethnicity), '^\s*(NOT|NON)\b')) as hispanic,
-         bool_or(regexp_matches(upper(patient_ethnicity), '^\s*(NOT|NON)\b')) as not_hispanic
+           and not regexp_matches(upper(patient_ethnicity), '^\s*(NOT|NON)')) as hispanic,
+         bool_or(regexp_matches(upper(patient_ethnicity), 'HISPANIC|LATIN')
+           and regexp_matches(upper(patient_ethnicity), '^\s*(NOT|NON)')) as not_hispanic
   from std_patients
   group by patient_id
 ),

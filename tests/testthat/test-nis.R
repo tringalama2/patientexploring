@@ -72,7 +72,7 @@ test_that("the methods, protocol and an older study file handle the admission ty
   s <- t1_study()
   expect_false(grepl("lective", out_methods(s, lib_load())))
   s$eligibility$admission_types <- "nonelective"
-  expect_match(out_methods(s, lib_load()), "Elective admissions were excluded; admissions with no recorded admission type were kept.")
+  expect_match(out_methods(s, lib_load()), "Elective admissions were excluded; admissions with no recorded or recognized admission type were kept.")
   t5 <- t5_study()
   t5$eligibility$admission_types <- "nonelective"
   expect_match(out_protocol_table(t5, lib_load())$`Target trial`[1], "^Adults admitted non-electively with")
@@ -252,6 +252,73 @@ test_that("check 24 returns aggregates only", {
   expect_false(any(res$nis_hypothyroid$admissions == "0"))
   tiny <- nis_checks(pe_test_con()) # an export with neither condition
   expect_equal(unname(tiny$nis_hcm$admissions[1]), "0")
+})
+
+test_that("check 24 doesn't let a hidden count be worked out by subtraction", {
+  # rows: whole, part of 1 (complement 5), small part, part of 1 (safe)
+  n <- data.frame(adm = c(534, 529, 5, 100), pts = c(500, 495, 5, 90), deaths = c(60, 58, 1, 20))
+  x <- .nc_counts(n, within = list(NULL, 1, 1, 1))
+  expect_equal(x$admissions, c("534", "hidden", "<11", "100"))
+  expect_equal(x$patients, c("500", "hidden", "<11", "90"))
+  expect_equal(x$in_hospital_deaths, c("60", "hidden", "<11", "20"))
+  # deaths give away the survivors
+  expect_equal(.nc_counts(data.frame(adm = 40, pts = 40, deaths = 35), list(NULL))$in_hospital_deaths, "hidden")
+  # a lone small row in a table with a known total takes the next smallest with it
+  y <- .nc_labels(data.frame(label = c("A", "B", "C"), n = c(100, 20, 5)), 125)
+  expect_equal(y$admissions, c("100", "hidden", "<11"))
+  expect_equal(y$share, c("80.0%", "hidden", "hidden"))
+  z <- .nc_labels(data.frame(label = c("A", "B"), n = c(100, 25)), 125)
+  expect_equal(z$share, c("80.0%", "20.0%"))
+  # no row that is "the rest" of another
+  expect_false(any(grepl("any other", nis_checks(pe_nis_con())$nis_hypothyroid$group)))
+})
+
+test_that("a comparison group that is too small is caught before a run", {
+  d <- tibble::tibble(unit_id = as.character(1:603), patient_id = unit_id,
+    age_group = rep(c("18 to 44", "45 to 64", "65 to 79"), c(3, 300, 300)), inhospital_death = rep(c(TRUE, FALSE, FALSE), 201))
+  s <- t1_study()
+  s$exposure$variable <- "age_group"
+  s$covariates <- list()
+  f <- feas_check(d, s, lib_load())
+  expect_equal(f$status[f$check == "exposed"], "hard_fail")
+  g <- function(...) tibble::tibble(group = c("18 to 44", "45 to 64"), n = c(...))
+  expect_match(pico_text(g(3, 300), lib_load()$age_group)$warnings, "At least one group has fewer than 50")
+  b <- tibble::tibble(group = c("Yes", "No"), n = c(300, 3))
+  expect_match(pico_text(b, lib_load()$prior_mi)$warnings, "comparison group has fewer than 50")
+})
+
+test_that("the Word export withholds the year trend p value when a small cell sits behind it", {
+  m <- list(p_trend = 0.0004, table = data.frame(min_cell = c(4, 30)))
+  expect_null(.trend_note(m, exact_counts = FALSE))
+  expect_match(.trend_note(m, exact_counts = TRUE), "<0.001")
+  m$table$min_cell <- c(12, 30)
+  expect_match(.trend_note(m, exact_counts = FALSE), "<0.001")
+  expect_null(.trend_note(list(p_trend = NA_real_, table = m$table), TRUE))
+})
+
+test_that("methods name both the trend test and the difference in means", {
+  s <- t1_study()
+  s$exposure$variable <- "admission_year"
+  s$outcome$variable <- "los"
+  s$covariates <- list("age")
+  s$report$mean_difference <- TRUE
+  s$eligibility$admission_types <- "nonelective"
+  txt <- pe_run_study(pe_nis_con(), {s$eligibility$index_codeset <- t1_study()$eligibility$index_codeset; s})$methods
+  expect_match(txt, "test for linear trend")
+  expect_match(txt, "difference in mean length of stay in days")
+  expect_match(txt, "no recorded or recognized admission type were kept")
+})
+
+test_that("only a recorded 'not Hispanic' counts as not Hispanic, however it is spelled", {
+  con <- mem_con()
+  e <- c("NonHispanic", "Non-Hispanic", "Not Hispanic or Latino", "Not specified", "Hispanic or Latino")
+  DBI::dbWriteTable(con, "eu", data.frame(unit_id = as.character(1:5), patient_id = as.character(1:5)))
+  DBI::dbWriteTable(con, "std_patients", data.frame(patient_id = as.character(1:5), patient_ethnicity = e))
+  DBI::dbWriteTable(con, "std_patient_race", data.frame(patient_id = as.character(1:5), patient_race_derived = "White"))
+  sql <- paste(readLines(system.file("sql/var/race_ethnicity.sql", package = "patientexploring")), collapse = "\n")
+  x <- DBI::dbGetQuery(con, gsub("{{units}}", "eu", sql, fixed = TRUE))
+  w <- "Non-Hispanic White"
+  expect_equal(x$value[order(x$unit_id)], c(w, w, w, "Unknown", "Hispanic"))
 })
 
 # ---- Acceptance studies -----------------------------------------------------
