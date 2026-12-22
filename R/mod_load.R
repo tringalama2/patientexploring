@@ -45,6 +45,7 @@ mod_load_ui <- function(id) {
   shiny::tagList(
     shiny::tags$head(shiny::tags$style(shiny::HTML(.dialog_css))),
     shiny::p(help_text("load.folder")),
+    shiny::p(class = "small text-muted", help_text("load.split")),
     shiny::div(class = "d-flex gap-2 align-items-center",
       shinyFiles::shinyDirButton(ns("dir"), "Choose data folder", "Folder with PatientExploreR CSVs"),
       shiny::uiOutput(ns("recent"), inline = TRUE)),
@@ -173,8 +174,12 @@ mod_load_server <- function(id, state) {
           row("Admissions in the study window", fmt(s$admissions_in_window)),
           row("Encounter dates (shifted)", paste(s$date_min, "to", s$date_max)),
           row("Non-Fresno rows left out", fmt(s$dropped_non_fresno)),
+          row("Rows in more than one file (counted once)", fmt(s$duplicate_rows %||% 0)),
           row("Values that couldn't be read", fmt(s$load_issues)),
-          row("Load time", sprintf("%.1f s (%s)", s$load_seconds, if (isTRUE(s$rebuilt)) "built" else "reused"))))
+          row("Load time", sprintf("%.1f s (%s)", s$load_seconds, if (isTRUE(s$rebuilt)) "built" else "reused"))),
+        if (isTRUE(s$capped_files > 0)) shiny::div(class = "alert alert-warning mt-2 mb-0", role = "alert",
+          sprintf(help_text("load.capped"), fmt(s$capped_files), fmt(PE_EXPORT_ROW_CAP))),
+        shiny::p(class = "small mt-2 mb-0 px-3 pb-2", help_text("pico.download")))
     })
 
     shiny::observeEvent(input$open_study, {

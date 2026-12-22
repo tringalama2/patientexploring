@@ -20,15 +20,36 @@
 #'   soft_fail / hard_fail), `message`
 #' @keywords internal
 feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
+  lib <- lib_for_study(study, lib)
   p <- an_prepare(df, study, lib)
   d <- p$df
   y <- d[[p$outcome]]
   out <- list()
-  miss <- if (nrow(d)) mean(is.na(y)) else 0
-  out$outcome_missing <- .feas_row("outcome_missing", round(100 * miss, 1), 5,
+  # first orders too early to count have their own check (.early_start_check)
+  known <- if (is.null(d[["started_early"]])) rep(TRUE, nrow(d)) else !d[["started_early"]]
+  miss <- if (any(known)) mean(is.na(y[known])) else 0
+  # a lab outcome has its own check below
+  if (!isTRUE(lib[[p$outcome]]$may_be_unmeasured)) out$outcome_missing <- .feas_row("outcome_missing", round(100 * miss, 1), 5,
     if (miss > 0.05) "soft_fail" else "pass",
     if (miss > 0.05) "More than 5% of patients have no recorded outcome; they are left out of the model." else
       "Outcome recorded for at least 95% of patients.")
+  # A lab outcome is missing when nobody measured it, which is rarely by
+  # chance (plan M8 task 11): its own limits, in each group and between them.
+  if (isTRUE(lib[[p$outcome]]$may_be_unmeasured) && nrow(d)) {
+    g <- if (is.null(d$.group)) rep("all", nrow(d)) else as.character(d$.group)
+    share <- tapply(is.na(y[known]), g[known], mean)[setdiff(unique(g), "Unknown")]
+    share <- share[!is.na(share)]
+    worst <- if (length(share)) max(share) else miss
+    gap <- if (length(share) > 1L) 100 * diff(range(share)) else 0
+    bad <- c(
+      if (worst > PE_MAX_UNMEASURED) sprintf("More than %d%% of %s have no usable lab result for the outcome; they are left out.",
+        as.integer(100 * PE_MAX_UNMEASURED), if (length(share) > 1L) "at least one group" else "patients"),
+      if (gap > PE_MAX_UNMEASURED_GAP) sprintf("The groups differ by more than %d percentage points in how many have a usable result, which can bias the comparison.",
+        as.integer(PE_MAX_UNMEASURED_GAP)))
+    out$unmeasured <- .feas_row("unmeasured", round(100 * worst), 100 * PE_MAX_UNMEASURED, if (length(bad)) "soft_fail" else "pass",
+      if (length(bad)) paste(c(bad, "Compare the main result with the second analysis, which counts them as not having the outcome."), collapse = " ") else
+        sprintf("At least %d%% of every group has a usable lab result for the outcome.", 100L - as.integer(100 * PE_MAX_UNMEASURED)))
+  }
   binary <- p$outcome_kind == "binary"
   ok <- !is.na(y)
   if (binary) {
@@ -41,8 +62,9 @@ feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
   if (p$exposure_kind != "continuous") {
     tab <- table(d$.group)
     tab <- tab[names(tab) != "Unknown"]
-    # Pathway B needs both arms; pathway A the non-reference groups.
-    small <- min(if (identical(study$pathway, "tte")) tab else tab[-1], Inf)
+    # Every group, the comparison group too: its size limits every estimate,
+    # and with a natural order it need not be the largest.
+    small <- if (length(tab) > 1L) min(tab) else Inf
     out$exposed <- .feas_row("exposed", if (is.finite(small)) small else 0, PE_MIN_EXPOSED,
       if (!is.finite(small) || small < PE_MIN_EXPOSED) "hard_fail" else "pass",
       if (!is.finite(small) || small < PE_MIN_EXPOSED) {

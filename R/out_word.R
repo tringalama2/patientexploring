@@ -37,21 +37,35 @@ out_word <- function(results, path, exact_counts = FALSE) {
   invisible(path)
 }
 
+# The year trend's p value, withheld like Table 1's: with a cell of 1 to 10
+# behind it, the test can be inverted.
+.trend_note <- function(model, exact_counts) {
+  if (is.null(model$p_trend) || is.na(model$p_trend)) return(NULL)
+  if (!exact_counts && any(.sup_small(model$table$min_cell, PE_SMALL_CELL_MAX), na.rm = TRUE)) return(NULL)
+  sprintf("p for linear trend across admission years: %s", .fmt_p(model$p_trend))
+}
+
 # Every numbered table and figure, in the order of out_result_items(), title
 # above and footnotes beneath; the supplement (eTables, eFigures) last.
 .word_items <- function(doc, results, exact_counts) {
   par <- function(d, txt, style = "Normal") officer::body_add_par(d, txt, style = style)
   items <- out_result_items(results, lib_load(), exact_counts)
-  fl <- if (exact_counts) results$flow else out_suppress_flow(results$flow)
-  fg <- if (exact_counts) results$flow_groups else out_suppress_groups(results$flow_groups, utils::tail(fl$n_units, 1))
+  full <- results$table1$n_by_group
+  fl <- if (exact_counts) results$flow else out_suppress_flow(results$flow, full = full[["Overall"]])
+  fg <- if (exact_counts) results$flow_groups else out_suppress_groups(results$flow_groups, utils::tail(fl$n_units, 1), full = full)
   flow_gg <- out_flow(fl, fg)
+  dur <- .is_duration(results$study)
+  results$plots <- .export_plots(results, exact_counts)
   tte <- identical(results$study$pathway, "tte")
   m <- results$model
   extra <- list(
     table1 = if (!exact_counts) PE_SECONDARY_NOTE,
     flow = if (any(.flow_hidden(fg) == "secondary")) PE_SECONDARY_NOTE,
+    followed = if (dur && any(out_followed(results$effect, exact_counts, full) == PE_SECONDARY_MARK)) PE_SECONDARY_NOTE,
+    sensitivity = if (!exact_counts && (any(.near_all(results$sensitivity$n, full)) || (dur && any(.out_sens(results, FALSE, full)$Events == PE_SECONDARY_MARK)))) PE_SECONDARY_NOTE,
+    effect = if (dur && any(out_effect(results$effect, exact_counts, full) == PE_SECONDARY_MARK)) PE_SECONDARY_NOTE else if (tte && !dur && !exact_counts && any(.near_full(results$effect$arms$n, results$effect$arms$arm, full))) PE_SECONDARY_NOTE,
     regression = c(
-      if (!is.null(m$p_trend) && !is.na(m$p_trend)) sprintf("p for linear trend across admission years: %s", .fmt_p(m$p_trend)),
+      .trend_note(m, exact_counts),
       if (identical(m$se_type, "cluster (patient)")) "Standard errors are clustered by patient."))
   supp_started <- FALSE
   for (it in items) {
@@ -64,10 +78,13 @@ out_word <- function(results, path, exact_counts = FALSE) {
       table1 = out_table1(results$table1, exact_counts),
       table1w = out_table1_weighted(results$table1_weighted, results$table1$groups, exact_counts),
       love = if (!is.null(results$plots$love)) list(gg = results$plots$love, h = 0.6 + 0.3 * max(nrow(results$balance %||% data.frame()), 4)),
-      effect = out_effect(results$effect, exact_counts),
+      effect = out_effect(results$effect, exact_counts, full),
       regression = out_regression(results$model, exact_counts),
-      sensitivity = if (tte) out_sensitivity_tte(results$sensitivity, exact_counts) else out_sensitivity(results$sensitivity, exact_counts),
+      risk_curve = if (!is.null(results$plots$risk_curve)) list(gg = results$plots$risk_curve, h = 3.8),
+      followed = out_followed(results$effect, exact_counts, full),
+      sensitivity = if (tte) .out_sens(results, exact_counts, full) else out_sensitivity(results$sensitivity, exact_counts, full),
       protocol = results$protocol,
+      definitions = out_definitions(results$definitions, exact_counts),
       balance = out_balance(results$balance),
       overlap = if (!is.null(results$plots$overlap)) list(gg = results$plots$overlap, h = 3.5),
       weights = if (!is.null(results$plots$weights)) list(gg = results$plots$weights, h = 3.5))
@@ -99,26 +116,39 @@ out_word <- function(results, path, exact_counts = FALSE) {
 out_bundle <- function(results, dir, exact_counts = FALSE) {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
   tte <- identical(results$study$pathway, "tte")
-  tabs <- if (tte) {
+  full <- results$table1$n_by_group
+  dur <- .is_duration(results$study)
+  tabs <- if (dur) {
+    list(
+      table1 = out_table1(results$table1, exact_counts),
+      effect = out_effect(results$effect, exact_counts, full),
+      followed = out_followed(results$effect, exact_counts, full),
+      protocol = results$protocol,
+      flow = out_flow_table(results$flow, exact_counts, results$flow_groups, full),
+      sensitivity = .out_sens(results, exact_counts, full),
+      feasibility = results$feasibility[c("check", "status", "message")]
+    )
+  } else if (tte) {
     list(
       table1 = out_table1(results$table1, exact_counts),
       table1_weighted = out_table1_weighted(results$table1_weighted, results$table1$groups, exact_counts),
       balance = out_balance(results$balance),
-      effect = out_effect(results$effect, exact_counts),
+      effect = out_effect(results$effect, exact_counts, full),
       protocol = results$protocol,
-      flow = out_flow_table(results$flow, exact_counts, results$flow_groups),
-      sensitivity = out_sensitivity_tte(results$sensitivity, exact_counts),
+      flow = out_flow_table(results$flow, exact_counts, results$flow_groups, full),
+      sensitivity = out_sensitivity_tte(results$sensitivity, exact_counts, full),
       feasibility = results$feasibility[c("check", "status", "message")]
     )
   } else {
     list(
       table1 = out_table1(results$table1, exact_counts),
       regression = out_regression(results$model, exact_counts),
-      flow = out_flow_table(results$flow, exact_counts, results$flow_groups),
-      sensitivity = out_sensitivity(results$sensitivity, exact_counts),
+      flow = out_flow_table(results$flow, exact_counts, results$flow_groups, full),
+      sensitivity = out_sensitivity(results$sensitivity, exact_counts, full),
       feasibility = results$feasibility[c("check", "status", "message")]
     )
   }
+  tabs$definitions <- out_definitions(results$definitions, exact_counts)
   for (n in names(tabs)) .bundle_check(tabs[[n]], n)
   paths <- character(0)
   for (n in names(tabs)) {
@@ -127,9 +157,10 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
     if (exact_counts) writeLines(c(paste("#", PE_EXACT_WARNING), readLines(f)), f)
     paths <- c(paths, f)
   }
-  for (n in names(results$plots %||% list())) {
+  plots <- .export_plots(results, exact_counts)
+  for (n in names(plots)) {
     f <- file.path(dir, paste0(n, ".png"))
-    ggplot2::ggsave(f, results$plots[[n]], width = 6.5, height = 4.5, dpi = 300, bg = "white")
+    ggplot2::ggsave(f, plots[[n]], width = 6.5, height = 4.5, dpi = 300, bg = "white")
     paths <- c(paths, f)
   }
   paths <- c(paths, out_word(results, file.path(dir, "results.docx"), exact_counts))

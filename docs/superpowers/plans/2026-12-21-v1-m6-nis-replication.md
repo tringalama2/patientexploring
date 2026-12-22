@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Draft for Steve's review. Starts after M5 and M5b (PR 21) merge, since it touches screens 4 to 6, the study schema and the library loader that M5 also changes.
+**Status:** Built 2026-12-22 (approved by Steve that day). Tasks 2 and 3 were done in M8 Part 1. The acceptance tests are T7 (Chen) and T8 (Ismail), because T6 is the iron study, and there are no Table 1 p-values (Steve, 2026-12-21).
 
 **Goal:** An investigator can rebuild the design of a typical National Inpatient Sample (NIS) association study from a PatientExploreR export: an exposure, covariates, Table 1 variables and complication outcomes made from their own ICD-10-CM code sets, a non-elective admission filter, NIS-style age, Charlson and race/ethnicity groupings, and screens that show plainly how the download, P, I and C fit together.
 

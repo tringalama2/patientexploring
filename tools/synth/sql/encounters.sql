@@ -23,6 +23,7 @@ SELECT
   CASE WHEN enc_inpt(e) THEN lpad(floor(u(e, 'atime') * 24)::VARCHAR, 2, '0') || ':00' END
     AS encounter_admission_time,
   CASE WHEN enc_died(e) THEN 'Expired'
+       WHEN enc_hf_hospice(e) THEN 'Hospice - Medical Facility'
        WHEN enc_inpt(e) THEN pick(e, 'disp', ['Home or Self Care', 'Home or Self Care',
                                              'Home-Health Care Svc', 'Skilled Nursing Facility',
                                              'Left Against Medical Advice'])

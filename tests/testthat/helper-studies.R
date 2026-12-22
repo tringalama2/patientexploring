@@ -96,3 +96,34 @@ t5_results <- function() {
 }
 
 within_study <- function(s, ...) { a <- list(...); for (k in names(a)) s[[k]] <- a[[k]]; s }
+
+# Two treatments compared from discharge (the engine of plan M7): IV iron
+# during the stay vs oral iron, in heart failure admissions, readmission within
+# 30 days. A software test on planted data: every set is built in the study,
+# the way an investigator would, and none is shipped.
+hf_codes <- data.frame(code = c("I50", "I110"), match = c("prefix", "exact"))
+comparator_study <- function() {
+  s <- study_new("tte")
+  s$title <- "IV vs oral iron in heart failure"
+  s <- study_add_custom_codeset(s, "Heart failure", hf_codes)
+  s$eligibility$index_codeset <- attr(s, "new_id")
+  s$eligibility$exclusions <- list()
+  s$time_zero$anchor <- "discharge_date"
+  s <- study_add_custom_medset(s, "IV iron", data.frame(
+    field = c("pharm_class", "route"), value = c("Iron Preparations", "Intravenous")))
+  s$strategies$treat <- attr(s, "new_id")
+  s <- study_add_custom_medset(s, "Oral iron", data.frame(
+    field = c("drug", "drug", "route"), value = c("ferrous sulfate", "ferrous gluconate", "oral")))
+  s$strategies$control <- attr(s, "new_id")
+  attr(s, "new_id") <- NULL
+  s$strategies$new_user_days <- 90L
+  s$outcome$variable <- "readmit_30d"
+  s$covariates <- list("age", "sex", "elix_count")
+  s
+}
+
+.comparator_cache <- new.env()
+comparator_results <- function() {
+  if (is.null(.comparator_cache$r)) .comparator_cache$r <- pe_run_study(pe_hf_con(), comparator_study(), lib_load())
+  .comparator_cache$r
+}

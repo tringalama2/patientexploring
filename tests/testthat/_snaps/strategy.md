@@ -7,7 +7,8 @@
       -- eligibility step (design spec 4.1 and 6, screen 2).
       -- Needs: d_admissions, d_admission_dx, the registered code set table
       -- codeset_cap_v1, and the exclusion code sets (the excl CTE below);
-      -- std_departments when the study limits on ICU admission (icu_ok).
+      -- std_departments when the study limits on ICU admission (icu_ok);
+      -- std_encounters and the admission type mapping for non-elective only (atype_ok).
       -- Produces: TEMP TABLE s_cand.
       create or replace temp table s_cand as
       with coded as (
@@ -58,8 +59,11 @@
       -- medication strategy (plan M5b task 3): drop a unit whose patient had any
       -- codeset_glucocorticoid_systemic_v1 order, inpatient or outpatient, on any encounter, that was
       -- running in the 90 days before T0: it started before T0 and its
-      -- stop (discontinued date, else end date, else start date) falls on or after
-      -- T0 - 90. A chronic order started long ago and still open
+      -- stop (the earlier of the end and discontinued dates, else the start date)
+      -- falls on or after T0 - 90. The earlier date, because in the
+      -- Fresno export a finished hospital order's discontinued date is often
+      -- stamped 31-364 days after discharge while its scheduled end falls within
+      -- the stay (Steve's right heart failure export, check 27h, 2026-12-22). A chronic order started long ago and still open
       -- counts (M5b review I1). Cancelled orders (discontinued before their start
       -- date) don't count.
       -- Needs: s_units_all, std_medication_orders, codeset_glucocorticoid_systemic_v1. Produces: s_units.
@@ -70,12 +74,12 @@
         select 1 from std_medication_orders m
         where m.patient_id = u.patient_id
           and m.medication_order_start_date < u.t0
-          and coalesce(m.medication_order_discontinued_date, m.medication_order_end_date, m.medication_order_start_date)
+          and coalesce(least(m.medication_order_end_date, m.medication_order_discontinued_date), m.medication_order_start_date)
               >= u.t0 - 90
           and m.medication_order_start_date is not null
           and (m.medication_order_discontinued_date is null or m.medication_order_discontinued_date >= m.medication_order_start_date)
           and exists (select 1 from codeset_glucocorticoid_systemic_v1 c where (c.field = 'pharm_class' and c.value = upper(trim(m.medication_pharmaceutical_class)))
-            or (c.field = 'generic_name' and c.value = upper(trim(m.medication_generic_name))))
+            or (c.field = 'generic_name' and (c.value = upper(trim(coalesce(nullif(trim(m.medication_generic_name), ''), m.medication_name))) or (c.match = 'prefix' and starts_with(upper(trim(coalesce(nullif(trim(m.medication_generic_name), ''), m.medication_name))), c.value)))))
           and (not exists (select 1 from codeset_glucocorticoid_systemic_v1 c where c.field = 'route')
             or exists (select 1 from codeset_glucocorticoid_systemic_v1 c where c.field = 'route' and c.value = upper(trim(m.medication_route))))
       )
@@ -358,7 +362,7 @@
           and m.medication_order_start_date is not null
           and (m.medication_order_discontinued_date is null or m.medication_order_discontinued_date >= m.medication_order_start_date)
           and exists (select 1 from codeset_glucocorticoid_systemic_v1 c where (c.field = 'pharm_class' and c.value = upper(trim(m.medication_pharmaceutical_class)))
-            or (c.field = 'generic_name' and c.value = upper(trim(m.medication_generic_name))))
+            or (c.field = 'generic_name' and (c.value = upper(trim(coalesce(nullif(trim(m.medication_generic_name), ''), m.medication_name))) or (c.match = 'prefix' and starts_with(upper(trim(coalesce(nullif(trim(m.medication_generic_name), ''), m.medication_name))), c.value)))))
           and (not exists (select 1 from codeset_glucocorticoid_systemic_v1 c where c.field = 'route')
             or exists (select 1 from codeset_glucocorticoid_systemic_v1 c where c.field = 'route' and c.value = upper(trim(m.medication_route))))
       ),

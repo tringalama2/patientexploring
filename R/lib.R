@@ -38,12 +38,16 @@ lib_codeset <- function(id) {
   df
 }
 
-# Refuse a medication set that names an unknown field or a non-exact match.
+# Refuse a medication set that names an unknown field, or a match other than
+# exact (prefix is allowed on generic_name rows only).
 .codeset_check_medication <- function(df, id) {
   f <- tolower(trimws(df$field))
   bad <- setdiff(f, PE_MED_FIELDS)
   if (length(bad)) stop(sprintf("code set %s: unknown medication field(s): %s", id, paste(bad, collapse = ", ")))
-  if (any(tolower(trimws(df$match)) != "exact")) stop(sprintf("code set %s: medication rows must use exact match", id))
+  m <- tolower(trimws(df$match))
+  if (any(!m %in% c("exact", "prefix") | (m == "prefix" & f != "generic_name"))) {
+    stop(sprintf("code set %s: medication rows must use exact match (prefix only for generic_name)", id))
+  }
   if (!any(f %in% c("pharm_class", "generic_name"))) stop(sprintf("code set %s: needs a pharm_class or generic_name row", id))
   invisible(df)
 }
@@ -116,10 +120,12 @@ lib_load <- function() {
       probs <- c(probs, sprintf("%s: at_risk needs a template that exists, a label and an excluded reason", id))
     }
     if (!(e$anchor %||% "t0") %in% c("t0", "discharge")) probs <- c(probs, sprintf("%s: anchor must be t0 or discharge", id))
-    if (!is.null(e$needs) && !identical(e$needs, "comorb")) probs <- c(probs, sprintf("%s: unknown needs %s", id, e$needs))
+    if (!is.null(e$needs) && !isTRUE(e$needs %in% c("comorb", "reach"))) probs <- c(probs, sprintf("%s: unknown needs %s", id, e$needs))
     if (!is.null(e$params$codeset) && !e$params$codeset %in% cs$id) {
       probs <- c(probs, sprintf("%s: code set %s not found", id, e$params$codeset))
     }
+    if (length(lost <- setdiff(as.character(unlist(e$overlaps)), ids))) probs <- c(probs, sprintf("%s: overlaps unknown variable %s", id, toString(lost)))
+    if (!is.null(e$levels) && !identical(e$kind, "categorical")) probs <- c(probs, sprintf("%s: levels are for categorical variables", id))
     for (r in e$roles) {
       why <- tryCatch(timing_check(e, r), error = function(err) "unknown role or window")
       if (!is.null(why)) probs <- c(probs, sprintf("%s (%s): %s", id, r, why))

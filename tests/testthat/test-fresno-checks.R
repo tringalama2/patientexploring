@@ -79,3 +79,12 @@ test_that("check 23 uses the shipped CAP code sets and check 26 counts ICU stays
   expect_false(any(grepl("^([1-9]|10)$", iu$value)))
   expect_s3_class(res$icu_unit_names, "tbl_df")
 })
+
+test_that("export_files lists files per table and suppresses small counts", {
+  ef <- fc_export_files(pe_test_con())
+  expect_true(all(c("table", "files", "rows_read", "rows_in_2_files_counted_once",
+    "files_at_1m_limit_probably_cut_off") %in% names(ef)))
+  expect_equal(ef$files[ef$table == "lab"], 3)
+  expect_true(all(ef$files_at_1m_limit_probably_cut_off == 0))
+  expect_equal(.fc_small(c(0, 5, 11)), c("0", "<11", "11"))
+})

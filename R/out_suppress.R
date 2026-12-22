@@ -50,6 +50,9 @@ out_suppress <- function(data, max = PE_SMALL_CELL_MAX) {
   data$n <- ifelse(primary, sprintf("<%d", max + 1L), ifelse(hide, PE_SECONDARY_MARK,
     format(n, trim = TRUE, scientific = FALSE)))
   data$pct[hide] <- NA_real_
+  # a percentage of the measured patients gives their number away, and with it
+  # how few were not measured (M8 part 2 review, finding 4)
+  if ("missing" %in% names(data)) data$pct[data$level == "Yes" & .sup_small(data$missing, max)] <- NA_real_
   # a median of fewer than max + 1 patients describes too few people
   small_group <- hide & !is.na(data$median)
   for (cl in intersect(c("median", "q1", "q3"), names(data))) data[[cl]][small_group] <- NA_real_
@@ -63,10 +66,14 @@ out_suppress <- function(data, max = PE_SMALL_CELL_MAX) {
 #' Flow table for export: merge boxes so that no step excludes 1 to 10
 #' @param flow `build_analytic()$flow` (step_order, step, n_units, n_patients)
 #' @param max largest exclusion to hide
+#' @param full Table 1's N (admissions). Its box keeps its count and takes in
+#'   a neighbour too close to it; otherwise the flow and Table 1 together would
+#'   show the small difference (M8 part 2 review, finding 4).
 #' @return the flow with small-exclusion steps merged into the next one
 #' @keywords internal
-out_suppress_flow <- function(flow, max = PE_SMALL_CELL_MAX) {
+out_suppress_flow <- function(flow, max = PE_SMALL_CELL_MAX, full = NULL) {
   f <- flow[order(flow$step_order), ]
+  f$.t1 <- if (is.null(full)) FALSE else f$n_units %in% full & !duplicated(f$n_units, fromLast = TRUE)
   repeat {
     k <- nrow(f)
     if (k < 2) break
@@ -76,17 +83,26 @@ out_suppress_flow <- function(flow, max = PE_SMALL_CELL_MAX) {
     i <- bad[1] + 1L # the box that excludes too few: merge into the next box
     # the kept box excludes for both steps' reasons (one per line)
     both <- function(a, b) paste(c(a, b)[nzchar(c(a, b))], collapse = "\n")
-    if (i < k) {
+    if (f$.t1[i]) { # Table 1's box takes in the one before it
+      f$step[i] <- paste(f$step[i - 1L], f$step[i], sep = "; ")
+      if ("reason" %in% names(f)) f$reason[i] <- both(f$reason[i - 1L], f$reason[i])
+      f <- f[-(i - 1L), ]
+    } else if (i < k) {
       f$step[i + 1L] <- paste(f$step[i], f$step[i + 1L], sep = "; ")
       if ("reason" %in% names(f)) f$reason[i + 1L] <- both(f$reason[i], f$reason[i + 1L])
       f <- f[-i, ]
     } else {
       f$step[i - 1L] <- paste(f$step[i - 1L], f$step[i], sep = "; ")
-      if ("reason" %in% names(f)) f$reason[i - 1L] <- both(f$reason[i - 1L], f$reason[i])
-      f$n_units[i - 1L] <- f$n_units[i]; f$n_patients[i - 1L] <- f$n_patients[i]
+      if (f$.t1[i - 1L]) { # keeps its count, and says a few more left
+        f$step[i - 1L] <- sprintf("%s, after fewer than %d more were left out", f$step[i - 1L], max + 1L)
+      } else {
+        if ("reason" %in% names(f)) f$reason[i - 1L] <- both(f$reason[i - 1L], f$reason[i])
+        f$n_units[i - 1L] <- f$n_units[i]; f$n_patients[i - 1L] <- f$n_patients[i]
+      }
       f <- f[-i, ]
     }
   }
+  f$.t1 <- NULL
   # small totals themselves
   for (cl in c("n_units", "n_patients")) f[[cl]][.sup_small(f[[cl]], max)] <- NA
   f
@@ -100,21 +116,35 @@ out_suppress_flow <- function(flow, max = PE_SMALL_CELL_MAX) {
 #' @param groups `results$flow_groups` (group, n)
 #' @param total the analysed admissions (NA when hidden)
 #' @param max largest count to hide
+#' @param full Table 1's N per group (`n_by_group`); a group analysed with 1 to
+#'   `max` fewer is hidden, since Table 1 would give the difference away
 #' @return `groups` with `n` NA where hidden and `hidden` = "", "small" or
 #'   "secondary"
 #' @keywords internal
-out_suppress_groups <- function(groups, total, max = PE_SMALL_CELL_MAX) {
+out_suppress_groups <- function(groups, total, max = PE_SMALL_CELL_MAX, full = NULL) {
   if (is.null(groups) || !nrow(groups)) return(groups)
   g <- groups
-  g$hidden <- ifelse(.sup_small(g$n, max), "small", "")
+  g$hidden <- ifelse(.sup_small(g$n, max), "small", ifelse(.near_full(g$n, g$group, full, max), "secondary", ""))
   if (is.na(total) || .sup_small(total, max)) {
     g$hidden[g$hidden == "" & !is.na(g$n) & g$n > 0] <- "small"
-  } else if (sum(g$hidden == "small") == 1L && any(g$hidden == "" & g$n > 0)) {
+  } else if (sum(g$hidden != "") == 1L && any(g$hidden == "" & g$n > 0)) {
     open <- which(g$hidden == "" & g$n > 0)
     g$hidden[open[which.min(g$n[open])]] <- "secondary"
   }
   g$n[g$hidden != ""] <- NA
   g
+}
+
+# Which analysed counts are 1 to `max` below Table 1's N for the same patients.
+# `names` are Table 1's group names, or end in them ("Sex: Female").
+.near_full <- function(n, names, full, max = PE_SMALL_CELL_MAX) {
+  if (is.null(full)) return(rep(FALSE, length(n)))
+  full <- full[order(-nchar(names(full)))]
+  of <- vapply(names, function(g) {
+    k <- which(names(full) == g | endsWith(g, paste0(": ", names(full))))
+    if (length(k)) as.numeric(full[[k[1]]]) else NA_real_
+  }, 0, USE.NAMES = FALSE)
+  .sup_small(of - n, max)
 }
 
 # Which flow-group counts are hidden: "", "small" or "secondary".
@@ -123,4 +153,4 @@ out_suppress_groups <- function(groups, total, max = PE_SMALL_CELL_MAX) {
 #' Marker for a cell hidden by secondary suppression
 #' @keywords internal
 PE_SECONDARY_MARK <- "*"
-PE_SECONDARY_NOTE <- "* Hidden so that a count under 11 elsewhere in the table cannot be worked out."
+PE_SECONDARY_NOTE <- "* Hidden so that a count under 11 elsewhere cannot be worked out."

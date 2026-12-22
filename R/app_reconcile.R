@@ -28,6 +28,7 @@ app_new_study <- function() {
 #'   nothing changed
 #' @keywords internal
 study_reconcile <- function(study, lib) {
+  lib <- lib_for_study(study, lib)
   notes <- character(0)
   lab <- function(id) trimws(sub("\\s*\\([^)]*\\)\\s*$", "", lib[[id]]$label %||% id))
   # Pathway switch (plan M5 task 5, review focus 3).
@@ -44,6 +45,20 @@ study_reconcile <- function(study, lib) {
       notes <- c(notes, "A treatment-decision study uses each patient's first qualifying admission only, so the unit was changed.")
       study$unit <- "index_admission"
     }
+    # Comparing durations fixes time zero and leaves one treatment (plan M8
+    # part 3); leaving it gives time zero back to the admission.
+    if (.is_duration(study)) {
+      if (.tz_discharge(study)) notes <- c(notes, "Time zero was changed from discharge to the day treatment starts, as comparing durations needs.")
+      study$time_zero$anchor <- "treatment_start"
+      study$strategies$control <- "none"
+      oc <- study$outcome$variable
+      if (!is.null(oc) && !is.null(lib[[oc]]) && !.has_event_date(lib[[oc]])) {
+        notes <- c(notes, sprintf("%s was cleared as the outcome: durations are compared on death within 30 or 90 days.", lab(oc)))
+        study$outcome["variable"] <- list(NULL)
+      }
+    } else if (identical(study$time_zero$anchor, "treatment_start")) {
+      study$time_zero$anchor <- "admission_date"
+    }
     oc <- study$outcome$variable
     if (!is.null(oc) && !identical(lib[[oc]]$kind, "binary")) {
       notes <- c(notes, sprintf("%s was cleared as the outcome: a treatment-decision study needs a yes/no outcome.", lab(oc)))
@@ -53,6 +68,7 @@ study_reconcile <- function(study, lib) {
     if (!is.null(study$strategies$treat)) {
       notes <- c(notes, "The treatment comparison was cleared: an association study has an exposure instead.")
     }
+    if (identical(study$time_zero$anchor, "treatment_start")) study$time_zero$anchor <- "admission_date"
     study["strategies"] <- list(NULL)
     study["analysis"] <- list(NULL)
   }
@@ -71,6 +87,7 @@ study_reconcile <- function(study, lib) {
   keep <- character(0)
   for (cv in as.character(unlist(study$covariates))) {
     why <- if (identical(cv, ex)) "it is now the exposure" else if (identical(cv, oc)) "it is now the outcome" else
+      if (cv %in% .overlapping(lib, ex)) "it measures the same thing as the exposure" else
       if (is.null(lib[[cv]]) || !"covariate" %in% lib[[cv]]$roles) "it can't be a covariate" else NA
     if (is.na(why)) keep <- c(keep, cv) else
       notes <- c(notes, sprintf("%s was removed from the covariates because %s.", lab(cv), why))
@@ -92,12 +109,15 @@ covariate_options <- function(lib, study) {
     label = unname(vapply(other, `[[`, "", "label")),
     group = unname(vapply(other, function(e) e$group %||% "General", "")),
     allowed = FALSE,
-    reason = unname(vapply(other, function(e) timing_check(e, "covariate") %||% "It is measured after time zero, so it can't be adjusted for.", ""))
+    reason = unname(vapply(other, function(e) e$why_not_covariate %||% timing_check(e, "covariate") %||% "It is measured after time zero, so it can't be adjusted for.", ""))
   )
   out <- rbind(ok[, c("id", "label", "group", "allowed", "reason")], no)
   taken <- c(study$exposure$variable, study$outcome$variable)
   out$reason[out$id %in% taken] <- ifelse(out$id[out$id %in% taken] == (study$exposure$variable %||% ""),
     "It is the exposure.", "It is the outcome.")
   out$allowed[out$id %in% taken] <- FALSE
+  same <- out$allowed & out$id %in% .overlapping(lib, study$exposure$variable)
+  out$reason[same] <- "It measures the same thing as the exposure."
+  out$allowed[same] <- FALSE
   out
 }

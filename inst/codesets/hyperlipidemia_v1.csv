@@ -1,0 +1,7 @@
+code,code_type,match,description
+E780,icd10,prefix,Pure hypercholesterolemia
+E781,icd10,exact,Pure hyperglyceridemia
+E782,icd10,exact,Mixed hyperlipidemia
+E783,icd10,exact,Hyperchylomicronemia
+E784,icd10,prefix,Other hyperlipidemia
+E785,icd10,exact,Hyperlipidemia unspecified

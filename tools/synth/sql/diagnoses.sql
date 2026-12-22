@@ -14,6 +14,12 @@
 -- Aortic stenosis (enc_as): slots 0 and 1 I35.0, billed POA Yes.
 -- CAP (enc_cap): slots 0 and 1 J18.9, billed POA Yes; slot 2 U07.1 POA Yes
 -- on COVID-19 admissions (enc_covid).
+-- Heart failure (enc_hf): slots 0 and 1 I50.x or I11.0, billed POA Yes;
+-- slot 2 E61.1 (iron deficiency), D50.9 (anemia) or E78.5, POA Yes.
+-- Hypothyroidism (enc_thy, T7): slots 0 and 1 E03.5 or E03.9, billed POA Yes.
+-- Hypertrophic cardiomyopathy (enc_hcm, T8): slots 0 and 1 I42.1 or I42.2,
+-- billed POA Yes; slot 2 I50.9 (POA Yes, or No when it arose in hospital) or
+-- I25.2.
 -- Background codes exclude sepsis, cirrhosis, aortic stenosis and pneumonia
 -- (generator v5 swapped background J18.9 for R05.9) so the
 -- planted T2/T3 cohorts and effects are exact.
@@ -29,6 +35,8 @@ WITH d AS (
       ELSE 'Billing Diagnosis'
     END AS dtype,
     CASE
+      WHEN enc_hf(e) AND s IN (0, 1) THEN pick(e, 'hfdx', ['I50.9', 'I50.22', 'I50.32', 'I11.0'])
+      WHEN enc_hf(e) AND s = 2 THEN CASE WHEN enc_hf_idef(e) THEN 'E61.1' WHEN enc_hf_anem(e) THEN 'D50.9' ELSE 'E78.5' END
       WHEN enc_pe(e) AND s IN (0, 1) THEN pick(e, 'pe', ['I26.99', 'I26.09', 'I26.92', 'I26.99'])
       WHEN enc_pe2(e) AND s = 2 THEN 'I26.99'
       WHEN enc_sepsis(e) AND s IN (0, 1) THEN 'A41.9'
@@ -36,6 +44,9 @@ WITH d AS (
       WHEN enc_as(e) AND s IN (0, 1) THEN 'I35.0'
       WHEN enc_cap(e) AND s IN (0, 1) THEN 'J18.9'
       WHEN enc_covid(e) AND s = 2 THEN 'U07.1'
+      WHEN enc_thy(e) AND s IN (0, 1) THEN CASE WHEN enc_myx(e) THEN 'E03.5' ELSE 'E03.9' END
+      WHEN enc_hcm(e) AND s IN (0, 1) THEN pick(e, 'hcmdx', ['I42.1', 'I42.2'])
+      WHEN enc_hcm(e) AND s = 2 THEN CASE WHEN enc_hcm_hf(e) OR enc_hcm_hf_hac(e) THEN 'I50.9' ELSE 'I25.2' END
       ELSE pick(r, 'dx', ['I10', 'E11.9', 'R05.9', 'N17.9', 'I50.9', 'J44.1',
                           'K21.9', 'M54.50', 'N39.0', 'E78.5', 'F17.210',
                           'I48.91', 'Z79.01', 'G47.33', 'D64.9', 'R07.9'])
@@ -66,7 +77,10 @@ SELECT
   CASE WHEN dtype <> 'Billing Diagnosis' THEN NULL
        WHEN enc_pe(e) AND s = 1 THEN CASE WHEN enc_pe_hac(e) THEN 'No' ELSE 'Yes' END
        WHEN enc_pe2(e) AND s = 2 THEN 'Yes'
-       WHEN (enc_sepsis(e) OR enc_as(e) OR enc_cap(e)) AND s = 1 THEN 'Yes'
+       WHEN (enc_sepsis(e) OR enc_as(e) OR enc_cap(e) OR enc_hf(e)) AND s = 1 THEN 'Yes'
+       WHEN enc_hf(e) AND s = 2 THEN 'Yes'
+       WHEN (enc_thy(e) OR enc_hcm(e)) AND s = 1 THEN 'Yes'
+       WHEN enc_hcm(e) AND s = 2 THEN CASE WHEN enc_hcm_hf_hac(e) THEN 'No' ELSE 'Yes' END
        WHEN (enc_sepsis(e) OR enc_as(e) OR enc_covid(e)) AND s = 2 THEN 'Yes'
        ELSE pick(r, 'poa', ['Yes', 'Yes', 'Yes', 'No', 'Unknown', 'Clinically Undetermined',
                             'Exempt from POA reporting', '*Not Applicable'])

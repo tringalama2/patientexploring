@@ -9,12 +9,24 @@
 .pct_ci <- function(e, lo, hi) ifelse(is.na(e), "", sprintf("%.1f%% (%.1f%% to %.1f%%)", 100 * e, 100 * lo, 100 * hi))
 .pp_ci <- function(e, lo, hi) ifelse(is.na(e), "", sprintf("%+.1f (%+.1f to %+.1f)", 100 * e, 100 * lo, 100 * hi))
 
+# "admitted", or without elective admissions (plan M6).
+.admitted <- function(e) if (identical(e$admission_types, "nonelective")) "admitted non-electively" else "admitted"
+
+# Definitions that decide who is in the study, in words: "with "Iron
+# deficiency" and without "On dialysis"" (plan M8 part 2).
+.elig_words <- function(study, lib) {
+  q <- function(k) vapply(as.character(unlist(study$eligibility[[k]])), function(v) sprintf("\u201c%s\u201d", lib[[v]]$label %||% v), "")
+  need <- q("require_vars"); out <- q("exclude_vars")
+  paste(c(if (length(need)) paste("with", .fmt_list(need)), if (length(out)) paste("without", .fmt_list(out))), collapse = ", and ")
+}
+
 #' Protocol table: the target trial and how these data emulate it
 #' @param study a pathway B `pe_study`
 #' @param lib from [lib_load()]
 #' @return a data.frame: Component, Target trial, Emulation
 #' @keywords internal
 out_protocol_table <- function(study, lib) {
+  lib <- lib_for_study(study, lib)
   cs <- .codesets_for(study)
   e <- study$eligibility
   st <- study$strategies
@@ -26,11 +38,20 @@ out_protocol_table <- function(study, lib) {
   covs <- vapply(as.character(unlist(study$covariates)), function(v) .text_label(lib[[v]]$label), "")
   rule <- if (identical(e$dx_position, "principal")) "as the principal diagnosis, not marked as arising during the stay (POA = N)" else
     "coded and not marked as arising during the stay (POA = N)"
-  data.frame(
+  w <- .tte_words(study)
+  extra <- function(tab) {
+    if (!length(.elig_vars(study))) return(tab)
+    tab[["Target trial"]][1] <- sprintf("%s Only patients %s.", tab[["Target trial"]][1], .elig_words(study, lib))
+    tab$Emulation[1] <- paste(tab$Emulation[1], "Patients for whom these could not be worked out, such as a lab not measured, were not eligible.")
+    tab
+  }
+  if (.is_duration(study)) return(extra(.protocol_duration(study, idx, ov, covs, rule, nu)))
+  if (w$active || w$disch) return(extra(.protocol_m7(study, lib, w, idx, ov, covs, rule, nu)))
+  extra(data.frame(
     Component = c("Eligibility criteria", "Treatment strategies", "Assignment procedures", "Follow-up period",
       "Outcome", "Causal contrast", "Analysis plan"),
     `Target trial` = c(
-      sprintf("Adults admitted with %s, aged %d%s, with no %s in the previous %d days.", tolower(idx),
+      sprintf("Adults %s with %s, aged %d%s, with no %s in the previous %d days.", .admitted(e), tolower(idx),
         as.integer(e$age_min %||% 0L), if (is.null(e$age_max)) " or older" else sprintf(" to %d", as.integer(e$age_max)), tolower(treat), nu),
       sprintf("1. %s within %s of admission. 2. No %s within %s.", treat, .n_days(g), tolower(treat), .n_days(g)),
       "Random assignment to a strategy at admission; patients and clinicians know the assignment.",
@@ -51,6 +72,50 @@ out_protocol_table <- function(study, lib) {
       "Same, weighted by stabilized inverse probability of treatment weights from a logistic propensity score model, with robust confidence intervals."
     ),
     check.names = FALSE, stringsAsFactors = FALSE
+  ))
+}
+
+# Protocol table for an active comparator and/or time zero at discharge
+# (plan M7), e.g. IV iron during the stay vs oral iron, from discharge.
+.protocol_m7 <- function(study, lib, w, idx, ov, covs, rule, nu) {
+  e <- study$eligibility
+  also <- as.character(unlist(e$also_required))
+  cs <- .codesets_for(study)
+  also_txt <- if (length(also)) sprintf(" and %s", paste(tolower(vapply(also, function(id) .set_label(study, id), "")), collapse = " and ")) else ""
+  h <- timing_horizon(ov)
+  data.frame(
+    Component = c("Eligibility criteria", "Treatment strategies", "Assignment procedures", "Follow-up period",
+      "Outcome", "Causal contrast", "Analysis plan"),
+    `Target trial` = c(
+      sprintf("Adults %s with %s%s, aged %d%s, with no %s in the previous %d days%s.", .admitted(e), tolower(idx), also_txt,
+        as.integer(e$age_min %||% 0L), if (is.null(e$age_max)) " or older" else sprintf(" to %d", as.integer(e$age_max)),
+        if (w$active) sprintf("%s or %s", w$treat, w$control) else w$treat, nu,
+        if (w$disch) ", alive at discharge and not discharged to hospice" else ""),
+      sprintf("1. %s %s. 2. %s %s.", .uc_first(w$treat), w$when,
+        if (w$active) .uc_first(w$control) else sprintf("No %s", w$treat), w$when),
+      sprintf("Random assignment to a strategy at %s; patients and clinicians know the assignment.", w$tz),
+      sprintf("From %s (time zero) until the outcome or %s.", w$tz, if (h > 0) sprintf("%d days", h) else "discharge"),
+      ov$label,
+      "Intention-to-treat effect: the average treatment effect in everyone eligible.",
+      "Risk in the intervention and comparison groups, risk difference and risk ratio, by intention to treat."
+    ),
+    Emulation = c(
+      sprintf("Each patient's first admission in the study window with a code %s, from the PEDB export; new users only (no order for %s running in the %d days before admission)%s.",
+        rule, if (w$active) "either treatment" else w$treat, nu,
+        if (w$active) "; patients who received neither treatment were not eligible" else ""),
+      sprintf("Same, from medication orders for the admission (orders, not administrations)%s, by start date%s.%s",
+        if (w$disch) ", including discharge prescriptions" else "", if (w$disch) " or order date during the stay" else "",
+        if (w$active) sprintf(" Orders for both count as %s.", w$treat) else ""),
+      sprintf("Assumed random given %s measured at admission (no unmeasured confounding), handled with inverse probability of treatment weights.",
+        if (length(covs)) .fmt_list(covs) else "no measured characteristics"),
+      if (w$disch) "Same. Eligibility and the start of follow-up are aligned at discharge, when the in-hospital treatment choice is complete." else
+        sprintf("Same. Eligibility, assignment (within the %d-day grace period) and the start of follow-up are aligned at admission.", as.integer(study$strategies$grace_days)),
+      sprintf("Same, from the health record%s.", if (grepl("death", ov$id)) "; deaths outside the health system may be missed" else
+        if (grepl("readmit", ov$id)) "; readmissions to other hospitals are missed" else ""),
+      "Same, emulated by the observational analogue of the intention-to-treat effect.",
+      "Same, weighted by stabilized inverse probability of treatment weights from a logistic propensity score model, with robust confidence intervals."
+    ),
+    check.names = FALSE, stringsAsFactors = FALSE
   )
 }
 
@@ -59,14 +124,16 @@ out_protocol_table <- function(study, lib) {
 #' @param exact_counts TRUE to skip suppression
 #' @return a data.frame
 #' @keywords internal
-out_effect <- function(effect, exact_counts = FALSE) {
+out_effect <- function(effect, exact_counts = FALSE, full = NULL) {
   if (is.null(effect$risks)) return(data.frame(Note = effect$reason %||% "No effect was estimated."))
   a <- effect$arms
   small <- !exact_counts && any(.sup_small(c(a$events, a$n - a$events), PE_SMALL_CELL_MAX))
-  note <- if (small) "Not shown: fewer than 11 patients with or without the outcome in the intervention or comparison group." else ""
+  dur <- !is.null(effect$censored) # a duration comparison (plan M8 part 3)
+  note <- if (small) .small_effect_note(dur) else ""
   hide <- function(x) if (small) "" else x
-  rbind(
-    data.frame(Measure = paste("Risk,", effect$risks$arm), Patients = .fmt_n(a$n, exact_counts),
+  out <- rbind(
+    data.frame(Measure = paste("Risk,", effect$risks$arm), Patients = ifelse(!exact_counts & !.sup_small(a$n, PE_SMALL_CELL_MAX) & .near_full(a$n, a$arm, full),
+      PE_SECONDARY_MARK, .fmt_n(a$n, exact_counts)),
       Events = .fmt_n(a$events, exact_counts),
       `Weighted estimate (95% CI)` = hide(.pct_ci(effect$risks$risk, effect$risks$lo, effect$risks$hi)), Note = note,
       check.names = FALSE),
@@ -74,7 +141,17 @@ out_effect <- function(effect, exact_counts = FALSE) {
       `Weighted estimate (95% CI)` = c(hide(.pp_ci(effect$rd$estimate, effect$rd$lo, effect$rd$hi)),
         hide(.fmt_est(effect$rr$estimate, effect$rr$lo, effect$rr$hi))), Note = note, check.names = FALSE)
   )
+  if (dur) {
+    out$Patients[1:2] <- out_followed(effect, exact_counts, full)[["Followed this duration"]]
+    if (!exact_counts && !is.null(effect$deaths)) {
+      hide_ev <- .events_hidden(a$events, NA, effect$deaths)$arm & !.sup_small(a$events, PE_SMALL_CELL_MAX)
+      out$Events[1:2][hide_ev] <- PE_SECONDARY_MARK
+    }
+  }
+  out
 }
+.small_effect_note <- function(dur) sprintf("Not shown: fewer than 11 patients with or without the outcome in %s.",
+  if (dur) "one of the groups" else "the intervention or comparison group")
 
 #' Title and plain-language reading of the pathway B risk table
 #'
@@ -87,12 +164,14 @@ out_effect <- function(effect, exact_counts = FALSE) {
 #' @return a list: `title` (character(1)), `notes` (character)
 #' @keywords internal
 out_effect_text <- function(results, lib, exact_counts = FALSE) {
+  lib <- lib_for_study(results$study, lib)
   study <- results$study
   e <- results$effect
   outcome <- .text_label(lib[[study$outcome$variable]]$label)
   treat <- .text_label(.strategy_label(study))
-  title <- sprintf("Risk of %s: %s within %s of admission vs no %s", outcome, treat,
-    .n_days(study$strategies$grace_days), treat)
+  w <- .tte_words(study)
+  title <- if (w$active || w$disch) sprintf("Risk of %s: %s %s vs %s", outcome, w$treat, w$when, w$control) else
+    sprintf("Risk of %s: %s within %s of admission vs no %s", outcome, treat, .n_days(study$strategies$grace_days), treat)
   covs <- setdiff(as.character(unlist(study$covariates)), study$outcome$variable)
   cov_txt <- if (length(covs)) .fmt_list(vapply(covs, function(v) .text_label(lib[[v]]$label), "")) else "no covariates"
   a <- e$arms
@@ -106,20 +185,23 @@ out_effect_text <- function(results, lib, exact_counts = FALSE) {
     rc <- 100 * e$risks$risk[1]; rt <- 100 * e$risks$risk[2]
     rd <- 100 * e$rd$estimate; rr <- e$rr$estimate
     notes <- c(notes,
-      sprintf("Here, %.1f%% would have %s if no one received %s, and %.1f%% if everyone did.", rc, outcome, treat, rt),
-      sprintf("Risk difference: %.1f %s patients with %s per 100 treated (95%% CI %+.1f to %+.1f percentage points).%s",
-        abs(rd), if (rd < 0) "fewer" else "more", outcome, 100 * e$rd$lo, 100 * e$rd$hi,
+      if (w$active) sprintf("Here, %.1f%% would have %s if everyone received %s, and %.1f%% if everyone received %s.", rc, outcome, w$control, rt, w$treat) else
+        sprintf("Here, %.1f%% would have %s if no one received %s, and %.1f%% if everyone did.", rc, outcome, treat, rt),
+      sprintf("Risk difference: %.1f %s patients with %s per 100 %s (95%% CI %+.1f to %+.1f percentage points).%s",
+        abs(rd), if (rd < 0) "fewer" else "more", outcome, if (w$active) sprintf("given %s instead of %s", w$treat, w$control) else "treated", 100 * e$rd$lo, 100 * e$rd$hi,
         if (e$rd$lo <= 0 && e$rd$hi >= 0) " The interval includes 0, so no difference is still plausible." else
           " The interval does not include 0."),
-      sprintf("Risk ratio: %.2f means the risk with %s is %.0f%% %s, relative to no treatment (95%% CI %.2f to %.2f).%s",
-        rr, treat, abs(100 * (rr - 1)), if (rr < 1) "lower" else "higher", e$rr$lo, e$rr$hi,
+      sprintf("Risk ratio: %.2f means the risk with %s is %.0f%% %s, relative to %s (95%% CI %.2f to %.2f).%s",
+        rr, treat, abs(100 * (rr - 1)), if (rr < 1) "lower" else "higher", if (w$active) w$control else "no treatment", e$rr$lo, e$rr$hi,
         if (e$rr$lo <= 1 && e$rr$hi >= 1) " The interval includes 1, so no difference is still plausible." else
           " The interval does not include 1.")
     )
   } else {
     notes <- c(notes,
-      "Risk difference: how many more (+) or fewer (\u2212) patients per 100 have the outcome with treatment.",
-      "Risk ratio: the risk with treatment divided by the risk without it; below 1 means lower risk with treatment.")
+      if (w$active) sprintf("Risk difference: how many more (+) or fewer (\u2212) patients per 100 have the outcome with %s than with %s.", w$treat, w$control) else
+        "Risk difference: how many more (+) or fewer (\u2212) patients per 100 have the outcome with treatment.",
+      if (w$active) sprintf("Risk ratio: the risk with %s divided by the risk with %s; below 1 means lower risk with %s.", w$treat, w$control, w$treat) else
+        "Risk ratio: the risk with treatment divided by the risk without it; below 1 means lower risk with treatment.")
   }
   notes <- c(notes,
     paste("The 95% confidence interval (CI) is the range of results compatible with the data; with few events it is wide.",
@@ -177,23 +259,27 @@ out_balance <- function(balance) {
 #' Pathway B sensitivity table for export
 #' @param sens `pe_results$sensitivity` (pathway B)
 #' @param exact_counts TRUE to skip suppression
+#' @param duration TRUE for a duration comparison: its groups are the shorter
+#'   and the longer course
 #' @keywords internal
-out_sensitivity_tte <- function(sens, exact_counts = FALSE) {
+out_sensitivity_tte <- function(sens, exact_counts = FALSE, full = NULL, duration = FALSE) {
   n <- .fmt_n(sens$n, exact_counts)
   ev <- .fmt_n(sens$events, exact_counts)
   if (!exact_counts) {
     main <- which(sens$analysis == "Main")[1]
     small <- function(x) .sup_small(x, PE_SMALL_CELL_MAX)
     d_n <- small(abs(sens$n - sens$n[main])); d_e <- small(abs(sens$events - sens$events[main]))
-    n[d_n] <- PE_SECONDARY_MARK
+    n[(d_n | .near_all(sens$n, full)) & n != "<11"] <- PE_SECONDARY_MARK
     ev[(d_n | d_e) & ev != "<11"] <- PE_SECONDARY_MARK
   }
   hide <- !exact_counts & .sup_small(sens$min_cell, PE_SMALL_CELL_MAX)
-  data.frame(Analysis = sens$analysis, Cohort = sens$description, Patients = n, Events = ev,
-    `Risk, no treatment` = ifelse(hide, "", .pct(sens$risk_control)),
-    `Risk, treatment` = ifelse(hide, "", .pct(sens$risk_treated)),
+  out <- data.frame(Analysis = sens$analysis, Cohort = sens$description, Patients = n, Events = ev,
+    `Risk, comparison group` = ifelse(hide, "", .pct(sens$risk_control)),
+    `Risk, intervention group` = ifelse(hide, "", .pct(sens$risk_treated)),
     `Risk difference, points (95% CI)` = ifelse(hide, "", .pp_ci(sens$rd, sens$rd_lo, sens$rd_hi)),
     `Risk ratio (95% CI)` = ifelse(hide, "", .fmt_est(sens$rr, sens$rr_lo, sens$rr_hi)),
-    Note = ifelse(hide, "Not shown: fewer than 11 patients with or without the outcome in the intervention or comparison group.", sens$note),
+    Note = ifelse(hide, .small_effect_note(duration), sens$note),
     check.names = FALSE)
+  if (duration) names(out)[5:6] <- c("Risk, shorter course", "Risk, longer course")
+  out
 }

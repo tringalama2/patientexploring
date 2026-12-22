@@ -12,6 +12,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-22-investigator-builder-design.md`. Glossary: `CONTEXT.md`.
 
+> **Changed after this plan was written (Steve, 2026-12-22):** M8 goes to main by itself, without the iron study. T9 now compares built and signed-off steroids, iron deficiency by labs is part of T10, and no ready-made kidney injury outcome or creatinine set ships (Task 11). The design spec has the current wording.
+
 ## Order of work
 
 Each part is its own branch and PR, and is useful without the next.

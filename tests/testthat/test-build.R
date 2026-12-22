@@ -41,7 +41,7 @@ test_that("POA blank, exempt and U qualify; principal with POA = N qualifies for
   DBI::dbExecute(con, paste("create table std_medication_orders (patient_id varchar, medication_orders_encounter_id varchar,",
     "medication_order_mode varchar, medication_pharmaceutical_class varchar, medication_generic_name varchar,",
     "medication_route varchar, medication_order_start_date date, medication_order_discontinued_date date,",
-    "medication_order_end_date date)"))
+    "medication_order_end_date date, medication_name varchar)"))
   b <- t5_study(); b$eligibility$index_codeset <- "pe_i26_v1"; b$eligibility$exclusions <- list()
   expect_equal(count_units(con, b, lib_load())[["units"]], 4)
   b$eligibility$dx_position <- "principal"

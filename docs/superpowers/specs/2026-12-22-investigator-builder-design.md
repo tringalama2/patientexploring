@@ -48,7 +48,7 @@ Check 27 (`tools/validate/builder_checks.R`) measures the unknowns on real data:
 ## 4. Approaches considered
 
 1. **Keep adding to the shipped library.** Every definition is reviewed, but each new question waits for us. This is the problem Steve raised.
-2. **One builder, where every definition is "what, when, rule" (recommended, for Steve to confirm).** One set of screens and one timing check cover all roles. It extends the custom variables already designed in the M6 plan. It can't express every possible definition.
+2. **One builder, where every definition is "what, when, rule" (chosen by Steve, 2026-12-22).** One set of screens and one timing check cover all roles. It extends the custom variables already designed in the M6 plan. It can't express every possible definition.
 3. **A free query builder** with nested conditions on any field. It is the most flexible, but it is hard to use without coding experience, and timing mistakes would be easy to make and hard to detect.
 
 Approach 2 gives up some flexibility so that the app can check every definition for timing errors.
@@ -74,6 +74,8 @@ The same panel opens from eligibility, treatment, outcome and covariate screens,
  admission through the admission day was below 100 ng/mL."
                                                     [Save variable]
 ```
+
+The lab list opens with the labs most patients have, and narrows by LOINC group (when the download has groups) or by typing a name or code. Each line shows the lab's units and patients. Labs with fewer than 11 patients in any one unit are counted but not listed.
 
 (The numbers are made up.) The sentence at the bottom is the one that goes in the methods text.
 
@@ -127,6 +129,7 @@ The preview shows the size of each group and the drugs that matched. **It never 
    - a baseline medication or lab that isn't found is "not known" instead of "no";
    - the new-user rule can't be confirmed for that patient. The flow step counts them, and a sensitivity analysis leaves them out.
    - A download can reach back in time and still hold hospital encounters only. Then clinic prescriptions are missing, so the app also checks that the history includes outpatient encounters. Without them, "not on the drug before" is "not known".
+   - A download can also be cut to a window around an index event, holding only days or weeks for each patient. So at least 20% of the study's patients must have an order from before the look-back; otherwise "not found" is "not known" for everyone (added after the Part 1 review; the 20% is Claude's call).
    - If this affects more than 20% of the cohort, the screen says which table is short and suggests a wider export.
 10. **Built definitions stay the investigator's own.** They carry the existing "not signed off by the Build Team" label (CONTEXT.md, custom code set).
 
@@ -191,6 +194,7 @@ Opening a study on a different download re-runs the definitions there. If a drug
 
 - **M6:** this design **absorbs M6 Tasks 2 and 3** (custom variables and the ICD-10 picker on screens 4 to 6). Their rules carry over unchanged, and they become the diagnosis part of this builder. Building them separately would mean writing the same screens twice. **The rest of M6 stays as planned** and follows Part 1: PICO screens, non-elective filter, NIS groupings, new code sets, reporting extras and the two test studies.
 - **M7:** Part 1 starts after PR 27 merges, since both change the treatment code. M7's active comparator, discharge time zero and drug-name matching are reused.
+- **What reaches main first (Steve, 2026-12-22):** M8 ships without the iron study. It carries M7's engine (active comparator, time zero at discharge, split exports, drug-name matching, the washout's stop date). The iron study itself (T6), its code sets and its real-data checks stay in PR 27.
 - **M7's "Later" list:** lab-defined eligibility and heart failure readmission are covered here.
 - **Test names:** M7 uses T6, so M6's tests become T7 and T8. This phase adds T9 to T11.
 
@@ -202,11 +206,11 @@ Opening a study on a different download re-runs the definitions there. If a drug
 
 | Test | Study | What it proves |
 |---|---|---|
-| T9 | IV vs. oral iron, both **built** in the app; iron deficiency by **ferritin and TSAT** | A built study gives the same groups as the signed-off iron sets (T6), and lab eligibility works |
-| T10 | Outcomes creatinine 1.5 times baseline, and heart failure readmission within 30 days | Change from baseline and cause-specific readmission |
+| T9 | Systemic steroids **built** in the app from a class and routes, vs. the signed-off set | A built treatment gives the same groups as a reviewed one |
+| T10 | Iron deficiency by **ferritin and TSAT**; outcomes creatinine 1.5 times baseline, and heart failure readmission within 30 days | Lab eligibility, combining, change from baseline and cause-specific readmission |
 | T11 | IV loop diuretic for 3 days or less vs. 5 days or more, death by day 30 | Duration, and how often the fallback is needed |
 
-For T9, about half of the admissions with a year of labs before them had a ferritin in that year or during the stay, so expect many patients to be "not measured".
+For T10, about half of the admissions with a year of labs before them had a ferritin in that year or during the stay, so expect many patients to be "not measured".
 
 About 300 patients is enough to check that definitions pick the right patients. It is probably too few to run every study, because the app requires 50 patients per group and 10 events. So each test has two parts:
 
@@ -215,7 +219,7 @@ About 300 patients is enough to check that definitions pick the right patients. 
 
 These are software tests, not studies. T11 is confounded by how sick the patient is, and its result should not be interpreted. The diuretic is used because it should be common in this download and is given in hospital.
 
-**Ready to use on real data when:** T9's groups match T6's apart from differences we can explain, no definition drops patients without a count on screen, and Steve can build T9 without help.
+**Ready to use on real data when:** T9's two versions give the same groups apart from differences we can explain, no definition drops patients without a count on screen, and Steve can build T9 without help.
 
 ## 11. Calls Claude made that Steve can override
 
@@ -227,13 +231,33 @@ These are software tests, not studies. T11 is confounded by how sick the patient
 6. A course survives a 1-day gap.
 7. Duration groups can't overlap, but can leave a gap (such as 5 days vs. 7 or more). A patient who falls between them is censored from both.
 8. Drugs ordered for fewer than 11 patients are not listed by name.
-9. AKI ships as a DRAFT ready-made outcome using the creatinine part of the [KDIGO definition](https://pmc.ncbi.nlm.nih.gov/articles/PMC4089595): a rise of 0.3 mg/dL within 48 hours, or 1.5 times baseline within 7 days. The builder can make the second half but not the 48-hour half. Steve signs it off before it loses the DRAFT label.
+9. **Changed by Steve, 2026-12-22:** no ready-made kidney injury outcome or creatinine set ships. Investigators define lab outcomes themselves, for example a creatinine at least 1.5 times baseline within 7 days, or up by 0.3 mg/dL, or either (combined). The builder compares with the baseline only, so a rise between any two results 48 hours apart, as in the [KDIGO definition](https://pmc.ncbi.nlm.nih.gov/articles/PMC4089595), can't be built yet.
 10. History that a limited download doesn't cover counts as "not known", never as "no" (section 6, rule 9).
 
 11. Inpatient orders end at the earlier of their two stop dates and never after discharge. A duration study runs only if at least 80% of its patients have a known last day of treatment in hospital. Antibiotics as a whole just missed the earlier bar (section 7).
 12. A discharge prescription over 30 days counts as unknown length in a duration study.
 13. "New user" needs outpatient history in the download, not only a full year of hospital records (section 6, rule 9).
 14. In a duration study, discharge to another facility without a matching prescription counts as unknown, not as stopped.
+
+Added while building Part 2 (labs, readmission, combining):
+
+15. A lab is matched by its LOINC code. Results with no code are matched only when the investigator picks that lab by name, so a code and a name can sit in one definition.
+16. Baseline is the latest result from 365 days before through the admission day: the first of that day, or the last of an earlier day. In a treatment-decision study a day-0 result collected after the first treatment order is skipped; one with no collection time is kept.
+17. A lab cut-off outcome can be met by a patient already past the cut-off at admission. The screen says so and suggests a change from baseline, or leaving those patients out on screen 2. A change already there between admission and the day counting starts is not a new event: those patients leave the analysis at their own flow step, with a warning.
+18. The analysis that counts unmeasured outcomes as "no event" also covers results that don't settle the rule and changes with no baseline.
+19. "Any of" and "all of" work by three-valued logic and can be nested. Outcomes counted from admission and from discharge can't be mixed, and newly started medications can't be combined, because patients already on the drug leave the study.
+20. On screen 2, an admission where a definition can't be worked out is left out whether the definition is required or excluded, at its own flow step.
+21. (Removed with the ready-made kidney injury outcome; see 9.)
+
+Added while building Part 3 (duration):
+
+22. The outcome of a duration study is death by day 30 or 90 only. Built outcomes with a date are left for later, because the engine doesn't yet keep the day an event happened (section 7 allowed them).
+23. "Home" is recognized from the discharge disposition's wording. Any label the app doesn't recognize, including a blank one, counts as another place, so the course is unknown rather than stopped. The wording is a placeholder until a real export's labels are checked.
+24. An order with no stop date runs until the next order for the treatment starts. With no later order, only its first day is known.
+25. Within the 30 or 90 days, day 1 is the day treatment starts, so follow-up runs through day 31 or 91. A patient who started late in the grace period needs that many more days inside the data.
+26. The confidence intervals are percentiles of 500 resamples, and weights are cut off at the 1st and 99th percentiles in each group. Small covariate categories (under 10 patients) are combined, as in the other target trial analyses.
+27. Table 1 has no group columns, because every patient starts in both groups.
+28. The interface keeps ranges that don't work (overlapping, or blank) and refuses to run them, so the screen and the saved study always agree.
 
 ## 12. Not in this phase
 

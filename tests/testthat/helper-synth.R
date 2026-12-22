@@ -72,3 +72,33 @@ pe_t5_dir <- function() {
   .synth_cache$t5
 }
 pe_t5_con <- function() pe_build_db(pe_t5_dir())
+
+# A heart failure export with IV and oral iron orders, for the comparison of
+# two treatments (comparator_study()).
+pe_hf_dir <- function() {
+  if (is.null(.synth_cache$hf)) {
+    d <- file.path(tempdir(), "pe data hf")
+    unlink(d, recursive = TRUE)
+    dir.create(d)
+    synth_generate(d, n_patients = 40000, seed = 11, profile = "light",
+      overrides = list(hf_rate = 0.5, cap_rate = 0, pe_rate = 0, sepsis_rate = 0, as_rate = 0))
+    .synth_cache$hf <- d
+  }
+  .synth_cache$hf
+}
+pe_hf_con <- function() pe_build_db(pe_hf_dir())
+
+# NIS-style studies (plan M6): hypothyroidism (T7) and hypertrophic
+# cardiomyopathy (T8) admissions.
+pe_nis_dir <- function() {
+  if (is.null(.synth_cache$nis)) {
+    d <- file.path(tempdir(), "pe data nis")
+    unlink(d, recursive = TRUE)
+    dir.create(d)
+    synth_generate(d, n_patients = 40000, seed = 5, profile = "light",
+      overrides = list(thy_rate = 0.5, hcm_rate = 1, cap_rate = 0, pe_rate = 0, sepsis_rate = 0, as_rate = 0))
+    .synth_cache$nis <- d
+  }
+  .synth_cache$nis
+}
+pe_nis_con <- function() pe_build_db(pe_nis_dir())

@@ -60,6 +60,14 @@ _Avoid_: reviewed by the study team, approved list
 A code set an investigator builds in the app's picker. It stays theirs, saved inside their study file, and the methods paragraph labels it as theirs. Shipping it would make a new, separate signed-off code set; the custom one never changes status.
 _Avoid_: your own list, user list
 
+**Custom variable** (proposed, M8; awaits Steve's wording):
+A yes/no exposure, outcome or covariate an investigator builds in the app from a custom code set or a custom medication set plus a rule for when it counts. It stays theirs, saved in their study file, like a custom code set.
+_Avoid_: user-defined variable, calling it a library variable
+
+**Custom medication set** (proposed, M8; awaits Steve's wording):
+Classes and drugs an investigator picks from their download, with any left out and the routes that count. Used for a built treatment or a custom variable.
+_Avoid_: drug list, formulary
+
 **Library variable**:
 A ready-made variable built from code sets plus rules (e.g., Elixhauser, Charlson, HFRS, in-hospital death, insurance group), which an investigator picks as an exposure, outcome, or covariate.
 _Avoid_: calling it a code set
@@ -69,6 +77,14 @@ _Avoid_: calling it a code set
 **Baseline**:
 Known at or before time zero: recorded in the lookback, or present on admission for the study admission.
 _Avoid_: pre-admission, prior
+
+**Active at admission** (proposed, M8; awaits Steve's wording):
+Of a medication: an outpatient prescription started before time zero and still running at time zero. A prescription with no stop date counts for 365 days. It says the drug was prescribed, not that it was taken.
+_Avoid_: home medication, on the drug, prevalent use
+
+**Unknown** (of medication history):
+A baseline medication that isn't found, when the download doesn't hold enough history to say it wasn't there. It is its own category, never counted as "no".
+_Avoid_: missing, no
 
 **Comorbidity**:
 A baseline diagnosis. A diagnosis coded on the study admission is a comorbidity unless its POA flag is "No". Comorbidity scores (Elixhauser, Charlson, HFRS) follow their source's own POA rule instead.
@@ -119,6 +135,18 @@ _Avoid_: exposure, treatment group, arm
 In a treatment-decision question, the treatment strategy being tested (the I in PICO), and the group of study admissions assigned to it. It plays the role the exposure plays in an association question.
 _Avoid_: arm, treatment arm, exposure
 
+**Built treatment** (proposed, M8; awaits Steve's wording):
+A treatment strategy defined by a custom medication set instead of a signed-off code set.
+_Avoid_: custom drug, user treatment
+
+**Active comparator** (proposed, M7; awaits Steve's wording):
+A comparison group that receives a second treatment strategy instead of no treatment, such as oral iron compared with IV iron. Study admissions that received neither strategy are not eligible; those with both count as the intervention.
+_Avoid_: control drug, active control
+
+**Time zero at discharge** (proposed, M7; awaits Steve's wording):
+In a treatment-decision question, time zero set to the discharge date of the index admission, for a treatment chosen during the stay or at discharge. The stay is the treatment window, only patients alive at discharge and not discharged to hospice are eligible, covariates are still measured as of admission, and the outcome is counted from discharge.
+_Avoid_: discharge index date
+
 ### Windows and periods
 
 **Shifted date**:
@@ -143,6 +171,14 @@ _Avoid_: new-user lookback
 
 **Grace period**:
 The days after time zero (default 0 to 2) in which a treatment strategy must start.
+
+**Course** (proposed, M8; awaits Steve's wording):
+The run of days a patient is on a treatment, counted from orders: day 1 is the day the first hospital order starts, and short gaps don't end it. Used to compare durations.
+_Avoid_: exposure time, days of therapy
+
+**Known days of treatment** (proposed, M8; awaits Steve's wording):
+The part of a course the export shows. After it, a course has stopped, ended in death, or is not known (for example, treatment that may go on at another facility).
+_Avoid_: treatment length, when some of it isn't known
 
 **Follow-up period**:
 From time zero to the outcome's horizon (e.g., 30 or 90 days), or to discharge for in-hospital outcomes.

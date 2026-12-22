@@ -88,7 +88,19 @@ PE_MIN_HEADER_MATCH <- 0.8
 
 # Bump whenever the std_* layout or load rules change: a cached pedb.duckdb
 # built under another version is rebuilt on open (dev spec 4.1 step 6).
-PE_SCHEMA_VERSION <- 9L # 9: departments table (2026-12-21)
+PE_SCHEMA_VERSION <- 10L # 10: rows repeated across split files counted once (2026-12-22)
+
+# PatientExploreR exports at most this many records per file (Steve, PEDB
+# export screen, 2026-12-22). A file with exactly this many rows was probably
+# cut off, so the load screen and fresno_checks.R warn about it.
+PE_EXPORT_ROW_CAP <- 1e6
+
+# The mapping of admission type labels to elective and non-elective (plan M6).
+PE_ADMISSION_TYPE_SET <- "admission_type_v1"
+# Above this share of admissions with no usable admission type, the
+# non-elective filter draws a warning: those stays are kept. Same cut as the
+# warning for unrecorded outcomes.
+PE_MAX_UNKNOWN_TYPE_SHARE <- 0.05
 
 # Study defaults (dev spec 4.4/4.5). Not used by the spike yet.
 PE_LOOKBACK_DAYS <- 365L
@@ -152,3 +164,73 @@ PE_DEPT_ADMIT_TYPE <- "ADMIT"
 # Width of the flow diagram in inches: a US Letter page (8.5 in) less 1-inch
 # margins, the Word export's body width (officer default page).
 PE_FLOW_WIDTH_IN <- 6.5
+
+# Discharge dispositions that end follow-up at discharge for a time zero at
+# discharge (plan M7, call 3): hospice. Matched as a regular expression on the
+# upper-cased disposition; a placeholder until a real export shows
+# the Fresno spelling (check 13 showed death is "Deceased/Expired").
+PE_HOSPICE_DISPOSITION_REGEX <- "HOSPICE"
+
+# Custom medication sets (plan M8): stand-in for a blank route.
+PE_NO_ROUTE <- "(NO ROUTE RECORDED)"
+
+# How far back a download reaches (plan M8, task 4b). A table starts at the
+# 1st percentile of its dates, so a few stray early rows don't count as
+# history. Medication history also needs clinic orders: a download limited to
+# hospital encounters holds none, and "not on the drug" would only mean "not
+# downloaded". Real right heart failure export, 2026-12-22: 305 of 347
+# patients had a clinic order in a full export; a hospital-only export held
+# 18 clinic encounters in total. The cut-off sits between the two.
+PE_REACH_QUANTILE <- 0.01
+PE_MIN_CLINIC_SHARE <- 0.20
+# Warn when medication history is not covered for more than this share of the
+# cohort (M8 design, section 6, rule 9).
+PE_MAX_UNKNOWN_HISTORY <- 0.20
+# Share of the cohort (with any order) that must have an order from before the
+# look-back, or the download is treated as cut to a window around admission
+# (M8 final review). Low on purpose: patients new to the health system have no
+# earlier orders either.
+PE_MIN_HISTORY_SHARE <- 0.20
+# Percentage points by which the share of too-early first orders may differ
+# between the groups before the app warns (same 5% as missing outcomes).
+PE_MAX_EARLY_GAP <- 5
+# Routes that act where they are put on: unticked at first in the medication
+# picker (M8 design 5.2), since a steroid cream isn't systemic treatment.
+PE_LOCAL_ROUTE_REGEX <- "TOPICAL|OPHTH|EYE|OTIC|EAR|NASAL|NOSTRIL|INHAL|NEBULI|VAGINAL|MOUTH.THROAT|SWISH|SKIN|DENTAL|IRRIGATION"
+# What a covariate's missing lab result is called in Table 1 (M8 design,
+# section 6, rule 4: "not measured" is its own category).
+PE_NOT_MEASURED <- "Not measured"
+# Warn when more than this share of a group has no lab outcome, or when the
+# groups differ by more than this many percentage points (plan M8 task 11).
+PE_MAX_UNMEASURED <- 0.20
+PE_MAX_UNMEASURED_GAP <- 10
+
+# Comparing durations (plan M8 part 3, design section 7).
+# A gap of up to this many days without an order doesn't end a course.
+PE_COURSE_GAP <- 1L
+# Share of patients whose last day of treatment in hospital must be known, or
+# the comparison isn't run (design section 11, item 11).
+PE_MIN_KNOWN_COURSE <- 0.80
+# Share of matching discharge prescriptions that need a usable stop date, or
+# only hospital days are counted (design section 7, fallback).
+PE_MIN_RX_STOP_SHARE <- 0.80
+# Under that fallback, the most who may go home still on the drug.
+PE_MAX_HOME_ON_DRUG <- 0.50
+# A discharge prescription longer than this may be long-term treatment, so
+# its length counts as unknown (design section 11, item 12).
+PE_MAX_DISCHARGE_RX_DAYS <- 30L
+# Discharge dispositions that mean the patient went home, where a course with
+# no prescription has ended. Everywhere else it may have gone on unseen, so an
+# unrecognized label counts as unknown, not as stopped. Placeholders until a
+# real export's labels are checked (check 13).
+PE_HOME_DISPOSITION_REGEX <- "HOME|SELF[- ]?CARE|AGAINST MEDICAL|\\bAMA\\b"
+PE_NOT_HOME_DISPOSITION_REGEX <- "HOSPICE|BOARD|SHELTER|HOMELESS|GROUP|NURSING|FACILITY|HOSPITAL|REHAB"
+# The course-length preview groups anything this long or longer.
+PE_COURSE_PREVIEW_DAYS <- 15L
+# Weights are cut off at these percentiles (Cole and Hernan, Am J Epidemiol
+# 2008;168:656-64), and intervals come from this many resamples with this seed.
+PE_CCW_TRUNCATE <- c(0.01, 0.99)
+PE_CCW_REPS <- 500L
+# The second analyses use fewer, so a run takes minutes rather than an hour.
+PE_CCW_REPS_SENS <- 200L
+PE_CCW_SEED <- 20261222L

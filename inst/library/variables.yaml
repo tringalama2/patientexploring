@@ -10,6 +10,11 @@
 # whole window inside the data counted from discharge (readmission).
 # needs: comorb runs the shared comorbidity steps (inst/sql/study/comorb_*).
 # group: the heading the variable sits under on the covariate screen.
+# levels: the categories in their natural order; the first one present is the
+#   comparison level (otherwise the largest category is).
+# overlaps: variables that measure the same thing. Such a variable can't be
+#   adjusted for when this one is the exposure, and adjusting for both draws
+#   a warning.
 
 - id: age
   label: Age (years)
@@ -19,6 +24,17 @@
   template: demo_age
   per: {size: 10, label: "per 10 years"}
   caveat: "Ages over 89 are recorded as 90 in PEDB."
+  version: 1
+- id: age_group
+  label: Age group (years)
+  kind: categorical
+  ordered: true
+  levels: ["Under 18", "18 to 44", "45 to 64", "65 to 79", "80 and over"]
+  overlaps: [age]
+  roles: [covariate, exposure_a]
+  window: at_t0
+  template: age_group
+  caveat: "Age as a number (Age) keeps more information; use groups to match a published table."
   version: 1
 - id: sex
   label: Sex
@@ -41,6 +57,15 @@
   roles: [covariate, exposure_a]
   window: at_t0
   template: demo_ethnicity
+  version: 1
+- id: race_ethnicity
+  label: Race and ethnicity (combined)
+  kind: categorical
+  overlaps: [race, ethnicity]
+  roles: [covariate, exposure_a]
+  window: at_t0
+  template: race_ethnicity
+  caveat: "One group per patient, as in the National Inpatient Sample: Hispanic ethnicity comes first, whatever the race. Patients with no recorded ethnicity are Unknown unless they are recorded as Hispanic."
   version: 1
 - id: insurance
   label: Insurance
@@ -113,6 +138,16 @@
   params: {days: 90}
   caveat: "Deaths are those recorded in CHS Epic; deaths after discharge may be missed."
   version: 1
+- id: death_30d_discharge
+  label: Death within 30 days of discharge
+  kind: binary
+  roles: [outcome]
+  window: {start: 1, end: 30}
+  template: death_after_discharge
+  params: {days: 30}
+  anchor: discharge
+  caveat: "Counted from discharge; unknown for patients who died in hospital. Deaths are those recorded in CHS Epic and may be missed after discharge."
+  version: 1
 - id: readmit_30d
   label: Readmission within 30 days of discharge
   kind: binary
@@ -131,6 +166,54 @@
   window: {start: -365, end: 0}
   template: dx_flag_baseline
   params: {codeset: cirrhosis_v1}
+  version: 1
+- id: arrhythmia
+  label: Cardiac arrhythmia
+  group: Conditions
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: dx_flag_baseline
+  params: {codeset: arrhythmia_quan2005_v1}
+  caveat: "The Quan 2005 list: atrial fibrillation, other fast or slow rhythms, heart block, and a pacemaker or other cardiac device."
+  version: 1
+- id: prior_mi
+  label: Prior myocardial infarction
+  group: Conditions
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: dx_flag_baseline
+  params: {codeset: prior_mi_v1}
+  version: 1
+- id: hyperlipidemia
+  label: Hyperlipidemia
+  group: Conditions
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: dx_flag_baseline
+  params: {codeset: hyperlipidemia_v1}
+  version: 1
+- id: tobacco_use
+  label: "Tobacco use, current or past"
+  group: Conditions
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: dx_flag_baseline
+  params: {codeset: tobacco_use_v1}
+  caveat: "From diagnosis codes, which miss many people who smoke."
+  version: 1
+- id: med_nonadherence
+  label: Medication nonadherence
+  group: Conditions
+  kind: binary
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: dx_flag_baseline
+  params: {codeset: med_nonadherence_v1}
+  caveat: "From diagnosis codes, which are rarely used, so most nonadherence is missed."
   version: 1
 
 # --- Comorbidities (plan M3). Generated from the code set files; the
@@ -555,6 +638,20 @@
   roles: [covariate, exposure_a]
   window: {start: -365, end: 0}
   template: charlson_score
+  needs: comorb
+  params: {codeset: charlson_quan2005, weight: w_charlson}
+  caveat: "Quan 2005 ICD-10 codes with the original Charlson 1987 weights."
+  version: 1
+- id: charlson_group
+  label: Charlson comorbidity index group
+  group: Comorbidity scores
+  kind: categorical
+  ordered: true
+  levels: ["0", "1", "2", "3 or more"]
+  overlaps: [charlson_score, charlson_score_quan2011]
+  roles: [covariate, exposure_a]
+  window: {start: -365, end: 0}
+  template: charlson_group
   needs: comorb
   params: {codeset: charlson_quan2005, weight: w_charlson}
   caveat: "Quan 2005 ICD-10 codes with the original Charlson 1987 weights."

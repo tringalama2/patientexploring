@@ -223,9 +223,10 @@ an_table1_weighted <- function(fit, study, lib) {
     tibble::add_column(out, variable = v, label = p$labels[[v]], .before = 1) |>
       tibble::add_column(smd = if (length(smd)) smd else NA_real_)
   })
-  data <- do.call(rbind, rows)
+  data <- .name_unknown_rows(do.call(rbind, rows), p$unknown)
   gt <- tryCatch({
     dd <- d[, c(vars, ".group"), drop = FALSE]
+    for (v in vars) if (p$kinds[[v]] == "categorical") dd[[v]] <- .name_unknown(dd[[v]], p$unknown[[v]])
     dd$.w <- w
     des <- survey::svydesign(ids = ~1, weights = ~.w, data = dd)
     gtsummary::tbl_svysummary(des, by = ".group", include = gtsummary::all_of(vars),

@@ -24,9 +24,10 @@ test_that("sepsis adds organism-specific and postprocedural codes", {
   expect_true(all(x$match[x$code %in% c("A392", "A393", "A394", "T8144", "T8112")] == "prefix"))
 })
 
-test_that("every shipped code set is signed off (Steve, 2026-12-20; M5b sets 2026-12-21)", {
+test_that("every shipped code set is signed off except the M6 drafts (Steve, 2026-12-20; M5b sets 2026-12-21)", {
   cs <- lib_codesets()
-  expect_equal(cs$id[cs$draft], character(0))
+  m6_drafts <- c("arrhythmia_quan2005_v1", "prior_mi_v1", "hyperlipidemia_v1", "tobacco_use_v1", "med_nonadherence_v1", "admission_type_v1")
+  expect_setequal(cs$id[cs$draft], m6_drafts)
   expect_equal(cs$version[match(signed, cs$id)], c(2L, 2L, 3L))
 })
 
@@ -38,3 +39,4 @@ test_that("choosing cirrhosis puts the reason for its code set in the methods", 
   expect_match(txt, "K74.3", fixed = TRUE)
   expect_false(grepl("Shearer", out_methods(t1_study(), lib_load())))
 })
+
