@@ -239,3 +239,12 @@ test_that("a medication outcome can't start inside the grace period or be the tr
   s2 <- add(s, g + 1L); s2$strategies$treat <- set
   expect_match(paste(study_validate(s2, lib_load())$errors, collapse = " "), "the treatment itself")
 })
+
+test_that("the methods describe a built definition once, with its rule, and stay free of causal words", {
+  s <- cv_med_study("active_t0")
+  m <- out_methods(s, lib_load())
+  expect_match(m, "\u201cOn my drug\u201d means an outpatient prescription that started before admission and was still running", fixed = TRUE)
+  expect_match(m, "not signed off by the PatientExploring Build Team")
+  expect_no_match(m, "My drug\u201d is a custom", fixed = TRUE)
+  for (w in PE_BANNED_CAUSAL) expect_no_match(m, paste0("\\b", w, "\\b"), ignore.case = TRUE)
+})

@@ -17,6 +17,7 @@
 }
 
 .study_summary <- function(study, lib) {
+  lib <- lib_for_study(study, lib)
   cs <- .codesets_for(study)
   lab <- function(id) lib[[id]]$label %||% id
   e <- study$eligibility
@@ -31,8 +32,9 @@
       shiny::tagList(
         shiny::tags$dt(class = "col-sm-4", "Strategies"), shiny::tags$dd(class = "col-sm-8",
           if (is.null(st$treat)) "treatment not chosen" else
-            sprintf("%s within %s of admission vs. no treatment (new users: none in the %d days before)",
-              .strategy_label(study), .n_days(st$grace_days), as.integer(st$new_user_days))),
+            sprintf("%s vs. %s, %s (new users: none in the %d days before)", .strategy_label(study), .lc_first(.control_label(study)),
+              if (.tz_discharge(study)) "during the stay or at discharge" else paste("within", .n_days(st$grace_days), "of admission"),
+              as.integer(st$new_user_days))),
         shiny::tags$dt(class = "col-sm-4", "Estimand"), shiny::tags$dd(class = "col-sm-8",
           "Average treatment effect, intention to treat; stabilized inverse probability of treatment weights"))
     } else {

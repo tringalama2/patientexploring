@@ -162,21 +162,68 @@ medset_words <- function(df) {
     if (length(route)) sprintf(" (%s: %s)", if (length(route) == 1L) "route" else "routes", .fmt_list(route)) else "")
 }
 
-# The methods text for the custom lists a study uses.
-.custom_sentence <- function(study, used) {
+# The methods text for the custom lists and definitions a study uses. A list
+# used only through a definition is described there, once.
+.custom_sentence <- function(study, ids) {
   sets <- study_custom_codesets(study)
-  sets <- sets[names(sets) %in% used]
-  if (!length(sets)) return("")
-  titles <- vapply(study$custom_codesets, function(x) as.character(x$title %||% ""), "")
-  names(titles) <- vapply(study$custom_codesets, `[[`, "", "id")
-  parts <- vapply(names(sets), function(id) {
-    df <- sets[[id]]
-    if ("field" %in% names(df)) {
-      return(sprintf("\u201c%s\u201d is a custom medication set made in the app and not signed off by the PatientExploring Build Team: %s.",
-        titles[[id]], medset_words(df)))
-    }
-    codes <- paste0(icd_dot(df$code), ifelse(df$match == "prefix", " (and its subcodes)", ""))
-    sprintf("\u201c%s\u201d is a custom code set made in the app and not signed off by the PatientExploring Build Team: %s.", titles[[id]], paste(codes, collapse = ", "))
-  }, "")
-  paste0(" ", paste(parts, collapse = " "))
+  vars <- Filter(function(v) v$id %in% .study_vars(study), study$custom_variables %||% list())
+  e <- study$eligibility
+  direct <- c(e$index_codeset, unlist(e$exclusions), unlist(e$also_required), study$strategies$treat, study$strategies$control)
+  only_var <- setdiff(vapply(vars, `[[`, "", "set"), direct)
+  sets <- sets[setdiff(intersect(names(sets), ids), only_var)]
+  parts <- character(0)
+  if (length(sets)) {
+    titles <- stats::setNames(vapply(study$custom_codesets, function(x) as.character(x$title), ""), vapply(study$custom_codesets, `[[`, "", "id"))
+    parts <- vapply(names(sets), function(id) {
+      med <- "field" %in% names(sets[[id]])
+      sprintf("\u201c%s\u201d is a custom %s set made in the app and not signed off by the PatientExploring Build Team: %s.",
+        titles[[id]], if (med) "medication" else "code", if (med) medset_words(sets[[id]]) else codeset_words(sets[[id]]))
+    }, "")
+  }
+  if (length(vars)) {
+    parts <- c(parts, vapply(vars, cv_sentence, "", study = study),
+      sprintf("%s built in the app for this study and not signed off by the PatientExploring Build Team.",
+        if (length(vars) == 1L) "This definition was" else "These definitions were"))
+  }
+  if (!length(parts)) "" else paste0(" ", paste(parts, collapse = " "))
+}
+
+# Where a definition or custom set is used in a study, for the supplement.
+.definition_use <- function(study, id) {
+  st <- study$strategies
+  e <- study$eligibility
+  .uc_first(.fmt_list(c(
+    if (identical(st$treat, id)) "treatment", if (identical(st$control, id)) "comparison treatment",
+    if (identical(study$exposure$variable, id)) "exposure", if (identical(study$outcome$variable, id)) "outcome",
+    if (id %in% unlist(study$covariates)) "covariate", if (id %in% unlist(study$describe)) "described in Table 1",
+    if (identical(e$index_codeset, id)) "qualifying diagnosis", if (id %in% unlist(e$exclusions)) "exclusion",
+    if (id %in% unlist(e$also_required)) "required diagnosis")))
+}
+
+#' The supplement's table of definitions built in the app
+#' @param con a connection from [pe_build_db()]; NULL leaves out what matched
+#' @param study a `pe_study`
+#' @return a tibble: `name`, `use`, `definition`, `drugs` (the matched drugs,
+#'   rare ones folded), `patients` (with a matching order in the download, NA
+#'   for diagnoses); NULL when the study has none
+#' @keywords internal
+study_definitions_table <- function(con, study) {
+  sets <- study_custom_codesets(study)
+  one <- function(id, title, words, set) {
+    use <- .definition_use(study, id)
+    if (!nzchar(use)) return(NULL)
+    p <- if (!is.null(con) && "field" %in% names(sets[[set]])) med_preview(con, sets[[set]])
+    d <- p$drugs$drug
+    tibble::tibble(name = title, use = use, definition = words,
+      drugs = if (is.null(p)) NA_character_ else paste(c(tolower(d[!is.na(d)]), if (anyNA(d)) sprintf("drugs ordered for fewer than %d patients", PE_SMALL_CELL_MAX + 1L)), collapse = "; "),
+      patients = if (is.null(p)) NA_real_ else p$patients)
+  }
+  vars <- study$custom_variables %||% list()
+  rows <- c(
+    lapply(study$custom_codesets %||% list(), function(x) {
+      df <- sets[[x$id]]
+      one(x$id, x$title, .uc_first(if ("field" %in% names(df)) medset_words(df) else codeset_words(df)), x$id)
+    }),
+    lapply(vars, function(v) one(v$id, v$title, cv_sentence(v, study), v$set)))
+  do.call(rbind, rows)
 }

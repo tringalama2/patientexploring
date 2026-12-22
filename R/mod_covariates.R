@@ -11,6 +11,7 @@ mod_covariates_ui <- function(id) {
     shiny::p(class = "small text-muted", help_text("elig.no_season")),
     shiny::h5("Adjust for"),
     shiny::uiOutput(ns("groups")),
+    .builder_panel(ns, "build", "covariate", "Build your own covariate from diagnoses or medications"),
     shiny::h5(class = "mt-3", "Describe in Table 1 only"),
     shiny::checkboxInput(ns("describe_elix"), "All 38 AHRQ Elixhauser conditions, as N (%)", TRUE, width = "100%"),
     shiny::p(class = "small text-muted", help_text("covariates.describe")),
@@ -22,6 +23,7 @@ mod_covariates_ui <- function(id) {
 mod_covariates_server <- function(id, state) {
   shiny::moduleServer(id, function(input, output, session) {
     lib <- lib_load()
+    mod_builder_server("build", state, "covariate")
     # Ticking a covariate changes the study, but must not redraw the groups:
     # a redraw closed every panel after each tick (Steve, 2026-12-21). So the
     # options follow only the rest of the study, and the "(n chosen)" titles
@@ -35,9 +37,10 @@ mod_covariates_server <- function(id, state) {
     })
     opts <- shiny::reactive({
       key()
-      covariate_options(lib, shiny::isolate(state$study))
+      s <- shiny::isolate(state$study)
+      covariate_options(lib_for_study(s, lib), s)
     })
-    groups <- unique(covariate_options(lib, study_new())$group)
+    groups <- c(unique(covariate_options(lib, study_new())$group), PE_CUSTOM_GROUP)
     .title <- function(g, y, sel) sprintf("%s (%d chosen)", g, sum(y$id %in% sel))
     output$groups <- shiny::renderUI({
       o <- opts()

@@ -8,6 +8,7 @@
 #' @return a ggplot
 #' @keywords internal
 timeline_plot <- function(study, lib) {
+  lib <- lib_for_study(study, lib)
   ov <- if (is.null(study$outcome$variable)) NULL else lib[[study$outcome$variable]]
   stay_end <- 60 # schematic discharge position
   bars <- data.frame(

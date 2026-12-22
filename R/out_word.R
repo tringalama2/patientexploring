@@ -68,6 +68,7 @@ out_word <- function(results, path, exact_counts = FALSE) {
       regression = out_regression(results$model, exact_counts),
       sensitivity = if (tte) out_sensitivity_tte(results$sensitivity, exact_counts) else out_sensitivity(results$sensitivity, exact_counts),
       protocol = results$protocol,
+      definitions = out_definitions(results$definitions, exact_counts),
       balance = out_balance(results$balance),
       overlap = if (!is.null(results$plots$overlap)) list(gg = results$plots$overlap, h = 3.5),
       weights = if (!is.null(results$plots$weights)) list(gg = results$plots$weights, h = 3.5))
@@ -119,6 +120,7 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
       feasibility = results$feasibility[c("check", "status", "message")]
     )
   }
+  tabs$definitions <- out_definitions(results$definitions, exact_counts)
   for (n in names(tabs)) .bundle_check(tabs[[n]], n)
   paths <- character(0)
   for (n in names(tabs)) {

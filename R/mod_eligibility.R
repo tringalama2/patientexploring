@@ -171,6 +171,7 @@ mod_eligibility_server <- function(id, state) {
 #' follow-up period, the same bounds the compiled study uses.
 #' @keywords internal
 enrollment_window_text <- function(study, lib) {
+  lib <- lib_for_study(study, lib)
   start <- .fmt_date_long(PE_ENROLL_START)
   end <- .fmt_date_long(PE_DATA_END)
   ov <- lib[[study$outcome$variable %||% ""]]

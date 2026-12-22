@@ -95,6 +95,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
     sensitivity = rbind(.sens_rows(main, "Main", rule_text(study)), if (!is.null(sens)) .sens_rows(sens, "Sensitivity", rule_text(other))),
     codesets = cs[cs$id %in% used, c("id", "title", "version", "draft")],
     sql = main$build$sql,
+    definitions = study_definitions_table(con, study),
     warnings = unique(c(main$model$warnings, character(0)))
   ), class = "pe_results")
 }
@@ -165,7 +166,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
   # discharge), so that sensitivity analysis is left out (plan M7).
   sens_grace <- if (!.tz_discharge(study)) .analyse_tte(b, study, lib, drop_grace_deaths = TRUE)
   # Patients whose washout the download can't confirm (plan M8 task 4b)
-  sens_known <- if (any(!(b$data$washout_covered %in% TRUE))) .analyse_tte(b, study, lib, known_washout = TRUE)
+  sens_known <- if (nrow(b$data) && any(!(b$data$washout_covered %in% TRUE))) .analyse_tte(b, study, lib, known_washout = TRUE)
   rule_text <- function(s) if (identical(s$eligibility$dx_position, "principal")) "Principal diagnosis" else "Coded and present on admission"
   step <- tibble::tibble(step_order = max(b$flow$step_order) + 1L,
     step = "Outcome and covariates recorded (analysed)",
@@ -198,6 +199,7 @@ pe_run_study <- function(con, study, lib = lib_load()) {
     ),
     protocol = out_protocol_table(study, lib),
     codesets = cs[cs$id %in% used, c("id", "title", "version", "draft")],
+    definitions = study_definitions_table(con, study),
     sql = b$sql,
     warnings = if (!is.null(fit)) fit$warnings else character(0),
     merged = if (!is.null(fit)) fit$merged else list(),

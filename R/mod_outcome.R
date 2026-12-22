@@ -6,8 +6,8 @@
 outcome_choices <- function(lib, study) {
   ch <- lib_choices(lib, "outcome")
   if (identical(study$pathway, "tte")) {
-    treat <- study$strategies$treat %||% ""
-    ch <- ch[vapply(ch$id, function(v) identical(lib[[v]]$kind, "binary") && !identical(lib[[v]]$params$codeset, treat), TRUE), ]
+    sets <- c(study$strategies$treat, study$strategies$control)
+    ch <- ch[vapply(ch$id, function(v) identical(lib[[v]]$kind, "binary") && !isTRUE(lib[[v]]$params$codeset %in% sets), TRUE), ]
   }
   ch
 }
@@ -17,15 +17,18 @@ mod_outcome_ui <- function(id) {
   shiny::tagList(
     shiny::p(help_text("outcome.what")),
     shiny::uiOutput(ns("choices")),
-    shiny::uiOutput(ns("about"))
+    shiny::uiOutput(ns("about")),
+    .builder_panel(ns, "build", "outcome", "Build your own outcome from diagnoses or medications")
   )
 }
 
 mod_outcome_server <- function(id, state) {
   shiny::moduleServer(id, function(input, output, session) {
     lib <- lib_load()
+    mod_builder_server("build", state, "outcome")
     output$choices <- shiny::renderUI({
-      ch <- outcome_choices(lib, list(pathway = state$study$pathway))
+      ch <- outcome_choices(lib_for_study(list(custom_variables = state$study$custom_variables, custom_codesets = state$study$custom_codesets), lib),
+        list(pathway = state$study$pathway))
       shiny::radioButtons(session$ns("outcome"), "Outcome", choiceNames = ch$label, choiceValues = ch$id,
         selected = shiny::isolate(state$study$outcome$variable) %||% character(0), width = "100%")
     })
@@ -34,6 +37,6 @@ mod_outcome_server <- function(id, state) {
       v <- input$outcome
       .app_edit(state, function(s) { s$outcome["variable"] <- list(v); s }, lib)
     })
-    output$about <- shiny::renderUI(.about_var(lib[[state$study$outcome$variable %||% ""]]))
+    output$about <- shiny::renderUI(.about_var(lib_for_study(state$study, lib)[[state$study$outcome$variable %||% ""]]))
   })
 }

@@ -119,3 +119,16 @@ out_flow_table <- function(flow, exact_counts = FALSE, groups = NULL) {
   }
   out
 }
+
+#' Supplement table of the definitions built in the app, for export
+#' @param defs `pe_results$definitions`
+#' @inheritParams out_sensitivity
+#' @return a data.frame, or NULL when the study has none
+#' @keywords internal
+out_definitions <- function(defs, exact_counts = FALSE) {
+  if (is.null(defs) || !nrow(defs)) return(NULL)
+  n <- .fmt_n(defs$patients, exact_counts)
+  data.frame(Definition = defs$name, `Used as` = defs$use, Meaning = defs$definition,
+    `Drugs matched in the download` = ifelse(is.na(defs$drugs), "", defs$drugs),
+    `Patients with a matching order` = n, check.names = FALSE)
+}

@@ -56,9 +56,41 @@ test_that("a covariate can't contain a treatment drug", {
 
 test_that("when the download doesn't cover the washout, the study warns and adds an analysis without those patients", {
   con <- pe_t6_con()
+  # the database file is shared by the T6 tests, so the change is undone
+  DBI::dbBegin(con)
+  withr::defer(DBI::dbRollback(con))
   DBI::dbExecute(con, "delete from std_medication_orders where medication_order_start_date < date '2024-09-01'")
   r <- pe_run_study(con, t6_study(), lib_load())
   expect_true(any(r$feasibility$check == "washout_history"))
   expect_match(r$sensitivity$description, "medication history covering the 90-day washout", all = FALSE)
   expect_match(r$methods, "new use could not be confirmed")
+})
+
+test_that("T9a: results carry a supplement table of the built definitions, on screen and in the export", {
+  r <- pe_run_study(pe_t6_con(), t9a_study(), lib_load())
+  expect_equal(r$definitions$use, c("Treatment", "Comparison treatment"))
+  expect_match(r$definitions$drugs[1], "iron sucrose")
+  expect_equal(r$effect$rd, t6_results()$effect$rd)
+  it <- out_result_items(r, lib_load())
+  expect_equal(it[[length(it)]]$label, "eTable 3")
+  dir <- withr::local_tempdir()
+  out_bundle(r, dir)
+  d <- utils::read.csv(file.path(dir, "definitions.csv"))
+  expect_equal(d$Definition, c("My IV iron", "My oral iron"))
+  expect_false("definitions" %in% vapply(out_result_items(t6_results(), lib_load()), `[[`, "", "key"))
+})
+
+test_that("small patient counts are hidden in the exported definitions table", {
+  d <- tibble::tibble(name = "x", use = "Covariate", definition = "y", drugs = "", patients = 4)
+  expect_equal(out_definitions(d)[["Patients with a matching order"]], "<11")
+  expect_equal(out_definitions(d, exact_counts = TRUE)[["Patients with a matching order"]], "4")
+})
+
+test_that("the T9a real-data check prints counts only, and finds no difference on synthetic data", {
+  e <- new.env(parent = asNamespace("patientexploring"))
+  src <- parse(file.path(pe_repo_root(), "tools", "validate", "t9_built_iron.R"))
+  for (x in src) if (is.call(x) && identical(x[[1]], as.name("<-"))) eval(x, e)
+  r <- e$t9_compare(pe_t6_con())
+  expect_equal(r$table$Shipped[1:2], r$table$Built[1:2])
+  expect_equal(r$table$Differ[3:4], c("0", "0"))
 })

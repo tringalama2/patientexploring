@@ -42,7 +42,13 @@ mod_exposure_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
     shiny::uiOutput(ns("body")),
-    shiny::uiOutput(ns("about"))
+    shiny::uiOutput(ns("about")),
+    shiny::conditionalPanel("output.pathway == 'association'", ns = ns,
+      .builder_panel(ns, "build", "exposure_a", "Build your own exposure from diagnoses or medications")),
+    shiny::conditionalPanel("output.pathway == 'tte'", ns = ns,
+      shiny::p(class = "small text-muted", help_text("builder.limit_treatment")),
+      .builder_panel(ns, "build_treat", "treat", "Build your own treatment"),
+      .builder_panel(ns, "build_control", "control", "Build your own comparison treatment"))
   )
 }
 
@@ -50,16 +56,31 @@ mod_exposure_ui <- function(id) {
 #' @keywords internal
 strategy_choices <- function(study) {
   cs <- .codesets_for(study)
-  cs <- cs[cs$role == "strategy", ]
-  stats::setNames(cs$id, cs$title)
+  mine <- cs$role == "custom_medication"
+  cs <- cs[cs$role == "strategy" | (mine & cs$id %in% c(study_definitions(study, "treat"), study$strategies$treat, study$strategies$control)), ]
+  stats::setNames(cs$id, ifelse(cs$role == "strategy", cs$title, paste0(cs$title, " (your definition)")))
 }
 
 mod_exposure_server <- function(id, state) {
   shiny::moduleServer(id, function(input, output, session) {
     lib <- lib_load()
-    ch <- lib_choices(lib, "exposure_a")
+    slib <- shiny::reactive(lib_for_study(state$study, lib))
     strategy_msg <- shiny::reactiveVal(NULL)
     tte <- shiny::reactive(identical(state$study$pathway, "tte"))
+    output$pathway <- shiny::renderText(if (tte()) "tte" else "association")
+    shiny::outputOptions(output, "pathway", suspendWhenHidden = FALSE)
+    mod_builder_server("build", state, "exposure_a")
+    mod_builder_server("build_treat", state, "treat")
+    mod_builder_server("build_control", state, "control")
+    exposure_menu <- function(s) c(list("Choose an exposure" = ""), .grouped_choices(lib_choices(lib_for_study(s, lib), "exposure_a")))
+    # A definition saved, renamed or deleted: refresh the menus, keep the rest.
+    shiny::observeEvent(list(state$study$custom_variables, state$study$custom_codesets), {
+      s <- state$study
+      if (!tte()) return(shiny::updateSelectInput(session, "exposure", choices = exposure_menu(s), selected = s$exposure$variable %||% ""))
+      ch <- as.list(strategy_choices(s))
+      shiny::updateSelectInput(session, "treat", choices = c(list("Choose a treatment" = ""), ch), selected = s$strategies$treat %||% "")
+      shiny::updateSelectInput(session, "control", choices = c(list("No treatment" = "none"), ch), selected = s$strategies$control %||% "none")
+    }, ignoreInit = TRUE, ignoreNULL = FALSE)
     # One body per pathway; rebuilt when the pathway changes or a study opens.
     output$body <- shiny::renderUI({
       state$study_rev
@@ -68,7 +89,7 @@ mod_exposure_server <- function(id, state) {
         return(shiny::tagList(
           shiny::p(help_text("exposure.what")),
           shiny::p(class = "small text-muted", help_text("elig.no_season")),
-          shiny::selectInput(session$ns("exposure"), "Exposure", choices = c(list("Choose an exposure" = ""), .grouped_choices(ch)),
+          shiny::selectInput(session$ns("exposure"), "Exposure", choices = exposure_menu(s),
             selected = s$exposure$variable %||% "", width = "100%")))
       }
       st <- s$strategies %||% study_new("tte")$strategies
@@ -112,6 +133,6 @@ mod_exposure_server <- function(id, state) {
       }, lib)
     })
     output$strategy_msg <- shiny::renderUI(if (!is.null(strategy_msg())) shiny::div(class = "alert alert-warning small", strategy_msg()))
-    output$about <- shiny::renderUI(if (!tte()) .about_var(lib[[state$study$exposure$variable %||% ""]]))
+    output$about <- shiny::renderUI(if (!tte()) .about_var(slib()[[state$study$exposure$variable %||% ""]]))
   })
 }

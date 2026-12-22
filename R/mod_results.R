@@ -72,6 +72,7 @@ mod_results_server <- function(id, state) {
         sensitivity = shiny::uiOutput(ns("sensitivity")),
         protocol = shiny::uiOutput(ns("protocol")),
         balance = shiny::uiOutput(ns("balance")),
+        definitions = shiny::uiOutput(ns("definitions")),
         overlap = shiny::plotOutput(ns("overlap"), height = "300px"),
         weights = shiny::plotOutput(ns("weights"), height = "300px"))
       # Title above, footnotes or legend beneath (AMA style).
@@ -96,6 +97,7 @@ mod_results_server <- function(id, state) {
       gtsummary::as_gt(r()$table1_weighted$gt)
     })
     output$balance <- shiny::renderUI(.html_table(out_balance(r()$balance)))
+    output$definitions <- shiny::renderUI(.html_table(out_definitions(r()$definitions, exact_counts = TRUE)))
     output$love <- shiny::renderPlot({ shiny::req(r()$plots$love); r()$plots$love })
     output$overlap <- shiny::renderPlot({ shiny::req(r()$plots$overlap); r()$plots$overlap })
     output$weights <- shiny::renderPlot({ shiny::req(r()$plots$weights); r()$plots$weights })
