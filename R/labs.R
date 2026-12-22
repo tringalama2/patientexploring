@@ -143,7 +143,8 @@ PE_LAB_CUTOFFS <- c("Below" = "below", "Above" = "above", "Between" = "between")
 #' The labs in a download, for the lab picker
 #'
 #' One row per lab and unit. Results with a LOINC code are grouped by code,
-#' under their most common name; results without one are listed by name. A unit
+#' under the name most patients have (the code itself when no name has 11
+#' patients: a rare name can be free text); results without one are listed by name. A unit
 #' with results from fewer than 11 patients is not listed; the attribute `rare`
 #' says how many labs have no unit left to list.
 #' @param con a connection from [pe_build_db()]
@@ -158,13 +159,15 @@ lab_catalog <- function(con) {
     "with l as (\n  select l.patient_id, nullif(upper(trim(l.loinc_code)), '') as loinc, %s as name,\n",
     "         coalesce(nullif(trim(l.lab_unit), ''), '%s') as unit, %s\n  from std_lab l\n),\n",
     "k as (select *, case when loinc is null then 'name' else 'loinc' end as field, coalesce(loinc, upper(name)) as value from l),\n",
-    "nm as (select field, value, mode(name) as label, count(distinct patient_id)::double as lab_patients,\n",
+    "nc as (select field, value, name, count(distinct patient_id) as pts from k where value is not null group by all),\n",
+    "nl as (select field, value, arg_max(name, (pts, name)) as label from nc where pts >= ", PE_SMALL_CELL_MAX + 1L, " group by 1, 2),\n",
+    "nm as (select field, value, count(distinct patient_id)::double as lab_patients,\n",
     "              mode(g1) as g1, mode(g2) as g2, mode(g3) as g3 from k where value is not null group by 1, 2)\n"),
     .lab_name_sql(), PE_NO_UNIT, paste(lv, c("as g1", "as g2", "as g3"), collapse = ", "))
   r <- DBI::dbGetQuery(con, sprintf(paste0(lab,
-    "select k.field, k.value, coalesce(any_value(nm.label), k.value) as label, mode(k.unit) as unit, count(distinct k.patient_id)::double as patients,\n",
+    "select k.field, k.value, coalesce(any_value(nl.label), k.value) as label, mode(k.unit) as unit, count(distinct k.patient_id)::double as patients,\n",
     "       any_value(nm.lab_patients) as lab_patients, any_value(nm.g1) as g1, any_value(nm.g2) as g2, any_value(nm.g3) as g3\n",
-    "from k join nm using (field, value)\n",
+    "from k join nm using (field, value) left join nl using (field, value)\n",
     "group by k.field, k.value, upper(k.unit) having count(distinct k.patient_id) >= %d order by 6 desc, 3, 2, 5 desc, 4"),
     PE_SMALL_CELL_MAX + 1L))
   if (!nrow(r)) return(lab_catalog_empty())
@@ -200,7 +203,9 @@ lab_search <- function(cat, q, group = "", max = 40L) {
   hay <- toupper(paste(cat$label, cat$value))
   x <- cat[Reduce(`&`, lapply(w, function(x) grepl(x, hay, fixed = TRUE)), rep(TRUE, nrow(cat))), ]
   key <- paste(x$field, x$value)
-  x[key %in% utils::head(unique(key), max), ]
+  out <- x[key %in% utils::head(unique(key), max), ]
+  attr(out, "more") <- length(unique(key)) - min(length(unique(key)), max) # labs left off the list
+  out
 }
 
 # One line per lab, whatever its units: "Ferritin (LOINC 2276-4), ng/mL or

@@ -152,6 +152,13 @@ test_that("the lab picker browses by group and shows each lab's units and patien
   expect_equal(one$text, c("Ferritin (LOINC 2276-4), ng/mL or ug/L: 1,216 patients", "Send-out ferritin (no LOINC code), no unit recorded: 15 patients"))
   expect_equal(lab_lines(lab_search(k, "", group = "HEMATOLOGY"))$value, "718-7")
   expect_equal(nrow(lab_search(k, "ferr", group = "HEMATOLOGY")), 0L)
+  # a name counts by its patients, not its results, and a rare one is never shown
+  put_labs(con, many(1:12, loinc = "111-1", name = "Common name"), do.call(rbind, lapply(1:50, function(i) many(1, loinc = "111-1", name = "SMITH JOHN send-out"))),
+    many(1:6, loinc = "222-2", name = "Rare one"), many(7:12, loinc = "222-2", name = "Rare two"))
+  k <- lab_catalog(con)
+  expect_equal(k$label, c("222-2", "Common name"))
+  # a long list says what it leaves out
+  expect_equal(attr(lab_search(k, "", max = 1L), "more"), 1L)
   # an export with no groups has nothing to browse by
   put_labs(con, many(1:12))
   expect_length(lab_groups(lab_catalog(con)), 0L)

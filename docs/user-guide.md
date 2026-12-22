@@ -238,14 +238,14 @@ The same panel opens from screens 2 (who is in the study), 4 (exposure or treatm
 
 | What | When, for a baseline definition (covariate, exposure, who is in the study) | When, for an outcome | Rule |
 |---|---|---|---|
-| **Diagnosis** (ICD-10 codes you pick) | On the admission and present on admission, or in the year before; or the principal diagnosis | A complication: on the study admission and marked as arising during the stay | Any code in your list |
+| **Diagnosis** (ICD-10 codes you pick) | On the admission and present on admission, or in the year before. For an exposure, also the principal diagnosis | A complication: on the study admission and marked as arising during the stay | Any code in your list |
 | **Medication** (drugs you pick) | Active at admission, or any order in the year before | First new order after a day you choose, to discharge or within N days | Any order in your list |
 | **Lab** (tests you pick) | The latest result from 365 days before admission through the admission day | First, last, highest or lowest result from day 1 to discharge, or within N days | A cut-off, or a change from baseline |
 | **Readmission for a cause** | Not offered | Within N days of discharge | The readmission's principal diagnosis is in your list |
 
-As you build, the panel shows how many patients in your cohort are yes, no or not measured, and the sentence that will go in your methods ("Low ferritin: latest ferritin from 365 days before admission through the admission day was below 100 ng/mL"). **It never shows the outcome by group**, so you can't tune a definition until the result looks good.
+As you build, the panel shows the sentence that will go in your methods ("Low ferritin: latest ferritin from 365 days before admission through the admission day was below 100 ng/mL"). Press **Preview** to see how many patients in your cohort are "yes" and for how many it isn't known or measured. **It never shows the outcome by group**, so you can't tune a definition until the result looks good.
 
-You can also **combine** saved definitions with "any of" or "all of". For example, "low ferritin or low transferrin saturation" (any of), or "principal diagnosis of sepsis and a lactate above 4" (all of). Outcomes counted from admission can't be combined with outcomes counted from discharge.
+You can also **combine** saved definitions with "any of" or "all of". For example, "low ferritin or low transferrin saturation" (any of), or "a sepsis diagnosis and a lactate above 4" (all of). Outcomes counted from admission can't be combined with outcomes counted from discharge.
 
 Everything you build stays **yours**. It is saved in your study file, not in the app, and the methods paragraph says it was made in the app and not signed off by the PatientExploring Build Team. The export adds a table listing each definition in words, with the drugs or labs that matched.
 
@@ -259,7 +259,7 @@ On screen 4, a treatment-decision question asks which comparison you want:
 
 To pick the drugs, the **medication picker** browses what is actually in your download: therapeutic class, then pharmaceutical class, subclass and drug.
 
-- Ticking a class includes every drug in it; then untick what doesn't belong ("glucocorticoids, except hydrocortisone"). A drug you leave out stays out, even when its class is ticked.
+- Tick a class and press *Include the ticked* to take every drug in it. Then tick what doesn't belong and press *Leave out the ticked* ("glucocorticoids, except hydrocortisone"). A drug you leave out stays out, even when its class is ticked.
 - Pick routes separately. Creams, eye drops and inhalers start unticked. Fresno orders may label IV drugs "injection" as well as "intravenous", so keep both for the IV form.
 - Each class and drug shows how many patients have an order for it.
 - Drugs ordered for fewer than 11 patients aren't listed by name. Type how the name starts to reach one.
@@ -271,7 +271,7 @@ The app has no ready-made lab outcomes, not even kidney injury. You define the r
 
 - **Pick the lab.** The list starts with the labs most patients have, with each lab's units and number of patients. Search by name or LOINC code, or narrow by group if your download has groups. Labs are matched by LOINC code. A result with no code is found only if you also pick that lab by name.
 - **Confirm one unit.** Results in another unit aren't converted; they're left out and counted.
-- **Baseline** is the latest result from the year before through the admission day. On the admission day the first result counts, and never one drawn after treatment was ordered.
+- **Baseline** is the latest result from the year before through the admission day. On the admission day the first result counts. In a treatment-decision study, one drawn after the treatment was ordered is skipped (a result with no collection time is kept).
 - **Rule: a cut-off** ("ferritin below 100") **or a change from baseline**, as an amount, a percent or a ratio. A change needs a baseline; without one, the outcome is unknown.
 - **"<5" or ">1500"** counts only where it settles the rule: ">1500" is above 100, but doesn't settle "above 2000". Text results are ignored.
 - **Not measured is never "no".** As a covariate it's its own group. In eligibility, patients without the lab leave at their own flow step. As an outcome, they leave the main result, and a second analysis counts them as no event.
@@ -279,12 +279,12 @@ The app has no ready-made lab outcomes, not even kidney injury. You define the r
 
 **Example: a rise in creatinine as an outcome.** To ask about kidney injury in the first week, build an outcome on screen 5:
 
-1. **What:** *Lab*. Search "creatinine" and pick serum or plasma creatinine (LOINC 2160-0). Leave urine creatinine out: it often has the same name. Confirm the unit, mg/dL.
-2. **When:** *Highest* result from day 1 to day 7.
-3. **Rule:** *Change from baseline*, as a ratio, *at least 1.5 times* baseline.
+1. **What:** *Labs*. Search "creatinine" and pick serum or plasma creatinine (LOINC 2160-0). Leave urine creatinine out: it often has the same name. Confirm the unit, mg/dL.
+2. **When:** *Within a number of days of admission*; start counting on day 1 and stop after day 7.
+3. **Rule:** which result: *Highest*. Compare it with *The patient's own baseline*. *Rose* by at least *1.5*, measured as *Times the baseline*. Check that last box: it starts on "An amount", which would mean a rise of 1.5 mg/dL.
 4. **Name** it, for example "Creatinine rise, 1.5 times baseline within 7 days", and save.
 
-The panel shows how many patients are yes, no and not measured. Patients with no baseline creatinine are "not measured", and patients whose creatinine had already risen before counting started are left out as not new. Your methods paragraph will say exactly this, so cite the definition you're following (for example, the KDIGO creatinine criterion) and note how yours differs: this one has no urine output and uses a 7-day window.
+**Preview** shows how many patients are "yes", how many had already risen before counting started, and for how many it isn't known. Patients with no baseline creatinine are "not measured", and patients whose creatinine had already risen before counting started are left out as not new. Your methods paragraph will say exactly this, so cite the definition you're following (for example, the KDIGO creatinine criterion) and note how yours differs: this one has no urine output and uses a 7-day window.
 
 ### 6.4 Outcomes you build
 

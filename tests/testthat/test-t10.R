@@ -96,6 +96,12 @@ test_that("T10: the real-data script finds the planted answers and hides small c
   # the planted rise is 0.6 on day 2, so either rule finds the same patients
   expect_equal(n("Either creatinine rise"), n("Creatinine 1.5 times baseline within 7 days"))
   expect_equal(r$labs$used, rep("yes", 3))
+  expect_false("lab_patients" %in% names(r$labs)) # total minus the listed unit would show a rare unit
+  # every row counts the same patients, so no two totals can be subtracted
+  con <- t10_con(t10_data)
+  DBI::dbExecute(con, "update d_admissions set inhospital_death = true where encounter_id in ('E1', 'E2', 'E3')")
+  raw <- t10_report(con)$raw
+  expect_length(unique(lengths(raw)), 1L)
   small <- .t10_part(c(rep(TRUE, 4), rep(FALSE, 50), rep(NA, 20)))$shown
   expect_equal(unname(small), c("<11", "50", "hidden"))
   expect_equal(.t10_part(rep(TRUE, 30), c(35, 0, 0))$shown[["yes"]], "hidden")

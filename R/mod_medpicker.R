@@ -66,6 +66,7 @@
     shiny::tagList(
       shiny::div(style = "max-height: 320px; overflow-y: auto;",
         shiny::checkboxGroupInput(session$ns("mtick"), NULL, choiceNames = h$label, choiceValues = key(h), width = "100%")),
+      if ((attr(h, "more") %||% 0L) > 0L) shiny::p(class = "text-muted small", sprintf("%s more match. Type more of the name to find them.", format(attr(h, "more"), big.mark = ","))),
       if (isTRUE(attr(h, "rare"))) shiny::p(class = "text-muted small", help_text("medpicker.rare")))
   })
   add <- function(new) {

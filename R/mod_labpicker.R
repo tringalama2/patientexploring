@@ -54,7 +54,12 @@
   })
   key <- function(d) paste(d$field, d$value, sep = "|")
   lq <- shiny::debounce(shiny::reactive(input$lq), 300)
-  hits <- shiny::reactive(lab_lines(lab_search(catalog(), lq(), input$lbrowse)))
+  found <- shiny::reactive({
+    # the group box keeps its last value when another download has no groups
+    g <- input$lbrowse %||% ""
+    lab_search(catalog(), lq(), if (g %in% lab_groups(catalog())) g else "")
+  })
+  hits <- shiny::reactive(lab_lines(found()))
   output$lbrowse_ui <- shiny::renderUI({
     g <- lab_groups(catalog())
     if (!length(g)) return(NULL)
@@ -70,13 +75,17 @@
         shiny::div(style = "max-height: 320px; overflow-y: auto;",
           shiny::checkboxGroupInput(session$ns("ltick"), if (nzchar(trimws(lq() %||% ""))) "Matches" else "Labs most patients have", width = "100%",
             choiceValues = key(h), choiceNames = h$text)),
+      if ((attr(found(), "more") %||% 0L) > 0L) shiny::p(class = "text-muted small", sprintf("%s more match. Type a name or code to find them.", format(attr(found(), "more"), big.mark = ","))),
       if (rare > 0L) shiny::p(class = "text-muted small", sprintf("%s more %s not listed: fewer than %d patients have a result in any one unit.",
         format(rare, big.mark = ","), if (rare == 1L) "lab is" else "labs are", PE_SMALL_CELL_MAX + 1L)))
   })
+  # The unit box is redrawn when the labs change; what was chosen stays.
+  keep_unit <- function() if (nrow(picked()) && isTRUE(input$lunit %in% units())) unit_wanted(input$lunit)
   shiny::observeEvent(input$ladd, {
     h <- hits()
     h <- h[key(h) %in% input$ltick & !key(h) %in% key(picked()), ]
     if (!nrow(h)) return()
+    keep_unit()
     picked(rbind(picked(), as.data.frame(h[c("field", "value", "label")])))
     shiny::updateCheckboxGroupInput(session, "ltick", selected = character(0))
   })
@@ -88,7 +97,11 @@
         choiceNames = sprintf("%s (%s)", ifelse(nzchar(p$label), p$label, p$value), ifelse(p$field == "loinc", paste("LOINC", p$value), "no LOINC code"))),
       shiny::actionButton(session$ns("lremove"), "Remove the ticked", class = "btn-sm btn-outline-secondary"))
   })
-  shiny::observeEvent(input$lremove, picked(picked()[!key(picked()) %in% input$ldrop, ]))
+  shiny::observeEvent(input$lremove, {
+    keep_unit()
+    picked(picked()[!key(picked()) %in% input$ldrop, ])
+    if (!nrow(picked())) unit_wanted(NULL)
+  })
   # The units the chosen labs come in, most patients first.
   units <- shiny::reactive({
     k <- catalog()

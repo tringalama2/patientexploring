@@ -5,7 +5,7 @@
 # Prints AGGREGATES ONLY: counts, with 1 to 10 shown as "<11" and any count
 # that would give one away by subtraction shown as "hidden"; shares are
 # rounded to 5%. No outcome by group. No IDs, dates or free text. Writes
-# nothing.
+# nothing but the app's own database beside the export.
 #
 # Usage (from the repo root), or run all the M8 checks with m8_checks.R:
 #   R_ENVIRON_USER=/dev/null PE_REAL_DATA=~/Downloads/rhf Rscript tools/validate/t11_duration.R

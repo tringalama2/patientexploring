@@ -14,7 +14,7 @@
 -- Aortic stenosis (enc_as): slots 0 and 1 I35.0, billed POA Yes.
 -- CAP (enc_cap): slots 0 and 1 J18.9, billed POA Yes; slot 2 U07.1 POA Yes
 -- on COVID-19 admissions (enc_covid).
--- Heart failure (enc_hf, T6): slots 0 and 1 I50.x or I11.0, billed POA Yes;
+-- Heart failure (enc_hf): slots 0 and 1 I50.x or I11.0, billed POA Yes;
 -- slot 2 E61.1 (iron deficiency), D50.9 (anemia) or E78.5, POA Yes.
 -- Hypothyroidism (enc_thy, T7): slots 0 and 1 E03.5 or E03.9, billed POA Yes.
 -- Hypertrophic cardiomyopathy (enc_hcm, T8): slots 0 and 1 I42.1 or I42.2,

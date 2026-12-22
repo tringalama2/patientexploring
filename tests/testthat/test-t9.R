@@ -95,9 +95,13 @@ test_that("the T9 real-data check prints counts only, and finds no difference on
   expect_equal(r$table$Signed_off[1:2], r$table$Built[1:2])
   expect_equal(r$table$Differ[3:4], c("0", "0"))
   expect_gt(length(r$drugs), 0)
+  # a few patients who differ aren't given away by the two versions' sizes
+  t <- e$.t9_table(data.frame(unit_id = 1:200, treated = rep(c(TRUE, FALSE), c(120, 80))), data.frame(unit_id = 1:200, treated = rep(c(TRUE, FALSE), c(117, 83))))
+  expect_equal(t$Differ[4], "<11")
+  expect_equal(t$Signed_off[1:2], c("120", "80")); expect_equal(t$Built[1:2], c("hidden", "hidden"))
 })
 
-test_that("one command runs every M8 check, prints no small count, and one failing part doesn't stop the rest or show its error", {
+test_that("one command runs every M8 check, and one failing part doesn't stop the rest or show its error", {
   withr::local_dir(pe_repo_root())
   e <- new.env(parent = asNamespace("patientexploring"))
   e$source <- function(file, ...) for (x in parse(file)) {

@@ -103,11 +103,14 @@ med_search <- function(cat, q, max = 60L) {
   words <- words[nzchar(words)]
   out <- .med_rows(cat, "drug", character(0))
   if (!length(words) || !nrow(cat)) return(out)
+  more <- 0L
   for (f in c("therapeutic_class", "pharm_class", "pharm_subclass", "drug")) {
     v <- sort(unique(cat[[f]][!is.na(cat[[f]])]))
     v <- v[Reduce(`&`, lapply(words, function(w) grepl(w, v, fixed = TRUE)), rep(TRUE, length(v)))]
+    more <- more + base::max(0L, length(v) - (max - nrow(out)))
     out <- rbind(out, .med_rows(cat, f, utils::head(v, max - nrow(out))))
   }
+  attr(out, "more") <- more # classes and drugs left off the list
   out
 }
 

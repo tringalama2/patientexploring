@@ -42,7 +42,7 @@ CREATE OR REPLACE MACRO enc_id(e) AS 'E' || lpad(e::VARCHAR, 9, '0');
 -- 2010-01-01 .. 2025-05-31 (5,629 days)
 CREATE OR REPLACE MACRO enc_date_base(e) AS
   DATE '2010-01-01' + floor(u(e, 'date') * 5630)::INTEGER;
--- Heart failure (T6, plan M7, generator v9): {{hf_rate}} of each patient's
+-- Heart failure (plan M7, generator v9): {{hf_rate}} of each patient's
 -- first encounter (slot 0) is a heart failure admission (0 in the shipped
 -- profiles, so the committed tiny set is unchanged). Age confounds IV iron
 -- vs readmission: with a = (age - 18) / 82 clamped to [0, 1], IV iron goes

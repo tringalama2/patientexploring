@@ -4,7 +4,7 @@
 # Prints AGGREGATES ONLY: counts, with 1 to 10 shown as "<11" and any count
 # that would give one away by subtraction shown as "hidden". Lab names are
 # listed only when at least 11 patients have a result. No IDs, dates or free
-# text. Writes nothing.
+# text. Writes nothing but the app's own database beside the export.
 #
 # Usage (from the repo root), or run all the M8 checks with m8_checks.R:
 #   R_ENVIRON_USER=/dev/null PE_REAL_DATA=~/Downloads/rhf Rscript tools/validate/t10_labs.R
@@ -100,13 +100,18 @@ t10_report <- function(con, index = NULL) {
     out <- "outcome" %in% lib_for_study(x, lib)[[id]]$roles && !"covariate" %in% lib_for_study(x, lib)[[id]]$roles
     if (out) x$outcome$variable <- id else x$covariates <- c(x$covariates, list(id))
     if (!is.null(position)) x <- .any_position(x)
-    build_analytic(con, x, lib)$data[[id]]
+    d <- build_analytic(con, x, lib)$data
+    stats::setNames(d[[id]], d$unit_id)
   }
   ids <- c("custom_var_1", "custom_var_3", "custom_var_5", "custom_var_8", "custom_var_6", "custom_var_9", "custom_var_10", "custom_var_7")
   title <- function(id) lib_for_study(s, lib)[[id]]$label
   x <- lapply(ids, get)
   names(x) <- vapply(ids, title, "")
   x[["Heart failure readmission, diagnosis in any position"]] <- get("custom_var_7", "any")
+  # Each definition keeps its own patients (a readmission needs a discharge
+  # alive). Only those in every one are counted, so no two rows' totals differ.
+  both <- Reduce(intersect, lapply(x, names))
+  x <- lapply(x, function(v) unname(v[both]))
   p <- .t10_nested(lapply(x, .t10_part))
   coded <- x[["Iron deficiency code, E61.1"]] %in% TRUE
   with_code <- .t10_nested(lapply(x[1:3], function(v) .t10_part(v[coded], .t10_part(v)$n)))
@@ -115,13 +120,15 @@ t10_report <- function(con, index = NULL) {
   labs <- cat[grepl("ferritin|transferrin|iron sat|tsat|creatinine", cat$label, ignore.case = TRUE) | cat$value %in% vapply(T10_LABS, `[`, "", 1L), ]
   used <- do.call(rbind, T10_LABS)
   labs$used <- ifelse(paste(labs$value, toupper(labs$unit)) %in% paste(used[, 1], toupper(used[, 2])), "yes", "")
+  # patients in any unit, less those in the listed one, would show a rare unit
+  labs$lab_patients <- NULL
   list(labs = as.data.frame(labs), patients = tab(p), coded = tab(with_code), raw = x)
 }
 
 t10_print <- function(con, index = NULL) {
   r <- t10_report(con, index)
   cat("\nT10. Labs in the export (patients):\n"); print(r$labs, row.names = FALSE)
-  cat("\nEach patient's first admission:\n"); print(r$patients, row.names = FALSE)
+  cat("\nFirst admissions that every definition below can be asked of:\n"); print(r$patients, row.names = FALSE)
   cat("\nAmong patients who also have the iron deficiency code (E61.1):\n"); print(r$coded, row.names = FALSE)
 }
 

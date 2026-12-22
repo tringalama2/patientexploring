@@ -3,7 +3,7 @@
 -- steroid_day(e) from admission (inpatient on the admission's encounter, or
 -- outpatient for the -30 prevalent users); an inhaled glucocorticoid on day 0
 -- for 10% (never counts); and on 5% of the others a cancelled steroid order
--- (start day 1, discontinued day 0: never counts). Generator v9 (T6): iron
+-- (start day 1, discontinued day 0: never counts). Generator v9: iron
 -- orders on heart failure admissions (see the macros and the last block).
 SELECT
   r AS rid,

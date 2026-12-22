@@ -167,8 +167,8 @@ PE_FLOW_WIDTH_IN <- 6.5
 
 # Discharge dispositions that end follow-up at discharge for a time zero at
 # discharge (plan M7, call 3): hospice. Matched as a regular expression on the
-# upper-cased disposition; a placeholder until check 25 shows the Fresno
-# spelling (check 13 showed death is "Deceased/Expired").
+# upper-cased disposition; a placeholder until a real export shows
+# the Fresno spelling (check 13 showed death is "Deceased/Expired").
 PE_HOSPICE_DISPOSITION_REGEX <- "HOSPICE"
 
 # Custom medication sets (plan M8): stand-in for a blank route.
@@ -222,7 +222,7 @@ PE_MAX_DISCHARGE_RX_DAYS <- 30L
 # Discharge dispositions that mean the patient went home, where a course with
 # no prescription has ended. Everywhere else it may have gone on unseen, so an
 # unrecognized label counts as unknown, not as stopped. Placeholders until a
-# real export's labels are checked (check 13, check 25).
+# real export's labels are checked (check 13).
 PE_HOME_DISPOSITION_REGEX <- "HOME|SELF[- ]?CARE|AGAINST MEDICAL|\\bAMA\\b"
 PE_NOT_HOME_DISPOSITION_REGEX <- "HOSPICE|BOARD|SHELTER|HOMELESS|GROUP|NURSING|FACILITY|HOSPITAL|REHAB"
 # The course-length preview groups anything this long or longer.

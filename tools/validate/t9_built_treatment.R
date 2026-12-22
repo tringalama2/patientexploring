@@ -5,7 +5,7 @@
 #
 # Prints AGGREGATES ONLY: counts, with 1 to 10 shown as "<11", and matched
 # drug names ordered for at least 11 patients. No IDs, no dates. Writes
-# nothing.
+# nothing but the app's own database beside the export.
 #
 # Usage (from the repo root), or run all the M8 checks with m8_checks.R:
 #   R_ENVIRON_USER=/dev/null PE_REAL_DATA=~/Downloads/rhf Rscript tools/validate/t9_built_treatment.R
@@ -35,17 +35,23 @@ t9_studies <- function(index = NULL) {
   list(shipped = s, built = b)
 }
 
-t9_compare <- function(con, index = NULL) {
+# Group sizes of both versions and how many patients differ. When only a few
+# differ, the built version's sizes are hidden: the two would show how many.
+.t9_table <- function(a, b) {
   small <- function(n) ifelse(n >= 1 & n <= PE_SMALL_CELL_MAX, "<11", format(n, big.mark = ",", trim = TRUE))
-  st <- t9_studies(index)
-  a <- build_analytic(con, st$shipped)$data
-  b <- build_analytic(con, st$built)$data
   m <- merge(a[c("unit_id", "treated")], b[c("unit_id", "treated")], by = "unit_id", all = TRUE)
   n <- function(x) small(sum(x %in% TRUE))
-  tab <- data.frame(
+  apart <- c(sum(is.na(m$treated.x) != is.na(m$treated.y)), sum(m$treated.x != m$treated.y, na.rm = TRUE))
+  built <- if (any(apart >= 1 & apart <= PE_SMALL_CELL_MAX)) c("hidden", "hidden") else c(n(b$treated), n(!b$treated))
+  data.frame(
     Measure = c("Steroids", "No steroids", "In only one of the two cohorts", "In both, but in different groups"),
-    Signed_off = c(n(a$treated), n(!a$treated), "", ""), Built = c(n(b$treated), n(!b$treated), "", ""),
-    Differ = c("", "", n(is.na(m$treated.x) != is.na(m$treated.y)), n(m$treated.x != m$treated.y)))
+    Signed_off = c(n(a$treated), n(!a$treated), "", ""), Built = c(built, "", ""),
+    Differ = c("", "", small(apart)))
+}
+
+t9_compare <- function(con, index = NULL) {
+  st <- t9_studies(index)
+  tab <- .t9_table(build_analytic(con, st$shipped)$data, build_analytic(con, st$built)$data)
   set <- study_custom_codesets(st$built)[[st$built$strategies$treat]]
   list(table = tab, drugs = as.character(stats::na.omit(med_preview(con, set)$drugs$drug)))
 }

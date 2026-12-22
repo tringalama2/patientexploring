@@ -159,3 +159,39 @@ test_that("every definition is asked for as what, when and rule, and labs can be
     expect_match(output$rule_ui$html, "Any code in your list")
   })
 })
+
+test_that("a group chosen in one download doesn't hide the labs of the next, and the unit chosen stays (review)", {
+  con <- lab_app_con()
+  DBI::dbExecute(con, "alter table std_lab add column loinc_level_1 varchar")
+  DBI::dbExecute(con, "update std_lab set loinc_level_1 = case when loinc_code = '2276-4' then 'Chem' else 'Iron' end")
+  st <- lab_app_state(t1_study(), con)
+  pe_test_server(mod_builder_server, args = list(state = st, role = "covariate"), {
+    session$setInputs(what = "lab", lq = "", lbrowse = "IRON")
+    session$elapse(400)
+    expect_equal(labs$hits()$value, "2502-3")
+    session$setInputs(lbrowse = "")
+    pick_lab(session, "ferritin", "loinc|2276-4")
+    session$setInputs(lunit = "ug/L")
+    pick_lab(session, "2502", "loinc|2502-3")
+    expect_match(output$lunit_ui$html, '<option value="ug/L" selected', fixed = TRUE)
+    session$setInputs(lbrowse = "IRON", lq = "")
+    session$elapse(400)
+    state$con <- lab_app_con()
+    session$flushReact()
+    expect_setequal(labs$hits()$value, c("2276-4", "2502-3"))
+  })
+})
+
+test_that("the preview counts a change that came before counting starts apart from what isn't known (review)", {
+  con <- lab_app_con()
+  one <- function(i, day, v) data.frame(patient_id = paste0("P", i), lab_collection_date = as.Date("2022-01-10") + day, lab_collection_time = "08:00",
+    lab_common_name = "Creatinine", lab_name = "Creatinine", lab_unit = "mg/dL", lab_value = as.character(v), loinc_code = "2160-0")
+  DBI::dbWriteTable(con, "std_lab", rbind(one(1:30, 0, 1), one(1:12, 1, 2), one(1:28, 4, 2)), overwrite = TRUE)
+  d <- list(role = "outcome", title = "Rise", what = "lab", when = "within", from_day = 3L, days = 7L,
+    rows = data.frame(field = c("loinc", "unit"), value = c("2160-0", "mg/dL"), label = c("Creatinine", "")),
+    rule = list(type = "change", op = "rise", measure = "ratio", value = 1.5, stat = "highest"))
+  l <- builder_preview(con, t1_study(), d, lib_load())$lines
+  expect_match(l, "16 of 30 patients are", all = FALSE)
+  expect_match(l, "12 already had it before counting starts", all = FALSE)
+  expect_match(l, "For 2 it is not known", all = FALSE)
+})

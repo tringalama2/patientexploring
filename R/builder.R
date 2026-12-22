@@ -250,8 +250,12 @@ builder_preview <- function(con, study, def, lib = lib_load()) {
   } else {
     x <- b$data[[id]]
     unit <- if (identical(s$unit, "all_admissions")) "admissions" else "patients"
+    early <- if (identical(def$role, "outcome")) b$data[["started_early"]] %in% TRUE
+    if (!length(early)) early <- rep(FALSE, length(x))
+    unknown <- sum(is.na(x) & !early)
     lines <- c(lines, sprintf("In your study: %s of %s %s are \u201cyes\u201d.", fmt(sum(x %in% TRUE)), fmt(length(x)), unit),
-      if (anyNA(x)) sprintf("For %s it is not known or not measured.", fmt(sum(is.na(x)))))
+      if (any(early)) sprintf("%s already had it before counting starts, so they would leave the study: it isn't new.", fmt(sum(early))),
+      if (unknown) sprintf("For %s it is not known or not measured.", fmt(unknown)))
   }
   list(lines = lines, drugs = drugs)
 }
