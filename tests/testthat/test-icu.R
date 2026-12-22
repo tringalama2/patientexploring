@@ -6,8 +6,8 @@ dept <- function(enc, name, type) {
     stringsAsFactors = FALSE)
 }
 
-test_that("ICU unit names match ICUs only, not CVU, step-down, NICU or PICU", {
-  icu <- c("4N ICU CRMC", "10W NEURO ICU CRMC", "1 ICU CCMC", "MICU", "CVICU FHSH", "CCU", "Medical Intensive Care")
+test_that("ICU unit names match ICUs (a spelled-out pediatric ICU too), not CVU, step-down, NICU or PICU", {
+  icu <- c("4N ICU CRMC", "10W NEURO ICU CRMC", "1 ICU CCMC", "MICU", "CVICU FHSH", "CCU", "Medical Intensive Care", "4N PEDIATRIC ICU CRMC")
   not <- c("4S CVU CRMC", "CVU1 FHSH", "NICU CRMC", "PICU", "CPCU", "STEPDOWN", "5E MED SURG CRMC", "ICUP RECOVERY")
   expect_true(all(grepl(PE_ICU_UNIT_REGEX, toupper(icu), perl = TRUE)))
   expect_false(any(grepl(PE_ICU_UNIT_REGEX, toupper(not), perl = TRUE)))

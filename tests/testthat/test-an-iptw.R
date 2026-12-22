@@ -54,6 +54,12 @@ test_that("the weighted Table 1 has percentages, medians and SMDs but no counts"
   age <- t1w$data[t1w$data$variable == "age", ]
   expect_lt(abs(diff(age$median[age$group != "Overall"])), 3)
   expect_false(is.null(t1w$gt))
+  # the app's table shows the SMD after weighting (Steve, 2026-12-21)
+  b <- t1w$gt$table_body
+  bal <- an_balance(fit, sim_study(), lib_load())$table
+  expect_equal(b$smd[b$variable == "age" & b$row_type == "label"], sprintf("%.2f", bal$smd_after[bal$variable == "age"]))
+  expect_match(t1w$gt$table_styling$header$label[t1w$gt$table_styling$header$column == "smd"], "after weighting")
+  expect_true("SMD after weighting" %in% names(out_table1_weighted(t1w, fit$prep$groups)))
 })
 
 test_that("weight and overlap plots are ggplots", {
@@ -86,4 +92,69 @@ test_that("an arm under 50 is a hard fail; good data passes every B check", {
 test_that("pathway B Table 1 groups are No treatment vs the treatment", {
   t1 <- an_table1(sim_tte(), sim_study(), lib_load())
   expect_equal(t1$groups, c("No treatment", "Systemic corticosteroids"))
+})
+
+# Small and one-sided covariate groups (Steve, 2026-12-21: rare race groups
+# that were all treated or all untreated blocked the CAP study).
+sim_race <- function(n = 2000, seed = 2) {
+  df <- sim_tte(n, seed)
+  df$race <- ifelse(seq_len(n) %% 2 == 0, "White", "Hispanic")
+  tr <- which(df$treated); un <- which(!df$treated)
+  df$race[tr[1:4]] <- "Unknown"           # all treated, tiny
+  df$race[un[1:5]] <- "American Indian"   # all untreated, tiny
+  df$insurance <- "Unknown"               # constant: no coverage file
+  df
+}
+
+test_that("small categories are combined for the treatment model, so rare race groups no longer block it", {
+  lib <- lib_load()
+  s <- sim_study(); s$covariates <- list("age", "sex", "race")
+  df <- sim_race()
+  fit <- an_iptw(df, s, lib)
+  expect_setequal(fit$merged$race, c("Unknown", "American Indian"))
+  expect_true(PE_SMALL_GROUP_LABEL %in% fit$data$race)
+  f <- feas_check(df, s, lib, iptw = fit)
+  expect_equal(f$status[f$check == "overlap"], "pass")
+  expect_match(f$message[f$check == "small_groups"], "American Indian")
+  # Table 1 keeps the original categories
+  expect_true("American Indian" %in% an_prepare(df, s, lib)$df$race)
+})
+
+test_that("a group that is still one-sided after combining is named in the overlap message", {
+  lib <- lib_load()
+  s <- sim_study(); s$covariates <- list("age", "race")
+  df <- sim_race()
+  df$race[df$race == "American Indian"] <- "White"
+  df$race[df$treated][1:30] <- "Asian" # treated only: combined with Unknown, still treated only
+  fit <- an_iptw(df, s, lib)
+  f <- feas_check(df, s, lib, iptw = fit)
+  expect_equal(f$status[f$check == "overlap"], "hard_fail")
+  expect_match(f$message[f$check == "overlap"],
+    sprintf("Race: everyone recorded as \u201c%s\u201d (Asian) was in the intervention group", PE_SMALL_GROUP_LABEL), fixed = TRUE)
+  expect_false(grepl("[0-9]", sub("^.*fairly\\.", "", f$message[f$check == "overlap"]))) # no counts
+})
+
+test_that("a covariate with one value for everyone is left out and reported, not a crash", {
+  lib <- lib_load()
+  s <- sim_study(); s$covariates <- list("age", "insurance")
+  df <- sim_race()
+  fit <- an_iptw(df, s, lib)
+  expect_equal(fit$constant, "insurance")
+  f <- feas_check(df, s, lib, iptw = fit)
+  expect_match(f$message[f$check == "constant"], "Insurance had the same value for every patient")
+  expect_s3_class(an_balance(fit, s, lib)$table, "tbl_df")
+})
+
+test_that("one yes/no covariate alone gives a balance table (cobalt names the score rows differently)", {
+  lib <- lib_load()
+  s <- sim_study(); s$covariates <- list("sex")
+  fit <- an_iptw(sim_tte(500), s, lib)
+  expect_equal(an_balance(fit, s, lib)$table$variable, "sex")
+})
+
+test_that("the methods say which categories were combined and which covariate was left out", {
+  s <- sim_study(); s$covariates <- list("age", "race", "insurance")
+  m <- out_methods(s, lib_load(), list(merged = list(race = c("American Indian", "Unknown")), constant = "insurance"))
+  expect_match(m, "categories with fewer than 10 patients in either group were combined (race: American Indian, Unknown)", fixed = TRUE)
+  expect_match(m, "Insurance had the same value for every patient", fixed = TRUE)
 })

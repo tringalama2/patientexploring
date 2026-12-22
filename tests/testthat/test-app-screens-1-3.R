@@ -72,3 +72,16 @@ test_that("the exposure and covariate screens explain why there is no season, mo
     expect_match(paste(as.character(output$body$html), collapse = ""), "season")
   })
 })
+
+test_that("picking an exclusion doesn't refresh the exclusion dropdown, which closed it (Steve, 2026-12-21)", {
+  n <- 0L
+  testthat::local_mocked_bindings(updateSelectizeInput = function(...) n <<- n + 1L, .package = "shiny")
+  pe_test_server(mod_eligibility_server, args = list(state = app_test_state(t1_study())), {
+    session$flushReact()
+    start <- n
+    session$setInputs(exclusions = "covid19_v1")
+    session$flushReact()
+    expect_equal(unlist(state$study$eligibility$exclusions), "covid19_v1")
+    expect_equal(n, start)
+  })
+})

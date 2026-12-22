@@ -159,7 +159,9 @@ pe_run_study <- function(con, study, lib = lib_load()) {
     protocol = out_protocol_table(study, lib),
     codesets = cs[cs$id %in% used, c("id", "title", "version", "draft")],
     sql = b$sql,
-    warnings = if (!is.null(fit)) fit$warnings else character(0)
+    warnings = if (!is.null(fit)) fit$warnings else character(0),
+    merged = if (!is.null(fit)) fit$merged else list(),
+    constant = if (!is.null(fit)) fit$constant else character(0)
   )
   results$methods <- out_methods(study, lib, results)
   structure(results, class = "pe_results")

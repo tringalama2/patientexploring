@@ -2,7 +2,7 @@ source(file.path(pe_repo_root(), "tools", "validate", "fresno_checks.R"), local 
 
 test_that("Fresno checks run on synthetic data and return aggregates only", {
   res <- fresno_checks(pe_test_con(), pe_test_dir())
-  expect_length(res, 19 + 2 + 2 + 3 + 4 + 3 + 4 - 5) # TAVR tables removed: check 19 (1), check 20 (1), check 21 (3); check 23 has four tables; check 22 has three; check 21 has one; check 20 has two; check 19 removed; check 18 has three tables # check 4 and check 8 have two tables each
+  expect_length(res, 19 + 2 + 2 + 3 + 4 + 3 + 4 - 5 + 2) # check 26 (ICU) has two tables; TAVR tables removed: check 19 (1), check 20 (1), check 21 (3); check 23 has four tables; check 22 has three; check 21 has one; check 20 has two; check 19 removed; check 18 has three tables # check 4 and check 8 have two tables each
   expect_true(nrow(res$principal_dx_candidate) > 0)
   # the synthetic set has unparseable encounter dates; their shapes are listed
   expect_true("encounterdate" %in% res$failed_value_shapes$column_name)
@@ -69,4 +69,13 @@ test_that("check 20 shows billed CPT days in bins, with no small counts", {
   expect_equal(tt$measure[1], "CPT lines billed on admissions in window")
   expect_null(res$tavr_timing)
   expect_false(any(grepl("^([1-9]|10)$", tt$value)))
+})
+
+test_that("check 23 uses the shipped CAP code sets and check 26 counts ICU stays, with no small counts", {
+  res <- fresno_checks(pe_test_con(), pe_test_dir())
+  expect_match(res$cap_cohort$measure[2], "non-CAP pneumonia")
+  iu <- res$icu_stays
+  expect_equal(iu$measure[1], "T5 (CAP) admissions")
+  expect_false(any(grepl("^([1-9]|10)$", iu$value)))
+  expect_s3_class(res$icu_unit_names, "tbl_df")
 })

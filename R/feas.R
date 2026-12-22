@@ -76,6 +76,19 @@ feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
 # a low effective sample size are soft fails.
 .feas_iptw <- function(fit, study, lib) {
   out <- list()
+  if (length(fit$constant)) {
+    lab <- vapply(fit$constant, function(v) lib[[v]]$label %||% v, "")
+    out$constant <- .feas_row("constant", length(lab), 0, "soft_fail",
+      sprintf("%s had the same value for every patient, so %s left out of the model.",
+        .fmt_list(lab), if (length(lab) == 1L) "it was" else "they were"))
+  }
+  if (length(fit$merged)) {
+    txt <- vapply(names(fit$merged), function(v) sprintf("%s (%s)", lib[[v]]$label %||% v,
+      paste0("\u201c", fit$merged[[v]], "\u201d", collapse = ", ")), "")
+    out$small_groups <- .feas_row("small_groups", length(unlist(fit$merged)), PE_MIN_LEVEL_PER_ARM, "pass",
+      sprintf("Categories with fewer than %d patients in either group were combined into \u201c%s\u201d for the treatment model: %s.",
+        PE_MIN_LEVEL_PER_ARM, PE_SMALL_GROUP_LABEL, paste(txt, collapse = "; ")))
+  }
   ps <- fit$w$ps
   g <- fit$data$.treat == 1L
   # Any patient whose estimated chance of treatment is (near) 0 or 1 has no
@@ -84,9 +97,13 @@ feas_check <- function(df, study, lib, model = NULL, iptw = NULL) {
   certain <- sum(ps < PE_PS_EPS | ps > 1 - PE_PS_EPS)
   overlap <- any(g) && any(!g) && max(ps[g]) > min(ps[!g]) && max(ps[!g]) > min(ps[g]) && certain == 0
   out$overlap <- .feas_row("overlap", as.numeric(overlap), 1, if (overlap) "pass" else "hard_fail",
-    if (overlap) "The intervention and comparison groups overlap in their chance of treatment." else
+    if (overlap) "The intervention and comparison groups overlap in their chance of treatment." else {
+      why <- .one_sided(fit, lib)
       paste("Some patients were certain to get, or certain not to get, the treatment given their covariates, so the",
-        "intervention and comparison groups can't be compared fairly. Narrow the cohort or change the covariates."))
+        "intervention and comparison groups can't be compared fairly.",
+        if (length(why)) paste(c(why, "Untick these on the Covariates screen, or narrow the cohort."), collapse = " ") else
+          "No single covariate explains this; a combination does. Try removing covariates one at a time, or narrow the cohort.")
+    })
   w <- fit$w$weights
   mw <- max(w)
   out$max_weight <- .feas_row("max_weight", round(mw, 1), PE_MAX_STAB_WEIGHT,

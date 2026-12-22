@@ -57,6 +57,7 @@
   roles: [covariate, exposure_a]
   window: at_t0
   template: admission_year
+  ordered: true
   caveat: "PEDB shifts dates by up to a year, so admission year can be off by one."
   version: 1
 - id: inhospital_death
@@ -583,6 +584,7 @@
   label: Hospital Frailty Risk Score group
   group: Comorbidity scores
   kind: categorical
+  ordered: true
   roles: [covariate, exposure_a]
   window: {start: -365, end: 0}
   template: hfrs_group

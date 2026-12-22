@@ -84,7 +84,12 @@ mod_results_server <- function(id, state) {
     output$effect <- shiny::renderUI({
       e <- r()$effect
       if (is.null(e$risks)) return(shiny::div(class = "alert alert-warning", e$reason %||% "Not run: a feasibility check failed."))
-      .html_table(out_effect(e, exact_counts = TRUE))
+      tx <- out_effect_text(r(), lib_load(), exact_counts = TRUE)
+      shiny::tagList(
+        shiny::h5(tx$title),
+        .html_table(out_effect(e, exact_counts = TRUE)),
+        shiny::h6(class = "mt-3", "How to read this table"),
+        shiny::tags$ul(class = "small", lapply(tx$notes, shiny::tags$li)))
     })
     output$table1w <- gt::render_gt({
       shiny::req(r()$table1_weighted$gt)

@@ -96,6 +96,15 @@ PE_GRACE_DAYS <- 2L
 PE_NEW_USER_DAYS <- 365L
 PE_MIN_EVENTS <- 10L
 PE_MIN_EXPOSED <- 50L
+# Pathway B treatment model: a category of a covariate with fewer than this
+# many patients in either the intervention or the comparison group is
+# combined into PE_SMALL_GROUP_LABEL before the propensity score is fitted,
+# so one small group can't be all treated or all untreated (Steve chose this
+# default, 2026-12-21, after rare race groups blocked the CAP study). Table 1
+# keeps the original categories. Ordered covariates (library `ordered: true`)
+# are never combined.
+PE_MIN_LEVEL_PER_ARM <- 10L
+PE_SMALL_GROUP_LABEL <- "Other (small groups combined)"
 PE_MIN_EPV <- 10
 PE_MAX_SMD <- 0.10
 PE_MAX_STAB_WEIGHT <- 10
@@ -130,8 +139,10 @@ PE_MED_FIELDS <- c("pharm_class", "generic_name", "route")
 # Fresno names put the unit type in the name ("4N ICU CRMC", "10W NEURO ICU
 # CRMC", "1 ICU CCMC"); department_specialty is "Inpatient Unit" for wards and
 # ICUs alike, so it can't be used (real-export check, 2026-12-21). Steve chose
-# ICU only (2026-12-21): CVU, step-down and CPCU units do not count. NICU and
-# PICU are not matched (no prefix other than those listed).
+# ICU only (2026-12-21): CVU, step-down and CPCU units do not count. A
+# spelled-out pediatric ICU ("4N PEDIATRIC ICU CRMC", seen in the real export)
+# counts as ICU; the abbreviations NICU and PICU are not matched, which only
+# matters for a cohort of children.
 PE_ICU_UNIT_REGEX <- "\\b(M|S|CV|T|B|NEURO|NS)?ICU\\b|\\bCCU\\b|INTENSIVE CARE|CRITICAL CARE"
 # department_type of the unit a stay was admitted to. Each real admission has
 # exactly one "Admit" row; later units appear as untimed "Procedure" rows

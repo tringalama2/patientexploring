@@ -139,8 +139,10 @@ out_bundle <- function(results, dir, exact_counts = FALSE) {
   if (!exact_counts) doc <- par(doc, PE_SECONDARY_NOTE)
   doc <- par(doc, "Table 1b. Characteristics by strategy, after weighting (percentages and medians only)", "heading 2")
   doc <- tab(doc, out_table1_weighted(results$table1_weighted, results$table1$groups, exact_counts))
-  doc <- par(doc, "Table 2. Risk of the outcome by strategy", "heading 2")
+  tx <- out_effect_text(results, lib_load(), exact_counts)
+  doc <- par(doc, paste("Table 2.", tx$title), "heading 2")
   doc <- tab(doc, out_effect(results$effect, exact_counts))
+  for (n in tx$notes) doc <- par(doc, n)
   if (!is.null(results$plots$love)) {
     doc <- par(doc, "Covariate balance before and after weighting", "heading 2")
     doc <- officer::body_add_gg(doc, results$plots$love, width = 6.5, height = 0.6 + 0.3 * max(nrow(results$balance), 4))

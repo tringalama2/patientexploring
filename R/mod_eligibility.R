@@ -87,7 +87,14 @@ mod_eligibility_server <- function(id, state) {
         shiny::p(class = "small text-muted", help_text("elig.unit")))
     })
     # study -> inputs (new study opened, custom list added)
-    choices <- shiny::reactive(.index_choices(state$study))
+    # Only a changed list of choices updates the dropdowns: updating them on
+    # every edit closed the exclusion dropdown after each pick (Steve,
+    # 2026-12-21).
+    choices <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      ch <- .index_choices(state$study)
+      if (!identical(ch, shiny::isolate(choices()))) choices(ch)
+    })
     shiny::observe({
       e <- shiny::isolate(state$study$eligibility)
       shiny::updateSelectInput(session, "index_set", choices = c("Choose a condition" = "", choices()), selected = e$index_codeset %||% "")

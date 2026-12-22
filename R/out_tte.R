@@ -76,12 +76,63 @@ out_effect <- function(effect, exact_counts = FALSE) {
   )
 }
 
+#' Title and plain-language reading of the pathway B risk table
+#'
+#' Steve (2026-12-21): the Risks tab should say what it shows and how to read
+#' it. Numbers are those of the table; when the table hides them (small
+#' cells), the notes explain the measures without numbers.
+#' @param results a pathway B `pe_results`
+#' @param lib from [lib_load()]
+#' @param exact_counts as for [out_effect()]
+#' @return a list: `title` (character(1)), `notes` (character)
+#' @keywords internal
+out_effect_text <- function(results, lib, exact_counts = FALSE) {
+  study <- results$study
+  e <- results$effect
+  outcome <- .text_label(lib[[study$outcome$variable]]$label)
+  treat <- .text_label(.strategy_label(study))
+  title <- sprintf("Risk of %s: %s within %s of admission vs no %s", outcome, treat,
+    .n_days(study$strategies$grace_days), treat)
+  covs <- setdiff(as.character(unlist(study$covariates)), study$outcome$variable)
+  cov_txt <- if (length(covs)) .fmt_list(vapply(covs, function(v) .text_label(lib[[v]]$label), "")) else "no covariates"
+  a <- e$arms
+  small <- is.null(e$risks) || (!exact_counts && any(.sup_small(c(a$events, a$n - a$events), PE_SMALL_CELL_MAX)))
+  notes <- c(
+    sprintf("Patients and Events are the raw counts: how many patients were in each group and how many had %s.", outcome),
+    sprintf(paste("Weighted estimate: the two groups differ at admission, so each patient is weighted to make the groups alike on %s.",
+      "The weighted risk is the share expected to have %s if everyone had been in that group."), cov_txt, outcome)
+  )
+  if (!small) {
+    rc <- 100 * e$risks$risk[1]; rt <- 100 * e$risks$risk[2]
+    rd <- 100 * e$rd$estimate; rr <- e$rr$estimate
+    notes <- c(notes,
+      sprintf("Here, %.1f%% would have %s if no one received %s, and %.1f%% if everyone did.", rc, outcome, treat, rt),
+      sprintf("Risk difference: %.1f %s patients with %s per 100 treated (95%% CI %+.1f to %+.1f percentage points).%s",
+        abs(rd), if (rd < 0) "fewer" else "more", outcome, 100 * e$rd$lo, 100 * e$rd$hi,
+        if (e$rd$lo <= 0 && e$rd$hi >= 0) " The interval includes 0, so no difference is still plausible." else
+          " The interval does not include 0."),
+      sprintf("Risk ratio: %.2f means the risk with %s is %.0f%% %s, relative to no treatment (95%% CI %.2f to %.2f).%s",
+        rr, treat, abs(100 * (rr - 1)), if (rr < 1) "lower" else "higher", e$rr$lo, e$rr$hi,
+        if (e$rr$lo <= 1 && e$rr$hi >= 1) " The interval includes 1, so no difference is still plausible." else
+          " The interval does not include 1.")
+    )
+  } else {
+    notes <- c(notes,
+      "Risk difference: how many more (+) or fewer (\u2212) patients per 100 have the outcome with treatment.",
+      "Risk ratio: the risk with treatment divided by the risk without it; below 1 means lower risk with treatment.")
+  }
+  notes <- c(notes,
+    paste("The 95% confidence interval (CI) is the range of results compatible with the data; with few events it is wide.",
+      "Weighting balances only the covariates chosen; differences the data don't record, such as illness severity, can remain."))
+  list(title = title, notes = notes)
+}
+
 #' Weighted Table 1 for export (percentages and medians only, no counts)
 #' @param t1w `pe_results$table1_weighted`
 #' @param groups the intervention and comparison group names
 #' @param exact_counts FALSE hides any weighted percentage or median whose
 #'   cell has 1 to 10 patients (unweighted), since it gives the count back
-#' @return a data.frame: Characteristic, one column per group, SMD
+#' @return a data.frame: Characteristic, one column per group, SMD after weighting
 #' @keywords internal
 out_table1_weighted <- function(t1w, groups, exact_counts = FALSE) {
   if (is.null(t1w)) return(data.frame(Note = "No weighted table: the weights were not estimated."))
@@ -101,12 +152,12 @@ out_table1_weighted <- function(t1w, groups, exact_counts = FALSE) {
     cat_var <- !all(dv$level %in% c("", "Yes"))
     body <- do.call(rbind, lapply(unique(dv$row), function(r) {
       vals <- lapply(groups, function(g) { k <- which(dv$row == r & dv$group == g); if (length(k)) cv[k] else "" })
-      data.frame(Characteristic = r, stats::setNames(vals, groups), SMD = "", check.names = FALSE)
+      data.frame(Characteristic = r, stats::setNames(vals, groups), `SMD after weighting` = "", check.names = FALSE)
     }))
     head <- if (cat_var) data.frame(Characteristic = dv$label[1], stats::setNames(as.list(rep("", length(groups))), groups),
-      SMD = "", check.names = FALSE)
+      `SMD after weighting` = "", check.names = FALSE)
     out <- rbind(head, body)
-    out$SMD[1] <- if (is.na(dv$smd[1])) "" else sprintf("%.2f", dv$smd[1])
+    out$`SMD after weighting`[1] <- if (is.na(dv$smd[1])) "" else sprintf("%.2f", dv$smd[1])
     out
   })
   out <- do.call(rbind, rows)
