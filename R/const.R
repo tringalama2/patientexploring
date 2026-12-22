@@ -130,8 +130,10 @@ PE_MED_FIELDS <- c("pharm_class", "generic_name", "route")
 # Fresno names put the unit type in the name ("4N ICU CRMC", "10W NEURO ICU
 # CRMC", "1 ICU CCMC"); department_specialty is "Inpatient Unit" for wards and
 # ICUs alike, so it can't be used (real-export check, 2026-12-21). Steve chose
-# ICU only (2026-12-21): CVU, step-down and CPCU units do not count. NICU and
-# PICU are not matched (no prefix other than those listed).
+# ICU only (2026-12-21): CVU, step-down and CPCU units do not count. A
+# spelled-out pediatric ICU ("4N PEDIATRIC ICU CRMC", seen in the real export)
+# counts as ICU; the abbreviations NICU and PICU are not matched, which only
+# matters for a cohort of children.
 PE_ICU_UNIT_REGEX <- "\\b(M|S|CV|T|B|NEURO|NS)?ICU\\b|\\bCCU\\b|INTENSIVE CARE|CRITICAL CARE"
 # department_type of the unit a stay was admitted to. Each real admission has
 # exactly one "Admit" row; later units appear as untimed "Procedure" rows
