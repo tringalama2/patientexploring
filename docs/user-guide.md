@@ -11,7 +11,8 @@ PatientExploring turns a PatientExploreR (PEDB) download into a study of hospita
 3. [The screens at a glance](#3-the-screens-at-a-glance)
 4. [Study ideas](#4-study-ideas)
 5. [Worked examples](#5-worked-examples)
-6. [Things that trip people up](#6-things-that-trip-people-up)
+6. [What Fresno data can and can't tell you](#6-what-fresno-data-can-and-cant-tell-you)
+7. [Things that trip people up](#7-things-that-trip-people-up)
 
 ---
 
@@ -156,7 +157,7 @@ Each example lists what to download and what to pick on each screen. Screens not
 - **Screen 5:** *In-hospital death*.
 - **Screen 6:** age, sex, race, number of Elixhauser comorbidities.
 - **Read it as:** odds of death in each insurance group against the largest group.
-- **Watch for:** "HMO" mixes Medi-Cal managed care and commercial plans (the caveat shows on screen 4). The app no longer offers procedures such as TAVR, as an outcome or a treatment, because Fresno billing stamps every procedure on the admission day.
+- **Watch for:** insurance is often unknown in Fresno data (section 6); if the Unknown group is large, the comparison may not mean much. "HMO" mixes Medi-Cal managed care and commercial plans (the caveat shows on screen 4). The app no longer offers procedures such as TAVR, as an outcome or a treatment, because Fresno billing stamps every procedure on the admission day.
 
 ### Example 3: Cirrhosis and death in sepsis
 
@@ -235,13 +236,38 @@ Emulates the STEP trial (Blum et al., *Lancet* 2015;385:1511-8, [doi](https://do
 - **Screen 6:** keep the suggested covariates and **add anemia**, so the weights balance it between the IV and oral iron groups. (The exact iron deficiency and anemia code sets are being settled in plan M7.)
 - **Not possible yet:** two active treatments, time zero at discharge and a second required diagnosis are all being built (plan M7). Defining iron deficiency and anemia by lab values (ferritin, transferrin saturation, hemoglobin) comes later. The export has no ejection fraction, so unlike the trials the study can't be limited to reduced EF.
 
-## 6. Things that trip people up
+## 6. What Fresno data can and can't tell you
 
-- **Season, month and weekday don't exist here.** Each patient's dates are shifted back by up to a year. Intervals within a patient (LOS, days to readmission) are exact; calendar position is not. Admission year can be off by one.
+These limits come from how the Fresno PEDB export is built, checked against real downloads. They hold for every study, whatever you pick on the screens.
+
+**Dates**
+- **Every date is shifted** back by up to a year per patient. Intervals within a patient (LOS, days to readmission, days on a drug) are exact; season, month, weekday and holidays can't be studied, and admission year can be off by one.
+- **Time zero must fall from June 1, 2020** on. Patients are in the data because they had a Fresno encounter after mid-2020, so earlier admissions would only include people who survived to come back.
+
+**Diagnoses**
+- **About 30% of admissions have no principal diagnosis flag.** The "principal diagnosis" rule misses them, so it gives a much smaller cohort than "present on admission". That is why the app's default is present on admission, with principal diagnosis as the sensitivity analysis.
+- **Present on admission is often blank.** Blank counts as present, so complications (diagnoses that arose during the stay) are undercounted.
+
+**Treatments**
+- **Medications are orders, not doses given.** The app says "ordered", never "received".
+- **No dose studies.** Dose, frequency and dose units are UCSF only, so a total daily dose can't be worked out.
+- **Inpatient orders end at their scheduled end date.** The discontinued date is usually weeks or months after discharge, so it can't tell you when a hospital drug stopped.
+- **Procedures can't be timed.** Every billed procedure carries the admission date, so a procedure can't be a treatment or an outcome. There are no surgical case or procedure tables for Fresno.
+
+**Outcomes**
+- **Deaths are those recorded in CHS Epic.** Deaths after discharge elsewhere are missed, so 30- and 90-day death are undercounts. In-hospital death is the most reliable.
+- **Readmissions are CHS hospitals only.**
+
+**Other variables**
+- **Insurance is often unknown.** The admission's own coverage row rarely has a class, so the app uses the benefit plan type on the admission or the latest one in the year before, and keeps "Unknown" as its own group. Check how big the Unknown row is in Table 1 before making insurance your exposure.
+- **Vitals don't describe the hospital stay.** Fresno vitals (blood pressure, weight, height, BMI) come almost entirely from clinic and home-care visits, so most admissions have none of their own.
+- **Lab history depends on your download.** If labs were limited to hospital encounters, "the year before" means earlier admissions only, not clinic labs. A lab that wasn't downloaded looks the same as a lab that was never done.
+- **Empty tables:** imaging, surgical cases, surgical procedures, the flowsheet tables and the dental tables are UCSF only.
+
+## 7. Things that trip people up
+
 - **Present on admission.** A diagnosis counts as present on admission unless its flag says it arose during the stay ("No"). Blank, exempt and unknown count as present.
 - **Outcomes with follow-up shorten the enrollment window.** For death at 30 days, admissions must start at least 30 days before the data end so everyone can be followed. Screen 2 shows the study's actual window.
-- **Deaths and readmissions are CHS only.** Deaths after discharge outside CHS Epic, and readmissions to other hospitals, are missed.
 - **Too few events.** The app wants at least 10 outcome events and 50 patients in each exposure group, and about 10 events per covariate. If it blocks you, broaden the cohort or drop covariates. Table 1 and the flow diagram are still produced.
 - **The sensitivity analysis.** The app reruns everything with the other diagnosis rule. If the two answers agree, your finding is sturdier.
 - **Small numbers in exports.** Counts of 1 to 10 show as "<11" in exported files. Keep it that way for anything you share.
-- **Treatment questions use orders.** A medication order counts as treatment; the methods paragraph says "ordered", not "received".
